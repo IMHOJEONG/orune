@@ -5,10 +5,15 @@ pub mod context;
 pub mod harness;
 pub mod os;
 pub mod policy;
+pub mod shortcuts;
 pub mod storage;
 
 pub fn run() {
     tauri::Builder::default()
+        .setup(|app| {
+            shortcuts::setup_global_shortcuts(app)?;
+            Ok(())
+        })
         .invoke_handler(tauri::generate_handler![
             commands::get_app_status,
             commands::preview_command,

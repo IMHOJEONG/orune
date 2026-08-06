@@ -1,4 +1,13 @@
 import { invoke } from "@tauri-apps/api/core";
+import { listen } from "@tauri-apps/api/event";
+
+export const OPEN_COMMAND_PALETTE_EVENT =
+  "orune:shortcut:open-command-palette";
+
+export type ShortcutPayload = {
+  shortcut: string;
+  action: "open-command-palette";
+};
 
 export function isTauriRuntime() {
   return Boolean(window.__TAURI_INTERNALS__);
@@ -13,6 +22,18 @@ export async function invokeOrune<T>(
   }
 
   return invoke<T>(command, args);
+}
+
+export async function listenOruneShortcut(
+  handler: (payload: ShortcutPayload) => void,
+) {
+  if (!isTauriRuntime()) {
+    return () => undefined;
+  }
+
+  return listen<ShortcutPayload>(OPEN_COMMAND_PALETTE_EVENT, (event) => {
+    handler(event.payload);
+  });
 }
 
 declare global {

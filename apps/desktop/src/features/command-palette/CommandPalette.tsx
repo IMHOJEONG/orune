@@ -1,6 +1,9 @@
-import { useMemo, useState } from "react";
-import type { CommandPreview } from "@orune/shared";
-import { requestCommandPreview } from "../../lib/command-preview";
+import { useEffect, useMemo, useRef, useState } from "react";
+import {
+  createBlockedCommandPreview,
+  requestCommandPreview,
+  type DesktopCommandPreview,
+} from "../../lib/command-preview";
 
 const exampleCommands = [
   "Rewrite selected text clearly",
@@ -9,23 +12,42 @@ const exampleCommands = [
   "Translate to Korean",
 ];
 
-export function CommandPalette() {
+type CommandPaletteProps = {
+  shortcutSignal: number;
+};
+
+export function CommandPalette({ shortcutSignal }: CommandPaletteProps) {
   const [instruction, setInstruction] = useState("");
   const [status, setStatus] = useState("Waiting for a Moment");
-  const [preview, setPreview] = useState<CommandPreview | null>(null);
+  const [preview, setPreview] = useState<DesktopCommandPreview | null>(null);
+  const [approvedPreviewId, setApprovedPreviewId] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
+  const instructionRef = useRef<HTMLTextAreaElement>(null);
 
   const canRun = instruction.trim().length > 0 && !isLoading;
+  const isApproved = Boolean(
+    preview && approvedPreviewId === preview.previewId && preview.requiresApproval,
+  );
   const placeholder = useMemo(
     () => exampleCommands[Math.floor(Math.random() * exampleCommands.length)],
     [],
   );
+
+  useEffect(() => {
+    if (shortcutSignal === 0) {
+      return;
+    }
+
+    instructionRef.current?.focus();
+    setStatus("Opened from global shortcut");
+  }, [shortcutSignal]);
 
   async function previewCommand() {
     if (!canRun) return;
 
     setIsLoading(true);
     setPreview(null);
+    setApprovedPreviewId(null);
     setStatus("Creating command preview");
 
     try {
@@ -34,17 +56,30 @@ export function CommandPalette() {
       setStatus(getPreviewStatus(nextPreview));
     } catch (error) {
       setStatus("Preview failed");
-      setPreview({
+      setPreview(createBlockedCommandPreview(
         instruction,
-        command: "unsupported_intent",
-        risk: "blocked",
-        allowed: false,
-        requiresApproval: true,
-        reason: error instanceof Error ? error.message : "Unknown preview error.",
-      });
+        error instanceof Error ? error.message : "Unknown preview error.",
+      ));
     } finally {
       setIsLoading(false);
     }
+  }
+
+  function approvePreview() {
+    if (!preview || !preview.allowed || !preview.requiresApproval) {
+      return;
+    }
+
+    setApprovedPreviewId(preview.previewId);
+    setStatus(`Approved ${formatPreviewId(preview.previewId)}`);
+  }
+
+  function stageApprovedExecution() {
+    if (!preview || approvedPreviewId !== preview.previewId) {
+      return;
+    }
+
+    setStatus(`Execute approved is staged for ${formatPreviewId(preview.previewId)}`);
   }
 
   return (
@@ -56,17 +91,26 @@ export function CommandPalette() {
       </div>
 
       <textarea
+        ref={instructionRef}
         aria-label="Command instruction"
         value={instruction}
         placeholder={placeholder}
         onChange={(event) => {
           setInstruction(event.target.value);
           setPreview(null);
+          setApprovedPreviewId(null);
           setStatus("Waiting for a Moment");
         }}
       />
 
-      {preview ? <PreviewPanel preview={preview} /> : null}
+      {preview ? (
+        <PreviewPanel
+          preview={preview}
+          isApproved={isApproved}
+          onApprove={approvePreview}
+          onStageApprovedExecution={stageApprovedExecution}
+        />
+      ) : null}
 
       <div className="command-actions">
         <button type="button" onClick={previewCommand} disabled={!canRun}>
@@ -77,7 +121,19 @@ export function CommandPalette() {
   );
 }
 
-function PreviewPanel({ preview }: { preview: CommandPreview }) {
+type PreviewPanelProps = {
+  preview: DesktopCommandPreview;
+  isApproved: boolean;
+  onApprove: () => void;
+  onStageApprovedExecution: () => void;
+};
+
+function PreviewPanel({
+  preview,
+  isApproved,
+  onApprove,
+  onStageApprovedExecution,
+}: PreviewPanelProps) {
   return (
     <section className="preview-panel" aria-label="Command preview">
       <div className="preview-summary">
@@ -94,14 +150,76 @@ function PreviewPanel({ preview }: { preview: CommandPreview }) {
           <dt>Approval</dt>
           <dd>{preview.requiresApproval ? "Required" : "Not required"}</dd>
         </div>
+        <div>
+          <dt>Preview ID</dt>
+          <dd>{formatPreviewId(preview.previewId)}</dd>
+        </div>
+        <div>
+          <dt>Execution</dt>
+          <dd>{getExecutionLabel(preview, isApproved)}</dd>
+        </div>
       </dl>
 
       <p className="preview-reason">{preview.reason}</p>
+
+      <PreviewActions
+        preview={preview}
+        isApproved={isApproved}
+        onApprove={onApprove}
+        onStageApprovedExecution={onStageApprovedExecution}
+      />
     </section>
   );
 }
 
-function getPreviewStatus(preview: CommandPreview) {
+type PreviewActionsProps = {
+  preview: DesktopCommandPreview;
+  isApproved: boolean;
+  onApprove: () => void;
+  onStageApprovedExecution: () => void;
+};
+
+function PreviewActions({
+  preview,
+  isApproved,
+  onApprove,
+  onStageApprovedExecution,
+}: PreviewActionsProps) {
+  if (!preview.allowed) {
+    return null;
+  }
+
+  if (preview.requiresApproval) {
+    return (
+      <div className="preview-actions">
+        {isApproved ? (
+          <button
+            type="button"
+            className="secondary-action"
+            onClick={onStageApprovedExecution}
+            aria-label={`Execute approved preview ${preview.previewId}`}
+          >
+            Execute Approved
+          </button>
+        ) : (
+          <button type="button" className="secondary-action" onClick={onApprove}>
+            Approve
+          </button>
+        )}
+      </div>
+    );
+  }
+
+  return (
+    <div className="preview-actions">
+      <button type="button" className="secondary-action" disabled>
+        Execute Ready
+      </button>
+    </div>
+  );
+}
+
+function getPreviewStatus(preview: DesktopCommandPreview) {
   if (!preview.allowed) {
     return "Blocked by policy";
   }
@@ -111,4 +229,20 @@ function getPreviewStatus(preview: CommandPreview) {
   }
 
   return "Preview ready";
+}
+
+function getExecutionLabel(preview: DesktopCommandPreview, isApproved: boolean) {
+  if (!preview.allowed) {
+    return "Unavailable";
+  }
+
+  if (preview.requiresApproval) {
+    return isApproved ? "Approved mock" : "Awaiting approval";
+  }
+
+  return "Ready, not wired";
+}
+
+function formatPreviewId(previewId: string) {
+  return previewId.slice(0, 8);
 }

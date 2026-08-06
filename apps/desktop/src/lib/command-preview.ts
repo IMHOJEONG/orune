@@ -5,14 +5,20 @@ import {
 import type { CommandPreview } from "@orune/shared";
 import { invokeOrune, isTauriRuntime } from "./tauri";
 
+export type DesktopCommandPreview = CommandPreview & {
+  previewId: string;
+};
+
 export async function requestCommandPreview(
   instruction: string,
-): Promise<CommandPreview> {
+): Promise<DesktopCommandPreview> {
   if (!isTauriRuntime()) {
-    return previewCommand({
+    const result = previewCommand({
       instruction,
       context: createBrowserPreviewContext(instruction),
     }).preview;
+
+    return withPreviewId(result);
   }
 
   const response = await invokeOrune<unknown>("preview_command", {
@@ -20,18 +26,31 @@ export async function requestCommandPreview(
   });
 
   if (isCommandPreview(response)) {
-    return response;
+    return withPreviewId(response);
   }
 
-  return {
+  return withPreviewId({
     instruction,
     command: "unsupported_intent",
     risk: "blocked",
     allowed: false,
     requiresApproval: true,
-    reason:
-      "Native preview_command did not return a structured CommandPreview yet.",
-  };
+    reason: "Native preview_command returned an invalid CommandPreview response.",
+  });
+}
+
+export function createBlockedCommandPreview(
+  instruction: string,
+  reason: string,
+): DesktopCommandPreview {
+  return withPreviewId({
+    instruction,
+    command: "unsupported_intent",
+    risk: "blocked",
+    allowed: false,
+    requiresApproval: true,
+    reason,
+  });
 }
 
 function createBrowserPreviewContext(instruction: string): PreviewContext {
@@ -76,4 +95,19 @@ function isCommandPreview(value: unknown): value is CommandPreview {
     typeof candidate.requiresApproval === "boolean" &&
     typeof candidate.reason === "string"
   );
+}
+
+function withPreviewId(preview: CommandPreview): DesktopCommandPreview {
+  return {
+    ...preview,
+    previewId: createPreviewId(),
+  };
+}
+
+function createPreviewId() {
+  if (globalThis.crypto?.randomUUID) {
+    return globalThis.crypto.randomUUID();
+  }
+
+  return `preview-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 }

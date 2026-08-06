@@ -167,6 +167,27 @@
   line-height: 1.5;
 }
 
+.preview-actions {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.secondary-action {
+  min-height: 34px;
+  padding: 0 12px;
+  border: 1px solid #2d4447;
+  border-radius: 6px;
+  color: #051012;
+  background: #46d9c6;
+  cursor: pointer;
+}
+
+.secondary-action:disabled {
+  color: #88a2a5;
+  background: #172426;
+  cursor: not-allowed;
+}
+
 @media (max-width: 520px) {
   .preview-summary {
     align-items: flex-start;
