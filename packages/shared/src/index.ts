@@ -16,6 +16,22 @@ export type CommandPreview = {
   reason: string;
 };
 
+export type CommandPreviewExecutionStatus =
+  | "blocked"
+  | "previewed"
+  | "approval-required"
+  | "approved"
+  | "execute-ready"
+  | "expired";
+
+export type CommandPreviewRecord = CommandPreview & {
+  previewId: string;
+  createdAt: string;
+  expiresAt: string;
+  approvedAt?: string;
+  executionStatus: CommandPreviewExecutionStatus;
+};
+
 export type CommandExecutionStatus =
   | "would-execute"
   | "needs-approval"

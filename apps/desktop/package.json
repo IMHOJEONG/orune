@@ -10,6 +10,7 @@
     "tauri:dev": "tauri dev",
     "tauri:build": "tauri build",
     "check": "tsc --noEmit",
+    "test": "bun test",
     "format": "prettier --write ."
   },
   "dependencies": {

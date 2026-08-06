@@ -71,14 +71,14 @@ type Capability =
 
 ## Risk Levels
 
-| Level | Work | Policy |
-|---|---|---|
-| 0 | 읽기 없는 텍스트 처리 | 즉시 실행 |
-| 1 | 클립보드 읽기 | 권한 있으면 실행 |
-| 2 | 클립보드 쓰기, 허용 경로 파일 읽기 | 권한 있으면 실행 |
-| 3 | 파일 생성/수정 | 미리보기 후 승인 |
-| 4 | 메시지 전송, 삭제, 결제 | 항상 승인 |
-| 5 | 관리자 권한, 보안 설정 변경 | 기본 차단 |
+| Level | Work                               | Policy           |
+| ----- | ---------------------------------- | ---------------- |
+| 0     | 읽기 없는 텍스트 처리              | 즉시 실행        |
+| 1     | 클립보드 읽기                      | 권한 있으면 실행 |
+| 2     | 클립보드 쓰기, 허용 경로 파일 읽기 | 권한 있으면 실행 |
+| 3     | 파일 생성/수정                     | 미리보기 후 승인 |
+| 4     | 메시지 전송, 삭제, 결제            | 항상 승인        |
+| 5     | 관리자 권한, 보안 설정 변경        | 기본 차단        |
 
 ## Context Policy
 
@@ -120,6 +120,14 @@ Scope: Downloads folder
 Risk: Level 3
 Requires approval: Yes
 ```
+
+현재 desktop approval flow는 preview registry를 통과해야 합니다.
+
+- `blocked` preview는 승인할 수 없습니다.
+- `file-write`와 `external-write` preview는 승인 전 실행 준비 상태로 넘어갈 수 없습니다.
+- `previewId`가 없거나 만료된 preview는 사용할 수 없습니다.
+- 승인된 preview라도 실행 요청 instruction이 preview instruction과 다르면 차단합니다.
+- 현재 단계의 execution은 실제 OS 실행이 아니라 staging 상태입니다.
 
 ## Audit Log
 

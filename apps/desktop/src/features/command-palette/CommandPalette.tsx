@@ -4,6 +4,10 @@ import {
   requestCommandPreview,
   type DesktopCommandPreview,
 } from "../../lib/command-preview";
+import {
+  approvePreviewRecord,
+  stagePreviewExecution,
+} from "../../lib/preview-registry";
 
 const exampleCommands = [
   "Rewrite selected text clearly",
@@ -20,14 +24,11 @@ export function CommandPalette({ shortcutSignal }: CommandPaletteProps) {
   const [instruction, setInstruction] = useState("");
   const [status, setStatus] = useState("Waiting for a Moment");
   const [preview, setPreview] = useState<DesktopCommandPreview | null>(null);
-  const [approvedPreviewId, setApprovedPreviewId] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const instructionRef = useRef<HTMLTextAreaElement>(null);
 
   const canRun = instruction.trim().length > 0 && !isLoading;
-  const isApproved = Boolean(
-    preview && approvedPreviewId === preview.previewId && preview.requiresApproval,
-  );
+  const isApproved = Boolean(preview && isApprovedPreview(preview));
   const placeholder = useMemo(
     () => exampleCommands[Math.floor(Math.random() * exampleCommands.length)],
     [],
@@ -47,7 +48,6 @@ export function CommandPalette({ shortcutSignal }: CommandPaletteProps) {
 
     setIsLoading(true);
     setPreview(null);
-    setApprovedPreviewId(null);
     setStatus("Creating command preview");
 
     try {
@@ -56,10 +56,12 @@ export function CommandPalette({ shortcutSignal }: CommandPaletteProps) {
       setStatus(getPreviewStatus(nextPreview));
     } catch (error) {
       setStatus("Preview failed");
-      setPreview(createBlockedCommandPreview(
-        instruction,
-        error instanceof Error ? error.message : "Unknown preview error.",
-      ));
+      setPreview(
+        createBlockedCommandPreview(
+          instruction,
+          error instanceof Error ? error.message : "Unknown preview error.",
+        ),
+      );
     } finally {
       setIsLoading(false);
     }
@@ -70,16 +72,27 @@ export function CommandPalette({ shortcutSignal }: CommandPaletteProps) {
       return;
     }
 
-    setApprovedPreviewId(preview.previewId);
-    setStatus(`Approved ${formatPreviewId(preview.previewId)}`);
+    const result = approvePreviewRecord(preview.previewId);
+
+    if (result.preview) {
+      setPreview(result.preview);
+    }
+
+    setStatus(result.reason);
   }
 
   function stageApprovedExecution() {
-    if (!preview || approvedPreviewId !== preview.previewId) {
+    if (!preview || !isApprovedPreview(preview)) {
       return;
     }
 
-    setStatus(`Execute approved is staged for ${formatPreviewId(preview.previewId)}`);
+    const result = stagePreviewExecution(preview.previewId, instruction);
+
+    if (result.preview) {
+      setPreview(result.preview);
+    }
+
+    setStatus(result.reason);
   }
 
   return (
@@ -98,7 +111,6 @@ export function CommandPalette({ shortcutSignal }: CommandPaletteProps) {
         onChange={(event) => {
           setInstruction(event.target.value);
           setPreview(null);
-          setApprovedPreviewId(null);
           setStatus("Waiting for a Moment");
         }}
       />
@@ -137,7 +149,9 @@ function PreviewPanel({
   return (
     <section className="preview-panel" aria-label="Command preview">
       <div className="preview-summary">
-        <span className={`risk-badge risk-${preview.risk}`}>{preview.risk}</span>
+        <span className={`risk-badge risk-${preview.risk}`}>
+          {preview.risk}
+        </span>
         <span className="preview-command">{preview.command}</span>
       </div>
 
@@ -157,6 +171,10 @@ function PreviewPanel({
         <div>
           <dt>Execution</dt>
           <dd>{getExecutionLabel(preview, isApproved)}</dd>
+        </div>
+        <div>
+          <dt>Registry</dt>
+          <dd>{preview.executionStatus}</dd>
         </div>
       </dl>
 
@@ -192,7 +210,11 @@ function PreviewActions({
   if (preview.requiresApproval) {
     return (
       <div className="preview-actions">
-        {isApproved ? (
+        {preview.executionStatus === "execute-ready" ? (
+          <button type="button" className="secondary-action" disabled>
+            Execution Staged
+          </button>
+        ) : isApproved ? (
           <button
             type="button"
             className="secondary-action"
@@ -202,7 +224,11 @@ function PreviewActions({
             Execute Approved
           </button>
         ) : (
-          <button type="button" className="secondary-action" onClick={onApprove}>
+          <button
+            type="button"
+            className="secondary-action"
+            onClick={onApprove}
+          >
             Approve
           </button>
         )}
@@ -231,16 +257,31 @@ function getPreviewStatus(preview: DesktopCommandPreview) {
   return "Preview ready";
 }
 
-function getExecutionLabel(preview: DesktopCommandPreview, isApproved: boolean) {
+function getExecutionLabel(
+  preview: DesktopCommandPreview,
+  isApproved: boolean,
+) {
   if (!preview.allowed) {
     return "Unavailable";
   }
 
+  if (preview.executionStatus === "expired") {
+    return "Expired";
+  }
+
+  if (preview.executionStatus === "execute-ready") {
+    return "Staged, not wired";
+  }
+
   if (preview.requiresApproval) {
-    return isApproved ? "Approved mock" : "Awaiting approval";
+    return isApproved ? "Approved" : "Awaiting approval";
   }
 
   return "Ready, not wired";
+}
+
+function isApprovedPreview(preview: DesktopCommandPreview) {
+  return Boolean(preview.approvedAt && preview.executionStatus === "approved");
 }
 
 function formatPreviewId(previewId: string) {

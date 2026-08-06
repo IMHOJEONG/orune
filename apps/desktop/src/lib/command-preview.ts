@@ -1,13 +1,12 @@
-import {
-  previewCommand,
-  type PreviewContext,
-} from "@orune/command-preview";
+import { previewCommand, type PreviewContext } from "@orune/command-preview";
 import type { CommandPreview } from "@orune/shared";
+import {
+  createPreviewRecord,
+  type DesktopCommandPreview,
+} from "./preview-registry";
 import { invokeOrune, isTauriRuntime } from "./tauri";
 
-export type DesktopCommandPreview = CommandPreview & {
-  previewId: string;
-};
+export type { DesktopCommandPreview } from "./preview-registry";
 
 export async function requestCommandPreview(
   instruction: string,
@@ -18,7 +17,7 @@ export async function requestCommandPreview(
       context: createBrowserPreviewContext(instruction),
     }).preview;
 
-    return withPreviewId(result);
+    return createPreviewRecord(result);
   }
 
   const response = await invokeOrune<unknown>("preview_command", {
@@ -26,16 +25,17 @@ export async function requestCommandPreview(
   });
 
   if (isCommandPreview(response)) {
-    return withPreviewId(response);
+    return createPreviewRecord(response);
   }
 
-  return withPreviewId({
+  return createPreviewRecord({
     instruction,
     command: "unsupported_intent",
     risk: "blocked",
     allowed: false,
     requiresApproval: true,
-    reason: "Native preview_command returned an invalid CommandPreview response.",
+    reason:
+      "Native preview_command returned an invalid CommandPreview response.",
   });
 }
 
@@ -43,7 +43,7 @@ export function createBlockedCommandPreview(
   instruction: string,
   reason: string,
 ): DesktopCommandPreview {
-  return withPreviewId({
+  return createPreviewRecord({
     instruction,
     command: "unsupported_intent",
     risk: "blocked",
@@ -95,19 +95,4 @@ function isCommandPreview(value: unknown): value is CommandPreview {
     typeof candidate.requiresApproval === "boolean" &&
     typeof candidate.reason === "string"
   );
-}
-
-function withPreviewId(preview: CommandPreview): DesktopCommandPreview {
-  return {
-    ...preview,
-    previewId: createPreviewId(),
-  };
-}
-
-function createPreviewId() {
-  if (globalThis.crypto?.randomUUID) {
-    return globalThis.crypto.randomUUID();
-  }
-
-  return `preview-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 }

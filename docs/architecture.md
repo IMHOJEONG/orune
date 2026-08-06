@@ -40,11 +40,11 @@ OS Keychain / Credential Manager
 
 Orune has three runtime axes.
 
-| Axis | Purpose |
-|---|---|
-| Desktop Runtime | User-facing Tauri app and OS adapter |
-| Harness Runtime | Scenario-based command, policy, and agent validation |
-| Agent Runtime | Typed collaboration between planner, reviewer, executor, and observer |
+| Axis            | Purpose                                                               |
+| --------------- | --------------------------------------------------------------------- |
+| Desktop Runtime | User-facing Tauri app and OS adapter                                  |
+| Harness Runtime | Scenario-based command, policy, and agent validation                  |
+| Agent Runtime   | Typed collaboration between planner, reviewer, executor, and observer |
 
 The Harness Runtime should validate behavior before Desktop Runtime receives powerful OS integrations.
 
@@ -156,6 +156,7 @@ User instruction + Moment context
 -> CommandProposal
 -> Policy review
 -> CommandPreview
+-> Preview registry record
 -> UI preview or approval flow
 ```
 
@@ -164,6 +165,22 @@ User instruction + Moment context
 Tauri `preview_command`도 desktop UI가 소비하는 structured `CommandPreview` contract를 반환합니다. 현재 native adapter는 instruction 기반의 얇은 preview heuristic이며, 실제 OS context capture와 Rust/TypeScript policy unification은 다음 단계에서 확장합니다.
 
 현재 command/risk 정책의 기준 구현은 TypeScript `@orune/command-preview`입니다. Rust native adapter는 desktop UI contract와 대표 command/risk parity를 unit test로 고정하고, 이후 Rust/TypeScript 공통 schema 또는 generated contract로 통합합니다.
+
+### Preview Registry
+
+Desktop UI는 `CommandPreview`를 그대로 승인 상태로 사용하지 않고, `previewId`, 생성/만료 시간, 승인 시간, 실행 준비 상태를 포함한 registry record로 승격합니다.
+
+현재 registry는 [apps/desktop/src/lib/preview-registry.ts](../apps/desktop/src/lib/preview-registry.ts)에 있는 in-memory 구현입니다.
+
+```text
+CommandPreview
+-> create preview record
+-> approve preview by previewId
+-> stage execution by previewId + instruction
+-> reject missing, expired, blocked, unapproved, or mismatched previews
+```
+
+이 단계는 아직 실제 OS 실행이 아니라 execution staging입니다. Native `execute_command`가 `previewId` 기반 승인 record를 검증하도록 바꾸는 작업은 다음 runtime 단계에서 진행합니다.
 
 ### Policy Engine
 
