@@ -1,0 +1,68 @@
+.command-palette {
+  width: min(720px, 100%);
+  border: 1px solid #223235;
+  border-radius: 8px;
+  overflow: hidden;
+  background: #0d1719;
+  box-shadow: 0 24px 72px rgb(0 0 0 / 38%);
+}
+
+.command-header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 0 14px;
+  border-bottom: 1px solid #223235;
+  color: #f4fbfb;
+  font-size: 13px;
+}
+
+.scope-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #46d9c6;
+}
+
+.command-state {
+  margin-left: auto;
+  color: #88a2a5;
+}
+
+.command-palette textarea {
+  display: block;
+  width: 100%;
+  min-height: 148px;
+  padding: 18px;
+  resize: vertical;
+  border: 0;
+  outline: 0;
+  color: #f4fbfb;
+  background: transparent;
+  font-size: 18px;
+  line-height: 1.5;
+}
+
+.command-actions {
+  display: flex;
+  justify-content: flex-end;
+  padding: 12px;
+  border-top: 1px solid #223235;
+}
+
+.command-actions button {
+  min-height: 36px;
+  padding: 0 14px;
+  border: 1px solid #2d4447;
+  border-radius: 6px;
+  color: #051012;
+  background: #46d9c6;
+  cursor: pointer;
+}
+
+.command-actions button:disabled {
+  color: #88a2a5;
+  background: #172426;
+  cursor: not-allowed;
+}

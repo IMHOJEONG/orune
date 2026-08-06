@@ -1,0 +1,32 @@
+# Dependencies
+node_modules/
+target/
+.pnpm-store/
+.bun/
+bun.lockb
+
+# Build output
+dist/
+build/
+apps/desktop/dist/
+apps/desktop/src-tauri/target/
+
+# Local environment
+.env
+.env.*
+!.env.example
+
+# OS / editor
+.DS_Store
+.idea/
+.vscode/
+
+# Logs
+*.log
+pnpm-debug.log*
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# Harness run artifacts
+packages/harness/harness-runs/

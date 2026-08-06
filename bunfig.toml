@@ -1,0 +1,5 @@
+[install]
+linker = "isolated"
+
+[install.scopes]
+orune = "https://registry.npmjs.org"

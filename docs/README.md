@@ -1,0 +1,37 @@
+# Orune Docs
+
+Orune은 컴퓨터의 현재 맥락을 이해하고, 사용자가 허용한 범위 안에서 명령을 실행하는 개인용 운영 레이어입니다.
+
+## Canonical Documents
+
+- [product.md](./product.md): 제품 정의, 사용자, 문제, MVP 범위
+- [brand.md](./brand.md): 브랜드 철학, 언어, 메시지
+- [architecture.md](./architecture.md): 시스템 구조와 기술 설계
+- [security.md](./security.md): 권한, 보안, 승인 정책
+- [roadmap.md](./roadmap.md): 단계별 개발 범위
+- [glossary.md](./glossary.md): 사용자 용어와 내부 구현 용어
+- [harness.md](./harness.md): 하네스 엔지니어링과 시나리오 검증
+- [harness-first-adoption.md](./harness-first-adoption.md): 첫 하네스 도입 기준과 단계
+- [multi-agent.md](./multi-agent.md): 멀티 에이전트 역할과 실행 흐름
+
+## Legacy Entry Points
+
+- [idea.md](./idea.md): 초기 아이디어 진입점
+- [story.md](./story.md): 브랜드 스토리 진입점
+- [structure.md](./structure.md): 구조 설계 진입점
+
+## Current Decision
+
+첫 제품은 `Context Command Palette`로 시작합니다.
+
+```text
+Global hotkey
+-> Just-in-time context
+-> AI suggestion
+-> Policy check
+-> User preview or approval
+-> Command execution
+-> Audit log
+```
+
+Orune은 처음부터 모든 권한을 요구하지 않습니다. 사용자가 기능을 켤 때 필요한 권한만 요청하고, 읽기 권한과 쓰기 권한을 분리합니다.

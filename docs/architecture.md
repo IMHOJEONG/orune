@@ -1,0 +1,284 @@
+# Architecture
+
+## Overview
+
+Orune은 모든 권한을 가진 거대한 에이전트가 아닙니다.
+
+목표 구조는 **안전한 로컬 자동화 런타임 + AI 인터페이스**입니다.
+
+```text
+Desktop UI
+-> Orune Core
+-> Context Engine
+-> AI Planner
+-> Command Runtime
+-> Policy Engine
+-> Harness Runtime
+-> Agent Runtime
+-> OS Adapter / Integration Hub
+-> Local Storage / Secure Vault
+```
+
+## Recommended Stack
+
+```text
+Tauri 2
+Rust
+React
+TypeScript
+Bun workspace
+Vite
+SQLite + SQLx
+Tokio
+Zustand
+TanStack Query
+Tauri commands/events
+OS Keychain / Credential Manager
+```
+
+## Runtime Axes
+
+Orune has three runtime axes.
+
+| Axis | Purpose |
+|---|---|
+| Desktop Runtime | User-facing Tauri app and OS adapter |
+| Harness Runtime | Scenario-based command, policy, and agent validation |
+| Agent Runtime | Typed collaboration between planner, reviewer, executor, and observer |
+
+The Harness Runtime should validate behavior before Desktop Runtime receives powerful OS integrations.
+
+The Agent Runtime should never bypass Policy Engine.
+
+## Layer Responsibilities
+
+### Desktop UI
+
+사용자가 직접 보는 계층입니다.
+
+- Command Palette
+- Overlay window
+- Tray/Menu bar
+- Settings
+- History
+- Permission status
+- Execution preview
+
+### Orune Core
+
+제품의 중심 로직입니다.
+
+- Context orchestration
+- Command generation flow
+- Policy checks
+- Workflow run coordination
+- Audit logging
+- Integration routing
+
+### Context Engine
+
+사용자가 호출한 순간의 최소 맥락만 수집합니다.
+
+```typescript
+type ContextSnapshot = {
+  activeApplication?: ApplicationContext;
+  selectedText?: string;
+  clipboard?: ClipboardContent;
+  selectedFiles?: FileReference[];
+  screenshot?: ScreenshotReference;
+  browser?: BrowserContext;
+  userInstruction: string;
+};
+```
+
+초기 원칙:
+
+```text
+사용자 호출
+-> 최소 컨텍스트 수집
+-> 사용 데이터 표시
+-> AI 요청
+-> 폐기 또는 명시적 저장
+```
+
+### AI Planner
+
+AI는 직접 OS 권한을 갖지 않습니다.
+
+AI는 사용자의 요청과 ContextSnapshot을 바탕으로 구조화된 제안을 생성합니다.
+
+```json
+{
+  "command": "copy_to_clipboard",
+  "arguments": {
+    "content": "rewritten text"
+  }
+}
+```
+
+### Command Runtime
+
+실제로 실행 가능한 명령만 정의합니다.
+
+```rust
+pub enum DesktopCommand {
+    OpenApplication { application_id: String },
+    OpenFile { path: SafePath },
+    CopyToClipboard { content: String },
+    CreateFile { directory: SafePath, name: String, content: Vec<u8> },
+    RenameFile { source: SafePath, new_name: String },
+    SendNotification { title: String, body: String },
+}
+```
+
+명령 실행 흐름:
+
+```text
+LLM proposal
+-> Schema validation
+-> Capability check
+-> Path scope check
+-> Risk scoring
+-> User approval when needed
+-> Execution
+-> Audit log
+```
+
+### Production Command Preview
+
+실제 실행 전에 앱이 보여주는 공식 미리보기 경로입니다.
+
+현재 TypeScript production preview는 [packages/command-preview](../packages/command-preview)에 있습니다.
+
+```text
+User instruction + Moment context
+-> @orune/command-preview previewCommand
+-> CommandProposal
+-> Policy review
+-> CommandPreview
+-> UI preview or approval flow
+```
+
+[packages/harness](../packages/harness)는 Planner와 Policy Reviewer 단계에서 이 패키지를 호출합니다. 따라서 preview command 분류, risk, capability, file Scope 규칙이 바뀌면 하네스 시나리오가 같은 경로를 검증합니다.
+
+Tauri `preview_command`는 다음 단계에서 이 structured preview contract를 반환하도록 연결합니다.
+
+### Policy Engine
+
+권한, 위험도, 사용자 승인 필요 여부를 판단합니다.
+
+Policy Engine은 AI 결과를 신뢰하지 않고 항상 로컬 규칙으로 검증합니다.
+
+### OS Adapter
+
+운영체제별 기능을 추상화합니다.
+
+공통:
+
+- Global shortcut
+- Tray/Menu bar
+- Notifications
+- File system access
+- Clipboard
+- Window metadata
+
+macOS:
+
+- Swift / Objective-C bridge
+- Accessibility API
+- ScreenCaptureKit
+- Keychain
+- App Sandbox / notarization 검토
+
+Windows:
+
+- Win32 / Windows Runtime
+- UI Automation
+- Credential Manager / DPAPI
+- Code signing 검토
+
+### Integration Hub
+
+외부 앱 연결은 안정성 순서로 접근합니다.
+
+1. 공식 API
+2. 브라우저 확장 프로그램
+3. OS Accessibility API
+4. 좌표/이미지 기반 제어
+
+좌표/이미지 기반 제어는 핵심 기능에 사용하지 않습니다.
+
+### Local Storage
+
+기본 저장소는 SQLite입니다.
+
+```text
+SQLite
+├── settings
+├── capabilities
+├── commands
+├── workflows
+├── workflow_runs
+├── context_items
+├── integrations
+└── audit_logs
+```
+
+민감 정보는 SQLite에 저장하지 않습니다.
+
+- macOS: Keychain
+- Windows: Credential Manager 또는 DPAPI
+- Linux: Secret Service
+
+## Initial Project Structure
+
+추천 코드 구조입니다.
+
+```text
+orune/
+├── docs/
+├── apps/
+│   └── desktop/
+│       ├── src/
+│       │   ├── app/
+│       │   ├── components/
+│       │   ├── features/
+│       │   │   ├── command-palette/
+│       │   │   ├── history/
+│       │   │   ├── settings/
+│       │   │   └── permissions/
+│       │   ├── lib/
+│       │   └── routes/
+│       └── src-tauri/
+│           ├── src/
+│           │   ├── main.rs
+│           │   ├── commands/
+│           │   ├── context/
+│           │   ├── policy/
+│           │   ├── storage/
+│           │   ├── ai/
+│           │   └── os/
+│           └── capabilities/
+├── crates/
+│   ├── orune-core/
+│   ├── orune-policy/
+│   └── orune-ai/
+└── packages/
+    ├── shared/
+    ├── agents/
+    ├── command-preview/
+    └── harness/
+```
+
+처음에는 `apps/desktop` 안에서 시작해도 됩니다. 공통 로직이 커질 때 `crates`와 `packages`로 분리합니다.
+
+## Key Decisions
+
+- Desktop shell은 Tauri 2를 사용한다.
+- Native core는 Rust로 작성한다.
+- UI는 React + TypeScript를 사용한다.
+- 초기 DB는 SQLite + SQLx를 사용한다.
+- 검색은 SQLite FTS5로 시작한다.
+- AI provider는 OpenAI, OpenRouter, Ollama를 추상화한다.
+- AI와 실행 권한은 분리한다.
+- 모든 쓰기 작업은 Command Runtime을 통과한다.

@@ -1,0 +1,112 @@
+# Multi-agent Programming
+
+Orune should support multiple specialized agents, but it should not let agents bypass policy.
+
+Multi-agent programming in Orune means agents collaborate to produce, review, and execute commands through the same Command Runtime and Policy Engine.
+
+## Roles
+
+| Role | Responsibility |
+|---|---|
+| Planner | Converts user intent and Moment into a command proposal |
+| Policy Reviewer | Checks Scope, risk, approval needs, and blocked actions |
+| Harness Executor | Produces dry-run execution status without touching OS state |
+| Production Executor | Runs only approved commands through Command Runtime |
+| Observer | Records results, failures, and audit events |
+
+## Flow
+
+```text
+Moment
+-> Planner
+-> Policy Reviewer
+-> Preview
+-> User approval when required
+-> Executor
+-> Observer
+-> Audit Log
+```
+
+## Guardrails
+
+- Agents never receive raw OS privileges.
+- Agents communicate through typed messages.
+- Planner output must be schema-validated.
+- Harness Executor may inspect blocked or approval-required commands, but only in dry-run mode.
+- Production Executor only accepts approved commands.
+- Observer records metadata without storing sensitive content by default.
+
+## Initial Implementation
+
+The TypeScript agent contracts live in [packages/agents](../packages/agents).
+
+The production TypeScript command preview path lives in [packages/command-preview](../packages/command-preview). The harness Planner and Policy Reviewer call this package through compatibility re-exports, so scenario failures catch regressions in the shared preview logic.
+
+The Rust placeholder crate lives in [crates/orune-agents](../crates/orune-agents).
+
+The first desktop integration should use agents for preview only. Real OS execution comes after harness scenarios and policy checks are stable.
+
+## Current Runtime Status
+
+현재 멀티 에이전트는 실제 병렬 에이전트 런타임이 아닙니다.
+
+첫 도입 단계에서는 [packages/harness](../packages/harness) 안에서 각 역할이 `AgentRunner` 단위로 분리되어 있고, `MessageQueue`를 통해 inbox/outbox 메시지를 주고받습니다.
+
+```text
+harness -> Planner: scenario.received
+Planner -> Policy Reviewer: command.proposed
+Policy Reviewer -> Executor: policy.reviewed
+Executor -> Observer: execution.dry-run
+Observer -> harness: scenario.observed
+```
+
+목적은 에이전트를 많이 띄우는 것이 아니라, 역할별 책임과 정책 우회 방지를 먼저 검증하는 것입니다.
+
+실행:
+
+```bash
+bun run harness
+```
+
+동작 기록:
+
+```text
+packages/harness/harness-runs/latest.json
+```
+
+이 로그에는 각 role의 `input`, `output`, `timestamp`, `sequence`, `action`, `note`와 전체 message flow가 저장됩니다.
+
+Executor는 현재 실제 OS 실행을 하지 않고 `dry-run`만 수행합니다.
+
+Planner output is runtime-validated before it is sent to Policy Reviewer.
+
+Policy Reviewer re-validates command proposal shape, then checks command risk, capabilities, and file Scope.
+
+Harness file Scope rejects path traversal before wildcard Scope matching.
+
+실행 상태는 다음 중 하나입니다.
+
+| Status | Meaning |
+|---|---|
+| would-execute | 승인 없이 실행 가능한 명령이지만 하네스에서는 실제 실행하지 않음 |
+| needs-approval | 실행 전 사용자 승인이 필요한 명령 |
+| blocked | 정책상 실행 불가 |
+
+## Current Queue Model
+
+현재 큐 모델은 in-memory입니다.
+
+```text
+MessageQueue.publish(message)
+-> AgentRunner pulls inbox by role, type, and correlationId
+-> AgentRunner returns outbox
+-> MessageQueue.publishMany(outbox)
+-> harness consumes final observer message
+```
+
+각 scenario가 끝날 때 `pendingMessages`가 0이어야 합니다.
+
+현재 구현:
+
+- [queue.ts](../packages/harness/src/agents/queue.ts)
+- [runtime.ts](../packages/harness/src/agents/runtime.ts)

@@ -1,0 +1,10 @@
+[workspace]
+members = [
+    "apps/desktop/src-tauri",
+    "crates/orune-agents",
+    "crates/orune-ai",
+    "crates/orune-core",
+    "crates/orune-harness",
+    "crates/orune-policy",
+]
+resolver = "2"

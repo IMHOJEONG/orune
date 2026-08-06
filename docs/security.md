@@ -1,0 +1,147 @@
+# Security
+
+## Principle
+
+Orune의 신뢰는 권한 설계에서 결정됩니다.
+
+핵심 원칙:
+
+- AI에는 OS 권한을 주지 않는다.
+- OS 권한은 검증된 Command Runtime만 가진다.
+- 사용자가 호출한 순간의 최소 컨텍스트만 수집한다.
+- 읽기 권한과 쓰기 권한을 분리한다.
+- 위험한 작업은 항상 승인받는다.
+- 모든 실행은 감사 로그에 남긴다.
+
+## Permission Units
+
+권한은 기능 단위로 나눕니다.
+
+```text
+Clipboard Read
+Clipboard Write
+Selected Text
+Screenshot
+Screen Recording
+Accessibility
+Input Monitoring
+File Read
+File Write
+Browser Context
+Application Control
+Microphone
+Notifications
+```
+
+초기 MVP에서는 다음만 우선합니다.
+
+- Clipboard Read
+- Clipboard Write
+- Selected Text
+- User-selected Screenshot
+- Dragged File Read
+- Notifications
+
+## Capability Token
+
+내부 권한은 capability token 형태로 관리합니다.
+
+```typescript
+type Capability =
+  | { type: "clipboard.read" }
+  | { type: "clipboard.write" }
+  | { type: "file.read"; scopes: string[] }
+  | { type: "file.write"; scopes: string[] }
+  | { type: "screen.capture"; mode: "user-selected" }
+  | { type: "notification.send" }
+  | { type: "external.write" }
+  | { type: "ui.control"; applications: string[] };
+```
+
+예:
+
+```json
+{
+  "type": "file.write",
+  "scopes": ["~/Downloads/**"]
+}
+```
+
+이 capability는 Documents 폴더 수정 권한을 의미하지 않습니다.
+
+## Risk Levels
+
+| Level | Work | Policy |
+|---|---|---|
+| 0 | 읽기 없는 텍스트 처리 | 즉시 실행 |
+| 1 | 클립보드 읽기 | 권한 있으면 실행 |
+| 2 | 클립보드 쓰기, 허용 경로 파일 읽기 | 권한 있으면 실행 |
+| 3 | 파일 생성/수정 | 미리보기 후 승인 |
+| 4 | 메시지 전송, 삭제, 결제 | 항상 승인 |
+| 5 | 관리자 권한, 보안 설정 변경 | 기본 차단 |
+
+## Context Policy
+
+Orune은 지속 관찰이 아니라 Just-in-time Context를 기본으로 합니다.
+
+허용:
+
+- 사용자가 호출한 순간의 선택 텍스트
+- 사용자가 직접 붙여넣은 텍스트
+- 사용자가 드래그한 파일
+- 사용자가 직접 선택한 화면 영역
+- 현재 활성 앱 이름과 창 제목
+
+초기 제외:
+
+- 모든 화면 지속 저장
+- 모든 클립보드 지속 저장
+- 키 입력 기록
+- 전체 파일 자동 색인
+- 백그라운드 행동 추론
+
+## Approval Policy
+
+사용자에게 보여줘야 하는 정보:
+
+- 어떤 데이터를 읽는지
+- 어떤 모델이나 provider로 전송되는지
+- 어떤 파일이나 앱을 수정하는지
+- 실행 후 되돌릴 수 있는지
+- 감사 로그에 무엇이 남는지
+
+예:
+
+```text
+Action: Rename file
+File: ~/Downloads/report-final-final.pdf
+New name: 2026-08_sales-report.pdf
+Scope: Downloads folder
+Risk: Level 3
+Requires approval: Yes
+```
+
+## Audit Log
+
+모든 권한 사용과 실행은 기록합니다.
+
+```text
+18:31 clipboard.read
+18:31 model.openai.send
+18:31 command.copy_to_clipboard
+18:31 clipboard.write
+```
+
+로그에는 민감한 원문 전체를 저장하지 않는 것을 기본으로 합니다. 필요한 경우 해시, 파일 경로, provider 이름, risk level, execution status를 저장합니다.
+
+## Stop and Recovery
+
+자동화가 도입되는 시점부터 다음 기능이 필요합니다.
+
+- Emergency Stop 단축키
+- 실행 중 작업 표시
+- 작업 일시 중지
+- 최근 작업 취소
+- 실패한 작업의 재시도/복구 기록
+
+MVP 1에서는 최소한 실행 중 상태와 취소 버튼을 제공합니다.
