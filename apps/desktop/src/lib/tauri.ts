@@ -1,10 +1,14 @@
 import { invoke } from "@tauri-apps/api/core";
 
+export function isTauriRuntime() {
+  return Boolean(window.__TAURI_INTERNALS__);
+}
+
 export async function invokeOrune<T>(
   command: string,
   args?: Record<string, unknown>,
 ): Promise<T> {
-  if (!window.__TAURI_INTERNALS__) {
+  if (!isTauriRuntime()) {
     return `Preview only: ${command}` as T;
   }
 

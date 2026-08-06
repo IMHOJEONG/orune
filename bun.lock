@@ -10,6 +10,7 @@
       "version": "0.1.0",
       "dependencies": {
         "@orune/agents": "workspace:*",
+        "@orune/command-preview": "workspace:*",
         "@orune/harness": "workspace:*",
         "@orune/shared": "workspace:*",
         "@tauri-apps/api": "^2.0.0",
