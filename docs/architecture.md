@@ -161,7 +161,9 @@ User instruction + Moment context
 
 [packages/harness](../packages/harness)는 Planner와 Policy Reviewer 단계에서 이 패키지를 호출합니다. 따라서 preview command 분류, risk, capability, file Scope 규칙이 바뀌면 하네스 시나리오가 같은 경로를 검증합니다.
 
-Tauri `preview_command`는 다음 단계에서 이 structured preview contract를 반환하도록 연결합니다.
+Tauri `preview_command`도 desktop UI가 소비하는 structured `CommandPreview` contract를 반환합니다. 현재 native adapter는 instruction 기반의 얇은 preview heuristic이며, 실제 OS context capture와 Rust/TypeScript policy unification은 다음 단계에서 확장합니다.
+
+현재 command/risk 정책의 기준 구현은 TypeScript `@orune/command-preview`입니다. Rust native adapter는 desktop UI contract와 대표 command/risk parity를 unit test로 고정하고, 이후 Rust/TypeScript 공통 schema 또는 generated contract로 통합합니다.
 
 ### Policy Engine
 
