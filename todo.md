@@ -1,0 +1,107 @@
+# Orune TODO
+
+이 문서는 현재까지 완료한 작업과 이어서 진행할 작업을 관리하는 작업판입니다.
+
+작업 원칙:
+
+- 안전 민감 작업은 `bun run check`를 통과해야 한다.
+- command preview, policy, approval, execution, agent routing 변경은 `bun run harness`를 통과해야 한다.
+- 하위 에이전트 검토는 필수 검토 절차로 사용하되, 최종 판단은 실제 파일과 테스트 결과를 기준으로 한다.
+- 생성 로그와 로컬 산출물은 커밋하지 않는다.
+
+## Done
+
+- [x] Bun workspace 기반 프로젝트 구조 정리
+- [x] Tauri + React desktop scaffold 구성
+- [x] Rust crates scaffold 구성
+- [x] `@orune/shared` command/risk contract 구성
+- [x] `@orune/agents` agent role/message/runner contract 구성
+- [x] `@orune/command-preview` production TypeScript preview path 분리
+- [x] `@orune/harness` Bun scenario harness 구성
+- [x] Planner, Policy Reviewer, Executor, Observer agent-runner 분리
+- [x] MessageQueue 기반 inbox/outbox 흐름 구성
+- [x] pending message failure detection 구성
+- [x] runtime command proposal validation 구성
+- [x] dry-run executor invariant 구성
+- [x] capability, file Scope, path traversal, same-prefix path 방어 추가
+- [x] 하네스 시나리오 19개 구성
+- [x] command-preview 단위 테스트 추가
+- [x] harness 단위 테스트 추가
+- [x] native Tauri `preview_command` structured `CommandPreview` 반환
+- [x] native command/risk parity unit test 추가
+- [x] desktop UI structured preview card 추가
+- [x] desktop UI previewId mock 및 approval mock flow 추가
+- [x] global shortcut entry flow 초안 추가
+- [x] 하네스 엔지니어링 문서 정리
+- [x] 멀티 에이전트 문서 정리
+- [x] development workflow 문서 추가
+- [x] 하위 에이전트 교차 검증 절차 문서화
+- [x] `bun run check`에 TypeScript check/test, harness check/test, Cargo check/test 포함
+- [x] `packages/harness/harness-runs/` git ignore 처리
+
+## Current Verification
+
+최근 확인:
+
+- [x] `bun run check`
+- [x] `bun run harness`
+- [x] `bun run --cwd apps/desktop build`
+- [x] 하위 에이전트 문서 검토 PASS
+
+## Next
+
+### P0
+
+- [ ] 현재 변경사항을 커밋 단위로 분리한다.
+  - [ ] shortcut 변경
+  - [ ] approval mock UI 변경
+  - [ ] native preview parity 변경
+  - [ ] development workflow docs 변경
+- [ ] 커밋 전 `git diff --stat`와 `git status --short`로 범위를 확인한다.
+- [ ] 커밋 전 `bun run check`와 `bun run harness`를 다시 실행한다.
+
+### P1
+
+- [ ] previewId를 mock에서 runtime contract로 승격한다.
+- [ ] preview registry를 설계한다.
+  - [ ] preview 생성
+  - [ ] preview 승인
+  - [ ] preview 만료
+  - [ ] preview와 execute 요청의 mismatch 차단
+- [ ] approval 없이 `file-write` 또는 `external-write` 실행 시도를 차단하는 하네스 시나리오를 추가한다.
+- [ ] blocked preview가 approve/execute action을 절대 노출하지 않는 UI 테스트 또는 하네스 검증을 추가한다.
+
+### P2
+
+- [ ] native context capture 설계
+  - [ ] selected text
+  - [ ] clipboard preview
+  - [ ] dragged file
+  - [ ] user-selected screenshot
+- [ ] Rust/TypeScript command-preview policy unification 방향 결정
+  - [ ] generated schema
+  - [ ] shared fixtures
+  - [ ] Rust native mirror contract
+- [ ] History/Audit panel을 preview, approval, blocked event와 연결한다.
+- [ ] shortcut flow를 하네스/보안 모델 문서와 더 촘촘히 연결한다.
+
+### P3
+
+- [ ] 실제 execute command runtime 설계
+- [ ] OS adapter별 최소 실행 command 정의
+- [ ] SQLite 기반 local history schema 설계
+- [ ] settings/capability UI와 실제 capability state 연결
+
+## Open Questions
+
+- previewId를 frontend-only로 둘지, Tauri/Rust runtime에서 발급할지?
+- approval token은 previewId와 같은 값이어야 하는지, 별도 capability-like token이어야 하는지?
+- command-preview의 source of truth를 TypeScript로 유지할지, Rust/TypeScript 공통 schema로 생성할지?
+- native context capture는 shortcut trigger 직후에 할지, preview 버튼 클릭 시점에 할지?
+- external-write capability를 `external.write` 하나로 둘지, Slack/email/GitHub 등 세부 scope로 나눌지?
+
+## Working Notes
+
+- 하위 에이전트 검토는 구현 완료 후가 아니라 작업 중간에도 활용한다.
+- sub-agent 결과가 기존 파일 상태와 어긋날 수 있으므로 항상 실제 워크스페이스 파일을 다시 읽고 판단한다.
+- 하네스 로그는 생성물이며 커밋 대상이 아니다.

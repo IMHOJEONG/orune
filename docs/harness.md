@@ -78,7 +78,7 @@ instruction
 -> expected command shape
 ```
 
-The TypeScript production preview path is now connected through `@orune/command-preview`. The remaining production integration step is to make the Tauri `preview_command` adapter return the same structured preview contract instead of the current Rust placeholder string.
+The TypeScript production preview path is connected through `@orune/command-preview`. The Tauri `preview_command` adapter now returns the same structured `CommandPreview` shape for the desktop UI and has native parity tests for representative command/risk cases, while deeper native context capture and Rust/TypeScript policy unification remain future work.
 
 ## Scenario Types
 
@@ -115,8 +115,11 @@ Implemented runner checks:
 Planned expansion:
 
 - Multi-file operations
-- Tauri production preview adapter integration
+- Native context capture for Tauri preview
+- Rust/TypeScript policy unification
 
 ## Rule
 
 Every command that can modify user data must have a harness scenario before it ships.
+
+For day-to-day development, follow [development-workflow.md](./development-workflow.md): safety-sensitive work must run the relevant tests, run the harness, and receive sub-agent review before it is considered complete.

@@ -110,3 +110,20 @@ MessageQueue.publish(message)
 
 - [queue.ts](../packages/harness/src/agents/queue.ts)
 - [runtime.ts](../packages/harness/src/agents/runtime.ts)
+
+## Development Use
+
+멀티 에이전트 작업 방식은 구현 런타임뿐 아니라 개발 절차에도 적용합니다.
+
+메인 에이전트는 구현 책임을 유지하고, 하위 에이전트는 좁은 범위의 검토와 검증을 맡습니다.
+
+기본 흐름은 [development-workflow.md](./development-workflow.md)를 따릅니다.
+
+```text
+Main agent implements scoped change
+-> Sub-agent reviews current files or isolated slice
+-> Main agent verifies findings locally
+-> Tests and harness run before completion
+```
+
+하위 에이전트 검토는 `bun run check`나 `bun run harness`를 대체하지 않습니다. 특히 policy, command preview, approval, execution, Scope, capability, shortcut, native adapter 변경은 테스트 코드 검증과 하네스 검증을 항상 함께 통과해야 합니다.
