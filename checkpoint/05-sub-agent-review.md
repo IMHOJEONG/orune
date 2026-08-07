@@ -22,6 +22,14 @@ scope: external-write provider/action scope policy, read-only
 latest result: external-write scope review completed; stale Rust import finding was already fixed, residual provider/action mismatch test was added in TS and native mirror
 ```
 
+## Current Closure
+
+- [x] 최신 하위 에이전트 finding을 실제 워크스페이스 기준으로 재확인했다.
+- [x] stale finding은 이미 수정된 Rust import 문제였음을 확인했다.
+- [x] 유효한 residual risk인 provider/action mismatch test를 TS와 native mirror에 추가했다.
+- [x] `bun run check`와 `bun run harness` 통과 후 커밋했다.
+- [x] 후속 정리 parent TODO를 완료 처리했다.
+
 원칙:
 
 - [ ] 동시에 열어 두는 하위 에이전트는 1-2개를 기본값으로 한다.

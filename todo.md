@@ -150,7 +150,7 @@
   - [x] clipboard write real adapter 구현
   - [x] dynamic clipboard payload write contract 구현
   - [x] external-write adapter 정책/스코프 설계
-- [ ] 하위 에이전트 검토 결과 후속 정리
+- [x] 하위 에이전트 검토 결과 후속 정리
   - [x] generated schema P1 지적은 현재 생성물/check/test가 반영된 상태임을 확인한다.
   - [x] harness queue invariant는 `pendingMessages`, message `type`, `correlationId` 테스트가 반영된 상태임을 확인한다.
   - [x] unsupported intent/delete/move/upload/send류 scenario coverage가 반영된 상태임을 확인한다.
@@ -166,7 +166,9 @@
 - command-preview의 source of truth를 TypeScript로 유지할지, Rust/TypeScript 공통 schema로 생성할지?
 - blocked reason detail을 문자열 parsing에서 generated `blockedReasonCode` contract로 승격할지?
 - native context capture는 shortcut trigger 직후에 할지, preview 버튼 클릭 시점에 할지?
-- external-write capability를 `external.write` 하나로 둘지, Slack/email/GitHub 등 세부 scope로 나눌지?
+## Decisions
+
+- external-write capability는 `external.write` coarse gate를 유지하되, 실제 preview allow 여부는 provider/action/destinationHash 기반 `externalScopes`로 세분화한다. Provider adapter와 revoke 정책이 붙기 전까지 production runtime은 `adapter-unavailable`을 유지한다.
 
 ## Working Notes
 
