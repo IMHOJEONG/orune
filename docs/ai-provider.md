@@ -27,7 +27,20 @@ Preview Act
 - raw prompt와 raw model response는 audit, harness trace, persistent history에 저장하지 않는다.
 - result surface에는 사용자가 볼 최종 result만 둔다.
 - Copy action은 source context를 재사용하지 않고 `clipboardPayloadPreview`를 통해서만 실행한다.
-- Provider failure는 result panel의 `failed` 상태로 보여주고, raw failure payload는 저장하지 않는다.
+- Provider failure는 result panel의 `failed` 상태로 보여주되, provider가 던진 raw error를 그대로 노출하지 않는다.
+- 예상하지 못한 provider error는 generic sanitized message로 바꾼 뒤 UI에 표시한다.
+
+## Diagnostic Provider
+
+실제 무료/로컬 모델을 붙이기 전에는 `simulated-diagnostic` provider로 UI와 policy를 먼저 흔들어 봅니다.
+
+이 provider는 운영 기본값이 아니라 테스트 주입용입니다.
+
+- `partial` mode: 모델 응답이 일부만 도착했을 때도 result surface가 무너지지 않는지 확인한다.
+- `failure` mode: provider 실패가 result panel의 `failed` 상태로만 표시되고 Copy/Notify action이 열리지 않는지 확인한다.
+- 두 mode 모두 네트워크, API key, 외부 모델 호출 없이 동작해야 한다.
+- 실패 메시지는 sanitized error만 사용하고, raw instruction/source text를 에러 payload로 섞지 않는다.
+- Partial result의 Copy action도 `clipboardPayloadPreview` preview/execute 경로를 그대로 타야 한다.
 
 ## Free Model Direction
 
@@ -44,6 +57,6 @@ Preview Act
 ## Next Checks
 
 - provider response raw 저장 금지 테스트를 더 넓힌다.
-- provider failure/partial result 상태를 UI 테스트로 고정한다.
+- provider failure/partial result 상태를 UI 테스트로 고정한다. 현재는 `simulated-diagnostic` provider로 기본 경로를 검증한다.
 - Settings UI에서 active provider와 planned provider를 표시한다.
 - 실제 provider를 붙이기 전 API key 저장 정책을 별도 문서로 결정한다.

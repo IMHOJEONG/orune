@@ -174,6 +174,7 @@
   - [x] `local-draft` provider를 무료/오프라인 deterministic fallback으로 둔다.
   - [x] provider response raw 저장 금지 규칙을 테스트로 고정한다.
   - [x] failed/partial result 상태를 UI contract로 추가한다.
+  - [x] simulated diagnostic provider로 partial/failure 상태를 실제 preview 실행 UI 테스트에 연결한다.
   - [ ] 실제 무료/로컬 모델 후보는 도입 직전에 공식 문서 기준으로 재검토한다.
 - [ ] local history persistence UI에서 result 저장 정책을 명시적으로 선택하게 한다.
   - [ ] 기본값은 raw result 미저장이다.
