@@ -54,9 +54,59 @@ Preview Act
 
 특정 무료 모델명, 무료 tier 조건, rate limit은 도입 직전에 공식 문서를 다시 확인하고 결정합니다.
 
+## First Real Provider Boundary
+
+다음 단계는 `local-draft`를 제거하는 것이 아니라, 실제 모델 provider를 하나 붙여서 결과 품질을 비교할 수 있게 만드는 것입니다.
+
+첫 provider의 목표는 “AI를 붙였다”가 아니라 다음 질문에 답하는 것입니다.
+
+```text
+같은 context를 넣었을 때 사용자가 바로 가져다 쓸 수 있는 초안 품질이 좋아졌는가?
+그 과정에서 사용자는 원문이 로컬에만 있었는지, 모델 provider로 전송됐는지 이해했는가?
+```
+
+따라서 첫 실제 provider는 다음 contract를 만족해야 합니다.
+
+- provider identity를 result surface에 표시한다.
+- network 전송이 있으면 `Network: Not sent`가 아니라 명확한 전송 상태를 표시한다.
+- source text, prompt, raw model response는 audit/history/harness trace에 저장하지 않는다.
+- result body는 command palette의 ephemeral UI state로 먼저 유지한다.
+- Copy, Notify, File Write, External Write는 result 생성과 별도 사용자 action으로만 이어진다.
+- provider 실패는 sanitized error만 UI에 보여준다.
+- `local-draft` fallback은 network-disabled, API key 없음, provider 실패 상황에서도 유지한다.
+
+## Provider Categories
+
+후보는 모델명보다 실행 경계로 먼저 분류합니다.
+
+| Category | Example | Value | Risk |
+| --- | --- | --- | --- |
+| `local-draft` | deterministic rules | 무료, 빠름, 테스트 안정성 | 실제 AI 품질 없음 |
+| `local-server` | Ollama류 local endpoint | 원문이 외부 서비스로 가지 않음 | 설치/성능/모델 품질 편차 |
+| `openai-compatible` | OpenAI-compatible API | 품질과 속도 기대치가 높음 | 네트워크 전송, key 저장, 요금/limit |
+
+초기 제품 관점에서는 `local-draft`와 실제 provider 결과를 나란히 비교할 수 있어야 합니다. 사용자는 “더 좋은 문장”만 보는 것이 아니라, 그 결과를 만들기 위해 어떤 경계가 열렸는지도 함께 봐야 합니다.
+
+## Model Call Policy
+
+모델 호출은 read-free command처럼 보일 수 있지만, 외부 provider로 원문을 보내는 순간 privacy boundary가 바뀝니다.
+
+그래서 policy 용어상 파일 쓰기나 메시지 전송과 같은 `external-write`는 아니더라도, UI에서는 별도 network/provider consent가 필요합니다.
+
+최소 표시 항목:
+
+- `Provider`: `Local draft`, `Local model`, `External model`
+- `Network`: `Not sent`, `Local only`, `Sent to provider`
+- `Source`: `Instruction only`, `Selection preview`, `Clipboard preview`
+- `History`: `Metadata only`
+- `Result storage`: `Ephemeral`, 이후 명시 opt-in 전까지 raw 저장 없음
+
+첫 구현에서는 provider call이 자동으로 Copy, File Write, Slack/Email 전송으로 이어지면 안 됩니다. 모델은 초안을 만들고, 실행은 preview/runtime policy가 다시 판단합니다.
+
 ## Next Checks
 
-- provider response raw 저장 금지 테스트를 더 넓힌다.
-- provider failure/partial result 상태를 UI 테스트로 고정한다. 현재는 `simulated-diagnostic` provider로 기본 경로를 검증한다.
+- provider response raw 저장 금지 테스트를 실제 provider adapter contract까지 넓힌다.
+- provider failure/partial/result comparison 상태를 UI 테스트로 고정한다.
 - Settings UI에서 active provider와 planned provider를 표시한다.
-- 실제 provider를 붙이기 전 API key 저장 정책을 별도 문서로 결정한다.
+- 실제 provider를 붙이기 전 API key 저장, 삭제, masking 정책을 별도 문서로 결정한다.
+- network 전송이 있는 provider는 preview 전에 사용자에게 provider와 source 범위를 표시한다.

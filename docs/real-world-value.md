@@ -48,6 +48,22 @@ Paste or select text, get a safer draft, see what stayed local, then copy it out
 - audit에는 result length, source kind, preview id 같은 metadata만 기록한다.
 - Copy action은 source context를 재사용하지 않고 별도 `clipboardPayloadPreview`로만 실행 payload를 만든다.
 
+## Focus Shift
+
+`local-draft` 프리셋은 제품 loop를 검증하기에는 충분하지만, 사용자가 장기적으로 돈이나 시간을 지불할 만한 결과 품질을 만들지는 못합니다.
+
+이제 초점은 “안전한 UI가 있다”에서 “안전한 UI 안에서 실제로 쓸 만한 초안이 나온다”로 이동합니다.
+
+다음 단계의 제품 가치는 다음 순서로 검증합니다.
+
+1. 같은 입력에 대해 `local-draft`와 실제 provider 결과를 비교한다.
+2. 사용자는 결과 품질뿐 아니라 `Provider`, `Network`, `History` 상태를 함께 본다.
+3. 외부 provider로 원문이 나가는 경우에는 `Not sent` 표현을 쓰지 않는다.
+4. 결과가 좋아졌더라도 Copy, File Write, External Write는 별도 action과 policy gate를 통과해야 한다.
+5. public message는 “AI가 알아서 처리한다”가 아니라 “내가 확인한 맥락으로 쓸 수 있는 초안을 만들고, 어디까지 쓰였는지 보여준다”에 둔다.
+
+첫 실제 provider 작업은 [AI Provider Strategy](./ai-provider.md)의 `First Real Provider Boundary`를 따른다.
+
 ## Recommended Order
 
 1. `AI text transform result surface`
@@ -86,11 +102,11 @@ Paste or select text, get a safer draft, see what stayed local, then copy it out
 
    예: 결과 생성 완료, 승인 대기, 실행 실패, 장시간 작업 완료.
 
-6. `First provider integration`
+6. `First external destination integration`
 
-   Slack, email, GitHub 같은 외부 전송은 매력적이지만 가장 보수적으로 열어야 합니다.
+   이 항목의 provider는 모델 provider가 아니라 Slack, email, GitHub 같은 외부 destination provider를 뜻합니다.
 
-   Provider integration은 external-write revoke/delete/export policy, destination selector, payload preview, adapter failure/retry policy가 정리된 뒤 시작합니다.
+   외부 destination integration은 매력적이지만 가장 보수적으로 열어야 합니다. external-write revoke/delete/export policy, destination selector, payload preview, adapter failure/retry policy가 정리된 뒤 시작합니다.
 
 ## Safety Boundary
 
