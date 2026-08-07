@@ -55,7 +55,7 @@
 
 ### P0
 
-- [ ] 현재 preview registry 변경사항을 단일 커밋으로 정리한다.
+- [x] 현재 preview registry 변경사항을 단일 커밋으로 정리한다.
 - [x] 커밋 전 `git diff --stat`와 `git status --short`로 범위를 확인한다.
 - [x] 커밋 전 `bun run check`와 `bun run harness`를 다시 실행한다.
 
@@ -70,7 +70,7 @@
 - [x] approval 없이 `file-write` 또는 `external-write` 실행 시도를 차단하는 registry 테스트를 추가한다.
 - [x] blocked preview가 approve/execute gate를 통과하지 못하는 registry 테스트를 추가한다.
 - [x] native `execute_command`를 instruction 기반에서 `previewId` 기반 registry 검증으로 전환한다.
-- [ ] blocked preview가 approve/execute action을 절대 노출하지 않는 UI 테스트를 추가한다.
+- [x] blocked preview가 approve/execute action을 절대 노출하지 않는 UI 테스트를 추가한다.
 
 ### P2
 

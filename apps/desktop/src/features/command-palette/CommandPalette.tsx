@@ -195,13 +195,13 @@ type PreviewActionsProps = {
   onStageApprovedExecution: () => void;
 };
 
-function PreviewActions({
+export function PreviewActions({
   preview,
   isApproved,
   onApprove,
   onStageApprovedExecution,
 }: PreviewActionsProps) {
-  if (!preview.allowed) {
+  if (!preview.allowed || preview.executionStatus === "expired") {
     return null;
   }
 
