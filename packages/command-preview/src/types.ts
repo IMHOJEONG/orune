@@ -4,6 +4,7 @@ import type {
   CommandContextSnapshot,
   CommandPreview,
   CommandType,
+  ExternalWriteTargetRef,
 } from "@orune/shared";
 
 export type PreviewContext = CommandContextSnapshot;
@@ -13,6 +14,7 @@ export type CommandProposal = {
   instruction: string;
   command: CommandType;
   target?: string;
+  externalTarget?: ExternalWriteTargetRef;
   context: PreviewContext;
 };
 

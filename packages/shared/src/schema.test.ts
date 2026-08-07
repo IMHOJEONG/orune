@@ -16,6 +16,8 @@ import {
   commandPreviewSchema,
   commandRiskLevels,
   commandTypes,
+  externalProviderNames,
+  externalWriteActions,
   riskLevels,
 } from ".";
 
@@ -25,6 +27,12 @@ describe("command preview generated schema", () => {
     expect(commandPreviewSchema.$defs.CommandType.enum).toEqual(commandTypes);
     expect(commandPreviewSchema.$defs.CapabilityName.enum).toEqual(
       capabilityNames,
+    );
+    expect(commandPreviewSchema.$defs.ExternalProviderName.enum).toEqual(
+      externalProviderNames,
+    );
+    expect(commandPreviewSchema.$defs.ExternalWriteAction.enum).toEqual(
+      externalWriteActions,
     );
     expect(commandPreviewSchema.$defs.CommandAdapterKind.enum).toEqual(
       commandAdapterKinds,
@@ -53,6 +61,10 @@ describe("command preview generated schema", () => {
     expect(commandPreviewSchema.properties.commandExecutionRequest.$ref).toBe(
       "#/$defs/CommandExecutionRequest",
     );
+    expect(
+      commandPreviewSchema.$defs.CommandContextSnapshot.properties
+        ?.externalScopes?.items?.$ref,
+    ).toBe("#/$defs/ExternalWriteScope");
     expect(
       Object.keys(
         commandPreviewSchema.$defs.CommandPolicyContract.properties ?? {},

@@ -54,7 +54,14 @@ type Capability =
   | { type: "file.write"; scopes: string[] }
   | { type: "screen.capture"; mode: "user-selected" }
   | { type: "notification.send" }
-  | { type: "external.write" }
+  | {
+      type: "external.write";
+      scopes: Array<{
+        provider: "slack" | "email" | "github" | "discord" | "generic";
+        action: "send-message" | "create-issue" | "upload-file" | "publish";
+        destinationHash?: string;
+      }>;
+    }
   | { type: "ui.control"; applications: string[] };
 ```
 
@@ -92,6 +99,7 @@ Preview policy의 공통 contract는 `@orune/shared`에 둡니다.
 Policy Engine은 `getCommandPolicyContract(command)`를 읽어 risk와 기본 approval requirement를 먼저 판정합니다. 그 다음 `commandRequiredCapabilities`와 command별 추가 조건을 검증합니다.
 
 - file read/write는 `file.read` 또는 `file.write` capability만으로 충분하지 않고, target path가 `allowedFileScopes` 안에 있어야 합니다.
+- external write는 `external.write` capability만으로 충분하지 않고, provider/action/destination scope가 `externalScopes` 안에 있어야 하며 payload preview가 필요합니다.
 - screenshot 분석은 `screen.capture.user-selected` capability만으로 충분하지 않고, `screenshotSelected`가 true여야 합니다.
 - blocked command는 capability가 있어도 허용되지 않습니다.
 - file-write/external-write는 capability가 붙어 있어도 approval gate를 통과해야 합니다.
@@ -115,7 +123,7 @@ Selected text capture도 context-capture adapter입니다. 기본 `capture_conte
 
 Screenshot capture도 context-capture adapter입니다. 기본 `capture_context`나 shortcut open에서 자동 실행하지 않고, 사용자가 `Screenshot` 액션을 누른 경우에만 native `capture_screenshot_reference`가 OS의 user-selected capture flow를 호출합니다. 임시 screenshot pixels는 hash/byte length 계산 후 삭제하고, context/audit/history/execution request에는 `screenshotCapture.captured/hash/byteLength` 같은 sanitized metadata만 남깁니다.
 
-`send_external_message`는 `external.write` capability와 approval gate가 있어도 provider-specific destination scope, payload preview, revoke 정책이 생기기 전까지 `adapter-unavailable`입니다.
+`send_external_message`는 preview policy에서 `external.write`, provider/action scope, payload preview, approval gate를 요구합니다. 그래도 provider adapter와 revoke 정책이 실제로 붙기 전까지 production runtime에서는 `adapter-unavailable`입니다.
 
 `send_notification` real adapter는 raw instruction이나 context를 OS로 전달하지 않습니다. 현재는 고정된 제목과 메시지만 macOS notification primitive로 전송합니다. `copy_to_clipboard` real adapter는 검증된 transient payload만 OS clipboard primitive로 전달하고, audit/history에는 원문 payload를 남기지 않습니다.
 

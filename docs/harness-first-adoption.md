@@ -286,6 +286,7 @@ Executor는 실제 OS 실행을 하지 않고 dry-run review 결과만 생성합
 - `non-user-selected-screenshot-blocked`
 - `create-file-requires-approval`
 - `external-write-requires-approval`
+- `external-write-missing-provider-scope-blocked`
 - `external-write-missing-capability-blocked`
 - `delete-file-unsupported-blocked`
 - `move-file-unsupported-blocked`

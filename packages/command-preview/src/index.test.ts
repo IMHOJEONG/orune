@@ -80,4 +80,77 @@ describe("production command preview", () => {
     expect(result.preview.allowed).toBe(false);
     expect(result.preview.reason).toContain("missing clipboard payload preview");
   });
+
+  test("requires provider-specific external write scope", () => {
+    const result = previewCommand({
+      instruction: "Send this to Slack",
+      context: {
+        selectedText: "standup notes",
+        capabilities: ["external.write"],
+      },
+    });
+
+    expect(result.proposal.command).toBe("send_external_message");
+    expect(result.proposal.externalTarget).toEqual({
+      provider: "slack",
+      action: "send-message",
+    });
+    expect(result.preview.allowed).toBe(false);
+    expect(result.preview.requiresApproval).toBe(true);
+    expect(result.preview.reason).toContain(
+      "missing external scope for slack:send-message",
+    );
+  });
+
+  test("allows scoped external writes only as approval-required previews", () => {
+    const result = previewCommand({
+      instruction: "Send this to Slack",
+      context: {
+        selectedText: "standup notes",
+        capabilities: ["external.write"],
+        externalScopes: [{ provider: "slack", action: "send-message" }],
+      },
+    });
+
+    expect(result.preview.allowed).toBe(true);
+    expect(result.preview.requiresApproval).toBe(true);
+    expect(result.preview.risk).toBe("external-write");
+  });
+
+  test("blocks external writes with mismatched provider scope", () => {
+    const result = previewCommand({
+      instruction: "Send this to Slack",
+      context: {
+        selectedText: "standup notes",
+        capabilities: ["external.write"],
+        externalScopes: [{ provider: "discord", action: "send-message" }],
+      },
+    });
+
+    expect(result.proposal.externalTarget).toEqual({
+      provider: "slack",
+      action: "send-message",
+    });
+    expect(result.preview.allowed).toBe(false);
+    expect(result.preview.reason).toContain(
+      "missing external scope for slack:send-message",
+    );
+  });
+
+  test("blocks external writes without a visible payload preview", () => {
+    const reviewed = reviewPolicy({
+      instruction: "Send this to Slack",
+      command: "send_external_message",
+      externalTarget: { provider: "slack", action: "send-message" },
+      context: {
+        capabilities: ["external.write"],
+        externalScopes: [{ provider: "slack", action: "send-message" }],
+      },
+    });
+
+    expect(reviewed.preview.allowed).toBe(false);
+    expect(reviewed.preview.reason).toContain(
+      "missing external payload preview",
+    );
+  });
 });

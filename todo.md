@@ -149,7 +149,7 @@
   - [x] clipboard payload preview contract 구현
   - [x] clipboard write real adapter 구현
   - [x] dynamic clipboard payload write contract 구현
-  - [ ] external-write adapter 정책/스코프 설계
+  - [x] external-write adapter 정책/스코프 설계
 - [ ] 하위 에이전트 검토 결과 후속 정리
   - [x] generated schema P1 지적은 현재 생성물/check/test가 반영된 상태임을 확인한다.
   - [x] harness queue invariant는 `pendingMessages`, message `type`, `correlationId` 테스트가 반영된 상태임을 확인한다.

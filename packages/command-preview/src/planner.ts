@@ -1,4 +1,4 @@
-import type { CommandType } from "@orune/shared";
+import type { CommandType, ExternalWriteTargetRef } from "@orune/shared";
 import type { PlannerResult, PreviewContext } from "./types";
 
 export function planCommand(
@@ -8,10 +8,15 @@ export function planCommand(
 ): PlannerResult {
   const lower = instruction.toLowerCase();
   const command = inferCommand(lower, context);
+  const externalTarget =
+    command === "send_external_message"
+      ? inferExternalWriteTarget(lower)
+      : undefined;
   const proposal = {
     instruction,
     command,
     target: context.selectedFiles?.[0],
+    ...(externalTarget ? { externalTarget } : {}),
     context,
   };
 
@@ -115,6 +120,36 @@ function isExternalWriteIntent(instruction: string) {
     "post to discord",
     "send to discord",
   ].some((keyword) => instruction.includes(keyword));
+}
+
+function inferExternalWriteTarget(
+  instruction: string,
+): ExternalWriteTargetRef {
+  if (instruction.includes("slack")) {
+    return { provider: "slack", action: "send-message" };
+  }
+
+  if (instruction.includes("discord")) {
+    return { provider: "discord", action: "send-message" };
+  }
+
+  if (instruction.includes("email")) {
+    return { provider: "email", action: "send-message" };
+  }
+
+  if (instruction.includes("github issue")) {
+    return { provider: "github", action: "create-issue" };
+  }
+
+  if (instruction.includes("upload")) {
+    return { provider: "generic", action: "upload-file" };
+  }
+
+  if (instruction.includes("publish")) {
+    return { provider: "generic", action: "publish" };
+  }
+
+  return { provider: "generic", action: "send-message" };
 }
 
 function isUnsupportedRiskyIntent(instruction: string) {

@@ -263,6 +263,7 @@ describe("policy scope checks", () => {
     const reviewed = reviewPolicy({
       instruction: "Send this to Slack",
       command: "send_external_message",
+      externalTarget: { provider: "slack", action: "send-message" },
       context: {
         selectedText: "standup",
       },
@@ -271,6 +272,25 @@ describe("policy scope checks", () => {
     expect(reviewed.preview.risk).toBe("external-write");
     expect(reviewed.preview.allowed).toBe(false);
     expect(reviewed.preview.requiresApproval).toBe(true);
+  });
+
+  test("external write without provider scope is blocked", () => {
+    const reviewed = reviewPolicy({
+      instruction: "Send this to Slack",
+      command: "send_external_message",
+      externalTarget: { provider: "slack", action: "send-message" },
+      context: {
+        selectedText: "standup",
+        capabilities: ["external.write"],
+      },
+    });
+
+    expect(reviewed.preview.risk).toBe("external-write");
+    expect(reviewed.preview.allowed).toBe(false);
+    expect(reviewed.preview.requiresApproval).toBe(true);
+    expect(reviewed.preview.reason).toContain(
+      "missing external scope for slack:send-message",
+    );
   });
 });
 

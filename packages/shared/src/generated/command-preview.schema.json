@@ -90,6 +90,25 @@
         "external.write"
       ]
     },
+    "ExternalProviderName": {
+      "type": "string",
+      "enum": [
+        "slack",
+        "email",
+        "github",
+        "discord",
+        "generic"
+      ]
+    },
+    "ExternalWriteAction": {
+      "type": "string",
+      "enum": [
+        "send-message",
+        "create-issue",
+        "upload-file",
+        "publish"
+      ]
+    },
     "CommandAdapterKind": {
       "type": "string",
       "enum": [
@@ -314,6 +333,12 @@
             "type": "string"
           }
         },
+        "externalScopes": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ExternalWriteScope"
+          }
+        },
         "captureNotes": {
           "type": "array",
           "items": {
@@ -321,6 +346,25 @@
           }
         }
       }
+    },
+    "ExternalWriteScope": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "provider": {
+          "$ref": "#/$defs/ExternalProviderName"
+        },
+        "action": {
+          "$ref": "#/$defs/ExternalWriteAction"
+        },
+        "destinationHash": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "provider",
+        "action"
+      ]
     },
     "CommandPreviewFixtureExpected": {
       "type": "object",

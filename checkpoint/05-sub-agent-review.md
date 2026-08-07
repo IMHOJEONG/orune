@@ -18,8 +18,8 @@ active reviewers: 0
 assigned reviewers: 1
 imported review prompts: 6
 blocked reviewer attempts: 2
-scope: dry-run Executor wording drift in harness/multi-agent docs, read-only
-latest result: dry-run Executor wording review completed; findings about context-capture/runtime wording were addressed in docs
+scope: external-write provider/action scope policy, read-only
+latest result: external-write scope review completed; stale Rust import finding was already fixed, residual provider/action mismatch test was added in TS and native mirror
 ```
 
 원칙:

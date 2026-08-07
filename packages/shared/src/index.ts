@@ -20,8 +20,11 @@ import {
   commandRequiredCapabilities,
   commandRiskLevels,
   commandTypes,
+  externalProviderNames,
+  externalWriteActions,
   getCommandPolicyContract,
   riskLevels,
+  type ExternalWriteScope,
 } from "./contracts";
 export {
   capabilityNames,
@@ -43,10 +46,14 @@ export {
   commandRequiredCapabilities,
   commandRiskLevels,
   commandTypes,
+  externalProviderNames,
+  externalWriteActions,
   getCommandPolicyContract,
   riskLevels,
   type CommandPolicyContract,
   type CommandAdapterContract,
+  type ExternalWriteScope,
+  type ExternalWriteTargetRef,
 } from "./contracts";
 
 export type RiskLevel = (typeof riskLevels)[number];
@@ -86,6 +93,7 @@ export type CommandContextSnapshot = {
   };
   capabilities?: CapabilityName[];
   allowedFileScopes?: string[];
+  externalScopes?: ExternalWriteScope[];
   captureNotes?: string[];
 };
 
@@ -128,6 +136,8 @@ export type CommandAdapterRuntimePhase =
   (typeof commandAdapterRuntimePhases)[number];
 export type CommandAdapterSupportState =
   (typeof commandAdapterSupportStates)[number];
+export type ExternalProviderName = (typeof externalProviderNames)[number];
+export type ExternalWriteAction = (typeof externalWriteActions)[number];
 
 export type CommandExecutionTargetRef = {
   kind: CommandExecutionTargetRefKind;

@@ -11,7 +11,16 @@ pub struct ContextSnapshot {
     pub screenshot_capture: Option<ScreenshotCaptureMetadata>,
     pub capabilities: Vec<String>,
     pub allowed_file_scopes: Vec<String>,
+    pub external_scopes: Vec<ExternalWriteScope>,
     pub capture_notes: Vec<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct ExternalWriteScope {
+    pub provider: String,
+    pub action: String,
+    pub destination_hash: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -69,6 +78,7 @@ impl ContextSnapshot {
             screenshot_capture: None,
             capabilities: vec!["notification.send".into()],
             allowed_file_scopes: Vec::new(),
+            external_scopes: Vec::new(),
             capture_notes: vec![
                 "Native OS adapters are not enabled; no clipboard, screen, or file content was captured.".into(),
             ],

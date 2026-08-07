@@ -111,6 +111,10 @@ function getPolicyFailure(proposal: CommandProposal, risk: RiskLevel) {
     return validateFileScope(proposal, "file.write");
   }
 
+  if (proposal.command === "send_external_message") {
+    return validateExternalWrite(proposal);
+  }
+
   return getMissingRequiredCapability(proposal);
 }
 
@@ -129,6 +133,52 @@ function validateClipboardWritePayload(proposal: CommandProposal) {
   }
 
   return undefined;
+}
+
+function validateExternalWrite(proposal: CommandProposal) {
+  const capabilityFailure = getMissingRequiredCapability(proposal);
+
+  if (capabilityFailure) {
+    return capabilityFailure;
+  }
+
+  if (!hasExternalPayloadPreview(proposal)) {
+    return "missing external payload preview";
+  }
+
+  if (!proposal.externalTarget) {
+    return "missing external target";
+  }
+
+  if (!hasMatchingExternalScope(proposal)) {
+    return `missing external scope for ${proposal.externalTarget.provider}:${proposal.externalTarget.action}`;
+  }
+
+  return undefined;
+}
+
+function hasExternalPayloadPreview(proposal: CommandProposal) {
+  return Boolean(
+    proposal.context.selectedText?.trim() ||
+      proposal.context.clipboardPreview?.trim(),
+  );
+}
+
+function hasMatchingExternalScope(proposal: CommandProposal) {
+  const target = proposal.externalTarget;
+
+  if (!target) {
+    return false;
+  }
+
+  return (
+    proposal.context.externalScopes?.some(
+      (scope) =>
+        scope.provider === target.provider &&
+        scope.action === target.action &&
+        scope.destinationHash === target.destinationHash,
+    ) ?? false
+  );
 }
 
 function validateFileScope(

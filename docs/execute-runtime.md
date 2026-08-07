@@ -93,6 +93,7 @@ The runtime must reject:
 - instruction mismatch
 - approval-required command without approval
 - file-write or external-write command without explicit approval
+- external-write command without provider/action scope or payload preview
 - missing capability
 - file target outside allowed scope
 - screenshot command without user-selected screenshot reference
@@ -185,7 +186,7 @@ Current definition status:
 - `send_notification`: production `macos-notification` runtime adapter
 - `send_external_message`: unavailable `provider-external` runtime adapter
 
-`send_external_message` stays `adapter-unavailable` until provider-specific scope, destination, payload preview, and revocation rules exist.
+`send_external_message` preview policy now requires `external.write`, a matching provider/action `externalScopes` entry, a visible payload preview, and approval. It still stays `adapter-unavailable` in production runtime until provider adapters and revocation rules exist.
 
 `send_notification` sends a fixed Orune completion notification and does not pass raw instruction text, selected text, clipboard text, file path, screenshot pixels, context JSON, or preview reason text to the OS adapter.
 
@@ -283,7 +284,8 @@ Native tests now cover:
 - same idempotency key retry returns the prior sanitized result
 - reused idempotency key for another preview is rejected before adapter execution
 - unsupported production command returns `adapter-unavailable`
-- external-write remains `adapter-unavailable` after approval until provider scope exists
+- external-write remains `adapter-unavailable` after approval until provider adapters and revocation rules exist
+- external-write preview policy blocks missing provider/action scope and missing payload preview
 - adapter failure result/audit metadata exclude raw instruction, file path, context, or reason text
 
 ## Next Implementation Step
@@ -292,4 +294,4 @@ Implement real OS adapters against the definition catalog one at a time.
 
 The next real adapters should be attached one at a time:
 
-- external-write adapter only after provider-specific policy exists
+- external-write adapter only after provider-specific adapter and revocation policy exists

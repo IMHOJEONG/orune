@@ -27,6 +27,21 @@ export const capabilityNames = [
   "external.write",
 ] as const;
 
+export const externalProviderNames = [
+  "slack",
+  "email",
+  "github",
+  "discord",
+  "generic",
+] as const;
+
+export const externalWriteActions = [
+  "send-message",
+  "create-issue",
+  "upload-file",
+  "publish",
+] as const;
+
 export const commandExecutionStatuses = [
   "would-execute",
   "needs-approval",
@@ -116,6 +131,8 @@ export const commandTypes = [
 type CommandTypeValue = (typeof commandTypes)[number];
 type RiskLevelValue = (typeof riskLevels)[number];
 type CapabilityNameValue = (typeof capabilityNames)[number];
+type ExternalProviderNameValue = (typeof externalProviderNames)[number];
+type ExternalWriteActionValue = (typeof externalWriteActions)[number];
 type CommandAdapterKindValue = (typeof commandAdapterKinds)[number];
 type CommandAdapterEffectKindValue = (typeof commandAdapterEffectKinds)[number];
 type CommandAdapterSupportStateValue =
@@ -142,6 +159,14 @@ export type CommandAdapterContract = {
   requiresUserSelectedTarget: boolean;
   requiresPayloadPreview: boolean;
 };
+
+export type ExternalWriteScope = {
+  provider: ExternalProviderNameValue;
+  action: ExternalWriteActionValue;
+  destinationHash?: string;
+};
+
+export type ExternalWriteTargetRef = ExternalWriteScope;
 
 export const commandPolicyContracts = {
   transform_text: {

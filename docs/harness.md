@@ -90,7 +90,7 @@ This is separate from the desktop production runtime. Production execution is ga
 
 ## Scenario Types
 
-Current coverage: 19 scenarios
+Current coverage: 21 scenarios
 
 These labels describe preview-policy and `ContextSnapshot` scenarios. They do not mean the harness reads the real clipboard, captures pixels, accesses files, or calls production runtime adapters.
 
@@ -108,6 +108,7 @@ These labels describe preview-policy and `ContextSnapshot` scenarios. They do no
 - File creation proposal
 - Notification preview
 - External message draft
+- External message blocked without provider scope
 - External message blocked without capability
 - Upload classified as external-write instead of file-read fallback
 - Blocked admin/system action

@@ -1,5 +1,7 @@
 use crate::{
-    context::{capture_context_snapshot, ContextSnapshot, ScreenshotCaptureMetadata},
+    context::{
+        capture_context_snapshot, ContextSnapshot, ExternalWriteScope, ScreenshotCaptureMetadata,
+    },
     os,
     runtime::{
         self, CommandExecutionPayload, CommandExecutionPayloadRef, CommandExecutionRequest,
@@ -234,7 +236,7 @@ fn build_preview(instruction: String, context: &ContextSnapshot) -> StructuredCo
     let command = infer_command(&instruction, context);
     let contract = command_contract(command);
     let risk = contract.risk;
-    let policy_failure = get_policy_failure(command, risk, context);
+    let policy_failure = get_policy_failure(command, risk, &instruction, context);
     let allowed = risk != "blocked" && policy_failure.is_none();
     let requires_approval = contract.requires_approval || policy_failure.is_some();
 
@@ -391,7 +393,12 @@ fn command_contract(command: &str) -> NativeCommandPolicyContract {
     }
 }
 
-fn get_policy_failure(command: &str, risk: &str, context: &ContextSnapshot) -> Option<String> {
+fn get_policy_failure(
+    command: &str,
+    risk: &str,
+    instruction: &str,
+    context: &ContextSnapshot,
+) -> Option<String> {
     if risk == "blocked" {
         return None;
     }
@@ -408,6 +415,7 @@ fn get_policy_failure(command: &str, risk: &str, context: &ContextSnapshot) -> O
         "read_dragged_file" | "rename_file" | "create_file" => {
             validate_file_scope(command, context)
         }
+        "send_external_message" => validate_external_write(instruction, context),
         _ => get_missing_required_capability(command, context),
     }
 }
@@ -433,6 +441,101 @@ fn validate_clipboard_write_payload(context: &ContextSnapshot) -> Option<String>
     }
 
     None
+}
+
+fn validate_external_write(instruction: &str, context: &ContextSnapshot) -> Option<String> {
+    if let Some(capability_failure) =
+        get_missing_required_capability("send_external_message", context)
+    {
+        return Some(capability_failure);
+    }
+
+    if context
+        .selected_text
+        .as_ref()
+        .map(|value| value.trim().is_empty())
+        .unwrap_or(true)
+        && context
+            .clipboard_preview
+            .as_ref()
+            .map(|value| value.trim().is_empty())
+            .unwrap_or(true)
+    {
+        return Some("missing external payload preview".into());
+    }
+
+    let target = infer_external_write_target(instruction);
+
+    if !context.external_scopes.iter().any(|scope| {
+        scope.provider == target.provider
+            && scope.action == target.action
+            && scope.destination_hash == target.destination_hash
+    }) {
+        return Some(format!(
+            "missing external scope for {}:{}",
+            target.provider, target.action
+        ));
+    }
+
+    None
+}
+
+fn infer_external_write_target(instruction: &str) -> ExternalWriteScope {
+    let lower = instruction.to_lowercase();
+
+    if lower.contains("slack") {
+        return ExternalWriteScope {
+            provider: "slack".into(),
+            action: "send-message".into(),
+            destination_hash: None,
+        };
+    }
+
+    if lower.contains("discord") {
+        return ExternalWriteScope {
+            provider: "discord".into(),
+            action: "send-message".into(),
+            destination_hash: None,
+        };
+    }
+
+    if lower.contains("email") {
+        return ExternalWriteScope {
+            provider: "email".into(),
+            action: "send-message".into(),
+            destination_hash: None,
+        };
+    }
+
+    if lower.contains("github issue") {
+        return ExternalWriteScope {
+            provider: "github".into(),
+            action: "create-issue".into(),
+            destination_hash: None,
+        };
+    }
+
+    if lower.contains("upload") {
+        return ExternalWriteScope {
+            provider: "generic".into(),
+            action: "upload-file".into(),
+            destination_hash: None,
+        };
+    }
+
+    if lower.contains("publish") {
+        return ExternalWriteScope {
+            provider: "generic".into(),
+            action: "publish".into(),
+            destination_hash: None,
+        };
+    }
+
+    ExternalWriteScope {
+        provider: "generic".into(),
+        action: "send-message".into(),
+        destination_hash: None,
+    }
 }
 
 fn get_missing_required_capability(command: &str, context: &ContextSnapshot) -> Option<String> {
@@ -838,7 +941,7 @@ mod tests {
         NATIVE_COMMAND_POLICY_COMMANDS,
     };
     use crate::{
-        context::{ContextSnapshot, ScreenshotCaptureMetadata},
+        context::{ContextSnapshot, ExternalWriteScope, ScreenshotCaptureMetadata},
         runtime::{
             fake_adapter_call_count_for_tests, reset_runtime_for_tests, runtime_test_lock,
             stable_hash,
@@ -1420,6 +1523,45 @@ mod tests {
     }
 
     #[test]
+    fn native_context_without_external_scope_blocks_external_write() {
+        let context = ContextSnapshot {
+            selected_text: Some("standup".into()),
+            capabilities: vec!["external.write".into()],
+            ..ContextSnapshot::manual()
+        };
+        let preview = build_preview("Send this to Slack".into(), &context);
+
+        assert_eq!(preview.command, "send_external_message");
+        assert_eq!(preview.risk, "external-write");
+        assert!(!preview.allowed);
+        assert!(preview
+            .reason
+            .contains("missing external scope for slack:send-message"));
+    }
+
+    #[test]
+    fn native_context_blocks_mismatched_external_scope() {
+        let context = ContextSnapshot {
+            selected_text: Some("standup".into()),
+            capabilities: vec!["external.write".into()],
+            external_scopes: vec![ExternalWriteScope {
+                provider: "discord".into(),
+                action: "send-message".into(),
+                destination_hash: None,
+            }],
+            ..ContextSnapshot::manual()
+        };
+        let preview = build_preview("Send this to Slack".into(), &context);
+
+        assert_eq!(preview.command, "send_external_message");
+        assert_eq!(preview.risk, "external-write");
+        assert!(!preview.allowed);
+        assert!(preview
+            .reason
+            .contains("missing external scope for slack:send-message"));
+    }
+
+    #[test]
     fn native_context_blocks_non_user_selected_screenshot() {
         let context = ContextSnapshot {
             screenshot_selected: false,
@@ -1497,6 +1639,7 @@ mod tests {
         screenshot_capture: Option<ScreenshotCaptureMetadata>,
         capabilities: Option<Vec<String>>,
         allowed_file_scopes: Option<Vec<String>>,
+        external_scopes: Option<Vec<ExternalWriteScope>>,
         capture_notes: Option<Vec<String>>,
     }
 
@@ -1520,6 +1663,7 @@ mod tests {
                 screenshot_capture: context.screenshot_capture,
                 capabilities: context.capabilities.unwrap_or_default(),
                 allowed_file_scopes: context.allowed_file_scopes.unwrap_or_default(),
+                external_scopes: context.external_scopes.unwrap_or_default(),
                 capture_notes: context.capture_notes.unwrap_or_default(),
             }
         }
@@ -1571,7 +1715,13 @@ mod tests {
                 ..ContextSnapshot::manual()
             },
             "send_external_message" => ContextSnapshot {
+                selected_text: Some("standup notes".into()),
                 capabilities: vec!["external.write".into()],
+                external_scopes: vec![ExternalWriteScope {
+                    provider: "slack".into(),
+                    action: "send-message".into(),
+                    destination_hash: None,
+                }],
                 ..ContextSnapshot::manual()
             },
             _ => ContextSnapshot::manual(),

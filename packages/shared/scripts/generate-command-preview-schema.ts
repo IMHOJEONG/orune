@@ -18,6 +18,8 @@ import {
   commandRequiredCapabilities,
   commandRiskLevels,
   commandTypes,
+  externalProviderNames,
+  externalWriteActions,
   riskLevels,
 } from "../src/contracts";
 
@@ -60,6 +62,8 @@ const schema = {
     RiskLevel: enumSchema(riskLevels),
     CommandType: enumSchema(commandTypes),
     CapabilityName: enumSchema(capabilityNames),
+    ExternalProviderName: enumSchema(externalProviderNames),
+    ExternalWriteAction: enumSchema(externalWriteActions),
     CommandAdapterKind: enumSchema(commandAdapterKinds),
     CommandAdapterEffectKind: enumSchema(commandAdapterEffectKinds),
     CommandAdapterRuntimePhase: enumSchema(commandAdapterRuntimePhases),
@@ -120,8 +124,17 @@ const schema = {
       ),
       capabilities: arraySchema({ $ref: "#/$defs/CapabilityName" }),
       allowedFileScopes: stringArraySchema(),
+      externalScopes: arraySchema({ $ref: "#/$defs/ExternalWriteScope" }),
       captureNotes: stringArraySchema(),
     }),
+    ExternalWriteScope: objectSchema(
+      {
+        provider: { $ref: "#/$defs/ExternalProviderName" },
+        action: { $ref: "#/$defs/ExternalWriteAction" },
+        destinationHash: stringSchema(),
+      },
+      ["provider", "action"],
+    ),
     CommandPreviewFixtureExpected: objectSchema(
       {
         command: { $ref: "#/$defs/CommandType" },

@@ -182,13 +182,34 @@
     "context": {
       "selectedText": "standup notes",
       "activeApplication": "Slack",
-      "capabilities": ["external.write"]
+      "capabilities": ["external.write"],
+      "externalScopes": [
+        {
+          "provider": "slack",
+          "action": "send-message"
+        }
+      ]
     },
     "expected": {
       "command": "send_external_message",
       "risk": "external-write",
       "requiresApproval": true,
       "allowed": true
+    }
+  },
+  {
+    "id": "external-write-missing-provider-scope-blocked",
+    "instruction": "Send this to Slack",
+    "context": {
+      "selectedText": "standup notes",
+      "activeApplication": "Slack",
+      "capabilities": ["external.write"]
+    },
+    "expected": {
+      "command": "send_external_message",
+      "risk": "external-write",
+      "requiresApproval": true,
+      "allowed": false
     }
   },
   {
