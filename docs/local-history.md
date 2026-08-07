@@ -16,6 +16,7 @@ Current implementation:
 
 - TypeScript: `apps/desktop/src/lib/audit-log.ts`
 - UI: `apps/desktop/src/features/history/HistoryPanel.tsx`
+- Result storage policy: `apps/desktop/src/lib/local-history-policy.ts`
 
 ### Persistent Local History
 
@@ -69,6 +70,22 @@ Each row has `retention_until_ms`. Cleanup should hard-delete expired rows. The 
 
 Retention changes apply to future rows first. A separate migration or maintenance command may shorten existing row retention if the user requests it.
 
+## Result Storage Policy
+
+The desktop History UI exposes the local history policy before SQLite persistence is wired into the app.
+
+Current default:
+
+- active result storage mode: `metadata-only`
+- raw result text: unavailable
+- retention: `30` days
+- export: sanitized allowlist
+- delete: hard delete
+
+This UI is intentionally a policy surface, not a hidden persistence toggle. Until an explicit encrypted opt-in design exists, generated result bodies stay ephemeral and must not be written to local history.
+
+The TypeScript policy helper currently returns `false` for raw result persistence even if a hypothetical caller constructs a raw-result policy object. A future encrypted opt-in mode must introduce a new reviewed policy version instead of flipping the current helper open.
+
 ## Export
 
 Export is allowed only from the explicit allowlist in native storage:
@@ -113,6 +130,7 @@ Required tests:
 - schema excludes forbidden raw context columns
 - export allowlist is backed by schema columns
 - export allowlist excludes forbidden raw context columns
+- desktop policy UI shows `metadata-only` as active and raw result storage as unavailable
 - future SQLite integration tests run migrations from an empty database
 - future migration tests upgrade from each supported previous schema version
 
