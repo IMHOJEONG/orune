@@ -1,0 +1,277 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://orune.local/schemas/command-preview.schema.json",
+  "title": "Orune Command Preview Contracts",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "commandPreviewFixture": {
+      "$ref": "#/$defs/CommandPreviewFixture"
+    },
+    "commandPreview": {
+      "$ref": "#/$defs/CommandPreview"
+    },
+    "commandPreviewRecord": {
+      "$ref": "#/$defs/CommandPreviewRecord"
+    },
+    "commandContextSnapshot": {
+      "$ref": "#/$defs/CommandContextSnapshot"
+    },
+    "commandExecutionResult": {
+      "$ref": "#/$defs/CommandExecutionResult"
+    }
+  },
+  "required": [
+    "commandPreviewFixture",
+    "commandPreview",
+    "commandPreviewRecord",
+    "commandContextSnapshot",
+    "commandExecutionResult"
+  ],
+  "$defs": {
+    "RiskLevel": {
+      "type": "string",
+      "enum": [
+        "read-free",
+        "clipboard-read",
+        "clipboard-write",
+        "file-read",
+        "file-write",
+        "external-write",
+        "blocked"
+      ]
+    },
+    "CommandType": {
+      "type": "string",
+      "enum": [
+        "transform_text",
+        "copy_to_clipboard",
+        "read_clipboard",
+        "summarize_selected_text",
+        "analyze_user_selected_screenshot",
+        "read_dragged_file",
+        "rename_file",
+        "create_file",
+        "send_notification",
+        "send_external_message",
+        "blocked_system_action",
+        "unsupported_intent"
+      ]
+    },
+    "CapabilityName": {
+      "type": "string",
+      "enum": [
+        "clipboard.read",
+        "clipboard.write",
+        "file.read",
+        "file.write",
+        "screen.capture.user-selected",
+        "notification.send",
+        "external.write"
+      ]
+    },
+    "CommandPreviewExecutionStatus": {
+      "type": "string",
+      "enum": [
+        "blocked",
+        "previewed",
+        "approval-required",
+        "approved",
+        "execute-ready",
+        "expired"
+      ]
+    },
+    "CommandExecutionStatus": {
+      "type": "string",
+      "enum": [
+        "would-execute",
+        "needs-approval",
+        "blocked"
+      ]
+    },
+    "CommandPreview": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "instruction": {
+          "type": "string"
+        },
+        "command": {
+          "$ref": "#/$defs/CommandType"
+        },
+        "risk": {
+          "$ref": "#/$defs/RiskLevel"
+        },
+        "allowed": {
+          "type": "boolean"
+        },
+        "requiresApproval": {
+          "type": "boolean"
+        },
+        "reason": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "instruction",
+        "command",
+        "risk",
+        "allowed",
+        "requiresApproval",
+        "reason"
+      ]
+    },
+    "CommandPreviewRecord": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/CommandPreview"
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "previewId": {
+              "type": "string"
+            },
+            "createdAt": {
+              "type": "string"
+            },
+            "expiresAt": {
+              "type": "string"
+            },
+            "approvedAt": {
+              "type": "string"
+            },
+            "executionStatus": {
+              "$ref": "#/$defs/CommandPreviewExecutionStatus"
+            }
+          },
+          "required": [
+            "previewId",
+            "createdAt",
+            "expiresAt",
+            "executionStatus"
+          ]
+        }
+      ]
+    },
+    "CommandContextSnapshot": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "selectedText": {
+          "type": "string"
+        },
+        "clipboardPreview": {
+          "type": "string"
+        },
+        "selectedFiles": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "activeApplication": {
+          "type": "string"
+        },
+        "screenshotSelected": {
+          "type": "boolean"
+        },
+        "capabilities": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/CapabilityName"
+          }
+        },
+        "allowedFileScopes": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "captureNotes": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "CommandPreviewFixtureExpected": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "command": {
+          "$ref": "#/$defs/CommandType"
+        },
+        "risk": {
+          "$ref": "#/$defs/RiskLevel"
+        },
+        "requiresApproval": {
+          "type": "boolean"
+        },
+        "allowed": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "command",
+        "risk",
+        "requiresApproval",
+        "allowed"
+      ]
+    },
+    "CommandPreviewFixture": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "instruction": {
+          "type": "string"
+        },
+        "context": {
+          "$ref": "#/$defs/CommandContextSnapshot"
+        },
+        "expected": {
+          "$ref": "#/$defs/CommandPreviewFixtureExpected"
+        }
+      },
+      "required": [
+        "id",
+        "instruction",
+        "context",
+        "expected"
+      ]
+    },
+    "CommandExecutionResult": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "mode": {
+          "const": "dry-run"
+        },
+        "command": {
+          "$ref": "#/$defs/CommandType"
+        },
+        "status": {
+          "$ref": "#/$defs/CommandExecutionStatus"
+        },
+        "wouldExecute": {
+          "type": "boolean"
+        },
+        "reason": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "mode",
+        "command",
+        "status",
+        "wouldExecute",
+        "reason"
+      ]
+    }
+  }
+}

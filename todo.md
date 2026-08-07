@@ -90,7 +90,7 @@
   - [ ] actual macOS selected text adapter
   - [ ] actual screenshot pixel capture adapter
 - [x] Rust/TypeScript command-preview policy unification 방향 결정
-  - [ ] generated schema
+  - [x] generated schema
   - [x] shared fixtures
   - [x] Rust native mirror contract
 - [ ] History/Audit panel을 preview, approval, blocked event와 연결한다.

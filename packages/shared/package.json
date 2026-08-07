@@ -5,5 +5,11 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts"
+  },
+  "scripts": {
+    "generate:schema": "bun run scripts/generate-command-preview-schema.ts",
+    "schema:check": "bun run scripts/generate-command-preview-schema.ts --check",
+    "check": "tsc --noEmit && bun run schema:check",
+    "test": "bun test"
   }
 }

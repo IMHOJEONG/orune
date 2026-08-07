@@ -168,6 +168,8 @@ Tauri `preview_command`도 desktop UI가 소비하는 structured `CommandPreview
 
 generated schema 또는 generated policy contract는 다음 단계 후보입니다. 첫 unification은 shared fixture parity를 기준으로 하고, policy source 자체는 아직 TypeScript에 둡니다.
 
+Contract schema는 [packages/shared/src/generated/command-preview.schema.json](../packages/shared/src/generated/command-preview.schema.json)에서 생성물로 관리합니다. 생성기는 shared literal contract constants를 읽어 schema enum과 object shape을 만들고, `bun run --cwd packages/shared schema:check`가 생성물 drift를 차단합니다. Root `bun run check`는 shared schema check와 fixture validation을 먼저 실행합니다.
+
 ### Native Context Capture
 
 P2의 첫 단계는 실제 OS 권한을 열기 전에 context contract와 policy 연결을 고정하는 것입니다.

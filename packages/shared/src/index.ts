@@ -1,13 +1,21 @@
 import commandPreviewCasesData from "./fixtures/command-preview-cases.json";
+import commandPreviewSchemaData from "./generated/command-preview.schema.json";
+import {
+  capabilityNames,
+  commandExecutionStatuses,
+  commandPreviewExecutionStatuses,
+  commandTypes,
+  riskLevels,
+} from "./contracts";
+export {
+  capabilityNames,
+  commandExecutionStatuses,
+  commandPreviewExecutionStatuses,
+  commandTypes,
+  riskLevels,
+} from "./contracts";
 
-export type RiskLevel =
-  | "read-free"
-  | "clipboard-read"
-  | "clipboard-write"
-  | "file-read"
-  | "file-write"
-  | "external-write"
-  | "blocked";
+export type RiskLevel = (typeof riskLevels)[number];
 
 export type CommandPreview = {
   instruction: string;
@@ -19,12 +27,7 @@ export type CommandPreview = {
 };
 
 export type CommandPreviewExecutionStatus =
-  | "blocked"
-  | "previewed"
-  | "approval-required"
-  | "approved"
-  | "execute-ready"
-  | "expired";
+  (typeof commandPreviewExecutionStatuses)[number];
 
 export type CommandPreviewRecord = CommandPreview & {
   previewId: string;
@@ -34,14 +37,7 @@ export type CommandPreviewRecord = CommandPreview & {
   executionStatus: CommandPreviewExecutionStatus;
 };
 
-export type CapabilityName =
-  | "clipboard.read"
-  | "clipboard.write"
-  | "file.read"
-  | "file.write"
-  | "screen.capture.user-selected"
-  | "notification.send"
-  | "external.write";
+export type CapabilityName = (typeof capabilityNames)[number];
 
 export type CommandContextSnapshot = {
   selectedText?: string;
@@ -71,8 +67,9 @@ export type CommandPreviewFixture = {
 export const commandPreviewFixtures =
   commandPreviewCasesData as CommandPreviewFixture[];
 
-export type CommandExecutionStatus =
-  "would-execute" | "needs-approval" | "blocked";
+export const commandPreviewSchema = commandPreviewSchemaData;
+
+export type CommandExecutionStatus = (typeof commandExecutionStatuses)[number];
 
 export type CommandExecutionResult = {
   mode: "dry-run";
@@ -82,16 +79,4 @@ export type CommandExecutionResult = {
   reason: string;
 };
 
-export type CommandType =
-  | "transform_text"
-  | "copy_to_clipboard"
-  | "read_clipboard"
-  | "summarize_selected_text"
-  | "analyze_user_selected_screenshot"
-  | "read_dragged_file"
-  | "rename_file"
-  | "create_file"
-  | "send_notification"
-  | "send_external_message"
-  | "blocked_system_action"
-  | "unsupported_intent";
+export type CommandType = (typeof commandTypes)[number];

@@ -1,0 +1,138 @@
+import { describe, expect, test } from "bun:test";
+import {
+  capabilityNames,
+  commandPreviewFixtures,
+  commandPreviewSchema,
+  commandTypes,
+  riskLevels,
+} from ".";
+
+describe("command preview generated schema", () => {
+  test("contains the public command preview enum contracts", () => {
+    expect(commandPreviewSchema.$defs.RiskLevel.enum).toEqual(riskLevels);
+    expect(commandPreviewSchema.$defs.CommandType.enum).toEqual(commandTypes);
+    expect(commandPreviewSchema.$defs.CapabilityName.enum).toEqual(
+      capabilityNames,
+    );
+  });
+
+  test("validates shared command preview fixtures", () => {
+    const errors = commandPreviewFixtures.flatMap(validateFixture);
+
+    expect(errors).toEqual([]);
+  });
+});
+
+function validateFixture(fixture: unknown) {
+  return validateObject(
+    fixture,
+    commandPreviewSchema.$defs.CommandPreviewFixture,
+    "fixture",
+  );
+}
+
+function validateObject(value: unknown, schema: SchemaObject, path: string) {
+  const errors: string[] = [];
+
+  if (!value || typeof value !== "object" || Array.isArray(value)) {
+    return [`${path} must be an object`];
+  }
+
+  const record = value as Record<string, unknown>;
+  const properties = schema.properties ?? {};
+  const allowedKeys = new Set(Object.keys(properties));
+
+  for (const requiredKey of schema.required ?? []) {
+    if (!(requiredKey in record)) {
+      errors.push(`${path}.${requiredKey} is required`);
+    }
+  }
+
+  if (schema.additionalProperties === false) {
+    for (const key of Object.keys(record)) {
+      if (!allowedKeys.has(key)) {
+        errors.push(`${path}.${key} is not allowed`);
+      }
+    }
+  }
+
+  for (const [key, propertySchema] of Object.entries(properties)) {
+    if (record[key] === undefined) {
+      continue;
+    }
+
+    errors.push(
+      ...validateValue(record[key], propertySchema, `${path}.${key}`),
+    );
+  }
+
+  return errors;
+}
+
+function validateValue(value: unknown, schema: SchemaValue, path: string) {
+  const resolved = resolveSchema(schema);
+
+  if (resolved.$ref) {
+    return [`${path} has unresolved schema ref ${resolved.$ref}`];
+  }
+
+  if (resolved.enum) {
+    return resolved.enum.includes(value as string)
+      ? []
+      : [`${path} must be one of ${resolved.enum.join(", ")}`];
+  }
+
+  if (resolved.const !== undefined) {
+    return value === resolved.const
+      ? []
+      : [`${path} must be ${resolved.const}`];
+  }
+
+  if (resolved.type === "string") {
+    return typeof value === "string" ? [] : [`${path} must be a string`];
+  }
+
+  if (resolved.type === "boolean") {
+    return typeof value === "boolean" ? [] : [`${path} must be a boolean`];
+  }
+
+  if (resolved.type === "array") {
+    if (!Array.isArray(value)) {
+      return [`${path} must be an array`];
+    }
+
+    return value.flatMap((item, index) =>
+      validateValue(item, resolved.items, `${path}[${index}]`),
+    );
+  }
+
+  if (resolved.type === "object") {
+    return validateObject(value, resolved, path);
+  }
+
+  return [];
+}
+
+function resolveSchema(schema: SchemaValue): SchemaValue {
+  if (!schema.$ref) {
+    return schema;
+  }
+
+  const refName = schema.$ref.replace("#/$defs/", "");
+  return commandPreviewSchema.$defs[refName] as SchemaValue;
+}
+
+type SchemaValue = {
+  $ref?: string;
+  const?: unknown;
+  enum?: string[];
+  type?: string;
+  items?: SchemaValue;
+  properties?: Record<string, SchemaValue>;
+  required?: string[];
+  additionalProperties?: boolean;
+};
+
+type SchemaObject = SchemaValue & {
+  properties?: Record<string, SchemaValue>;
+};
