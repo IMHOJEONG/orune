@@ -26,6 +26,9 @@
     "commandPolicyContract": {
       "$ref": "#/$defs/CommandPolicyContract"
     },
+    "commandAdapterContract": {
+      "$ref": "#/$defs/CommandAdapterContract"
+    },
     "commandRiskContract": {
       "$ref": "#/$defs/CommandRiskContract"
     },
@@ -41,6 +44,7 @@
     "commandExecutionRequest",
     "commandExecutionResult",
     "commandPolicyContract",
+    "commandAdapterContract",
     "commandRiskContract",
     "commandCapabilityContract"
   ],
@@ -84,6 +88,39 @@
         "screen.capture.user-selected",
         "notification.send",
         "external.write"
+      ]
+    },
+    "CommandAdapterKind": {
+      "type": "string",
+      "enum": [
+        "none",
+        "macos-selected-text",
+        "macos-screenshot",
+        "macos-clipboard",
+        "macos-file",
+        "macos-notification",
+        "provider-external"
+      ]
+    },
+    "CommandAdapterEffectKind": {
+      "type": "string",
+      "enum": [
+        "none",
+        "context-read",
+        "clipboard-read",
+        "clipboard-write",
+        "file-read",
+        "file-write",
+        "notification",
+        "external-write"
+      ]
+    },
+    "CommandAdapterSupportState": {
+      "type": "string",
+      "enum": [
+        "unavailable",
+        "planned",
+        "fake"
       ]
     },
     "CommandExecutionMode": {
@@ -674,6 +711,458 @@
             "risk",
             "requiredCapabilities",
             "requiresApproval"
+          ]
+        }
+      },
+      "required": [
+        "transform_text",
+        "copy_to_clipboard",
+        "read_clipboard",
+        "summarize_selected_text",
+        "analyze_user_selected_screenshot",
+        "read_dragged_file",
+        "rename_file",
+        "create_file",
+        "send_notification",
+        "send_external_message",
+        "blocked_system_action",
+        "unsupported_intent"
+      ]
+    },
+    "CommandAdapterContract": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "transform_text": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "adapterKind": {
+              "const": "none"
+            },
+            "effectKind": {
+              "const": "none"
+            },
+            "supportState": {
+              "const": "unavailable"
+            },
+            "productionSupported": {
+              "const": false
+            },
+            "fakeRuntimeSupported": {
+              "const": false
+            },
+            "requiresOneShotApproval": {
+              "const": false
+            },
+            "requiresUserSelectedTarget": {
+              "const": false
+            }
+          },
+          "required": [
+            "adapterKind",
+            "effectKind",
+            "supportState",
+            "productionSupported",
+            "fakeRuntimeSupported",
+            "requiresOneShotApproval",
+            "requiresUserSelectedTarget"
+          ]
+        },
+        "copy_to_clipboard": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "adapterKind": {
+              "const": "macos-clipboard"
+            },
+            "effectKind": {
+              "const": "clipboard-write"
+            },
+            "supportState": {
+              "const": "fake"
+            },
+            "productionSupported": {
+              "const": false
+            },
+            "fakeRuntimeSupported": {
+              "const": true
+            },
+            "requiresOneShotApproval": {
+              "const": false
+            },
+            "requiresUserSelectedTarget": {
+              "const": false
+            }
+          },
+          "required": [
+            "adapterKind",
+            "effectKind",
+            "supportState",
+            "productionSupported",
+            "fakeRuntimeSupported",
+            "requiresOneShotApproval",
+            "requiresUserSelectedTarget"
+          ]
+        },
+        "read_clipboard": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "adapterKind": {
+              "const": "macos-clipboard"
+            },
+            "effectKind": {
+              "const": "clipboard-read"
+            },
+            "supportState": {
+              "const": "planned"
+            },
+            "productionSupported": {
+              "const": false
+            },
+            "fakeRuntimeSupported": {
+              "const": false
+            },
+            "requiresOneShotApproval": {
+              "const": false
+            },
+            "requiresUserSelectedTarget": {
+              "const": false
+            }
+          },
+          "required": [
+            "adapterKind",
+            "effectKind",
+            "supportState",
+            "productionSupported",
+            "fakeRuntimeSupported",
+            "requiresOneShotApproval",
+            "requiresUserSelectedTarget"
+          ]
+        },
+        "summarize_selected_text": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "adapterKind": {
+              "const": "macos-selected-text"
+            },
+            "effectKind": {
+              "const": "context-read"
+            },
+            "supportState": {
+              "const": "planned"
+            },
+            "productionSupported": {
+              "const": false
+            },
+            "fakeRuntimeSupported": {
+              "const": false
+            },
+            "requiresOneShotApproval": {
+              "const": false
+            },
+            "requiresUserSelectedTarget": {
+              "const": true
+            }
+          },
+          "required": [
+            "adapterKind",
+            "effectKind",
+            "supportState",
+            "productionSupported",
+            "fakeRuntimeSupported",
+            "requiresOneShotApproval",
+            "requiresUserSelectedTarget"
+          ]
+        },
+        "analyze_user_selected_screenshot": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "adapterKind": {
+              "const": "macos-screenshot"
+            },
+            "effectKind": {
+              "const": "context-read"
+            },
+            "supportState": {
+              "const": "planned"
+            },
+            "productionSupported": {
+              "const": false
+            },
+            "fakeRuntimeSupported": {
+              "const": false
+            },
+            "requiresOneShotApproval": {
+              "const": false
+            },
+            "requiresUserSelectedTarget": {
+              "const": true
+            }
+          },
+          "required": [
+            "adapterKind",
+            "effectKind",
+            "supportState",
+            "productionSupported",
+            "fakeRuntimeSupported",
+            "requiresOneShotApproval",
+            "requiresUserSelectedTarget"
+          ]
+        },
+        "read_dragged_file": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "adapterKind": {
+              "const": "macos-file"
+            },
+            "effectKind": {
+              "const": "file-read"
+            },
+            "supportState": {
+              "const": "planned"
+            },
+            "productionSupported": {
+              "const": false
+            },
+            "fakeRuntimeSupported": {
+              "const": false
+            },
+            "requiresOneShotApproval": {
+              "const": false
+            },
+            "requiresUserSelectedTarget": {
+              "const": true
+            }
+          },
+          "required": [
+            "adapterKind",
+            "effectKind",
+            "supportState",
+            "productionSupported",
+            "fakeRuntimeSupported",
+            "requiresOneShotApproval",
+            "requiresUserSelectedTarget"
+          ]
+        },
+        "rename_file": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "adapterKind": {
+              "const": "macos-file"
+            },
+            "effectKind": {
+              "const": "file-write"
+            },
+            "supportState": {
+              "const": "fake"
+            },
+            "productionSupported": {
+              "const": false
+            },
+            "fakeRuntimeSupported": {
+              "const": true
+            },
+            "requiresOneShotApproval": {
+              "const": true
+            },
+            "requiresUserSelectedTarget": {
+              "const": true
+            }
+          },
+          "required": [
+            "adapterKind",
+            "effectKind",
+            "supportState",
+            "productionSupported",
+            "fakeRuntimeSupported",
+            "requiresOneShotApproval",
+            "requiresUserSelectedTarget"
+          ]
+        },
+        "create_file": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "adapterKind": {
+              "const": "macos-file"
+            },
+            "effectKind": {
+              "const": "file-write"
+            },
+            "supportState": {
+              "const": "fake"
+            },
+            "productionSupported": {
+              "const": false
+            },
+            "fakeRuntimeSupported": {
+              "const": true
+            },
+            "requiresOneShotApproval": {
+              "const": true
+            },
+            "requiresUserSelectedTarget": {
+              "const": true
+            }
+          },
+          "required": [
+            "adapterKind",
+            "effectKind",
+            "supportState",
+            "productionSupported",
+            "fakeRuntimeSupported",
+            "requiresOneShotApproval",
+            "requiresUserSelectedTarget"
+          ]
+        },
+        "send_notification": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "adapterKind": {
+              "const": "macos-notification"
+            },
+            "effectKind": {
+              "const": "notification"
+            },
+            "supportState": {
+              "const": "fake"
+            },
+            "productionSupported": {
+              "const": false
+            },
+            "fakeRuntimeSupported": {
+              "const": true
+            },
+            "requiresOneShotApproval": {
+              "const": false
+            },
+            "requiresUserSelectedTarget": {
+              "const": false
+            }
+          },
+          "required": [
+            "adapterKind",
+            "effectKind",
+            "supportState",
+            "productionSupported",
+            "fakeRuntimeSupported",
+            "requiresOneShotApproval",
+            "requiresUserSelectedTarget"
+          ]
+        },
+        "send_external_message": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "adapterKind": {
+              "const": "provider-external"
+            },
+            "effectKind": {
+              "const": "external-write"
+            },
+            "supportState": {
+              "const": "unavailable"
+            },
+            "productionSupported": {
+              "const": false
+            },
+            "fakeRuntimeSupported": {
+              "const": false
+            },
+            "requiresOneShotApproval": {
+              "const": true
+            },
+            "requiresUserSelectedTarget": {
+              "const": false
+            }
+          },
+          "required": [
+            "adapterKind",
+            "effectKind",
+            "supportState",
+            "productionSupported",
+            "fakeRuntimeSupported",
+            "requiresOneShotApproval",
+            "requiresUserSelectedTarget"
+          ]
+        },
+        "blocked_system_action": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "adapterKind": {
+              "const": "none"
+            },
+            "effectKind": {
+              "const": "none"
+            },
+            "supportState": {
+              "const": "unavailable"
+            },
+            "productionSupported": {
+              "const": false
+            },
+            "fakeRuntimeSupported": {
+              "const": false
+            },
+            "requiresOneShotApproval": {
+              "const": true
+            },
+            "requiresUserSelectedTarget": {
+              "const": false
+            }
+          },
+          "required": [
+            "adapterKind",
+            "effectKind",
+            "supportState",
+            "productionSupported",
+            "fakeRuntimeSupported",
+            "requiresOneShotApproval",
+            "requiresUserSelectedTarget"
+          ]
+        },
+        "unsupported_intent": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "adapterKind": {
+              "const": "none"
+            },
+            "effectKind": {
+              "const": "none"
+            },
+            "supportState": {
+              "const": "unavailable"
+            },
+            "productionSupported": {
+              "const": false
+            },
+            "fakeRuntimeSupported": {
+              "const": false
+            },
+            "requiresOneShotApproval": {
+              "const": true
+            },
+            "requiresUserSelectedTarget": {
+              "const": false
+            }
+          },
+          "required": [
+            "adapterKind",
+            "effectKind",
+            "supportState",
+            "productionSupported",
+            "fakeRuntimeSupported",
+            "requiresOneShotApproval",
+            "requiresUserSelectedTarget"
           ]
         }
       },

@@ -57,6 +57,33 @@ export const commandExecutionTargetRefKinds = [
   "external",
 ] as const;
 
+export const commandAdapterKinds = [
+  "none",
+  "macos-selected-text",
+  "macos-screenshot",
+  "macos-clipboard",
+  "macos-file",
+  "macos-notification",
+  "provider-external",
+] as const;
+
+export const commandAdapterEffectKinds = [
+  "none",
+  "context-read",
+  "clipboard-read",
+  "clipboard-write",
+  "file-read",
+  "file-write",
+  "notification",
+  "external-write",
+] as const;
+
+export const commandAdapterSupportStates = [
+  "unavailable",
+  "planned",
+  "fake",
+] as const;
+
 export const commandTypes = [
   "transform_text",
   "copy_to_clipboard",
@@ -75,12 +102,27 @@ export const commandTypes = [
 type CommandTypeValue = (typeof commandTypes)[number];
 type RiskLevelValue = (typeof riskLevels)[number];
 type CapabilityNameValue = (typeof capabilityNames)[number];
+type CommandAdapterKindValue = (typeof commandAdapterKinds)[number];
+type CommandAdapterEffectKindValue = (typeof commandAdapterEffectKinds)[number];
+type CommandAdapterSupportStateValue =
+  (typeof commandAdapterSupportStates)[number];
 
 export type CommandPolicyContract = {
   command: CommandTypeValue;
   risk: RiskLevelValue;
   requiredCapabilities: readonly CapabilityNameValue[];
   requiresApproval: boolean;
+};
+
+export type CommandAdapterContract = {
+  command: CommandTypeValue;
+  adapterKind: CommandAdapterKindValue;
+  effectKind: CommandAdapterEffectKindValue;
+  supportState: CommandAdapterSupportStateValue;
+  productionSupported: boolean;
+  fakeRuntimeSupported: boolean;
+  requiresOneShotApproval: boolean;
+  requiresUserSelectedTarget: boolean;
 };
 
 export const commandPolicyContracts = {
@@ -149,10 +191,129 @@ export const commandPolicyContracts = {
   Omit<CommandPolicyContract, "command">
 >;
 
+export const commandAdapterContracts = {
+  transform_text: {
+    adapterKind: "none",
+    effectKind: "none",
+    supportState: "unavailable",
+    productionSupported: false,
+    fakeRuntimeSupported: false,
+    requiresOneShotApproval: false,
+    requiresUserSelectedTarget: false,
+  },
+  copy_to_clipboard: {
+    adapterKind: "macos-clipboard",
+    effectKind: "clipboard-write",
+    supportState: "fake",
+    productionSupported: false,
+    fakeRuntimeSupported: true,
+    requiresOneShotApproval: false,
+    requiresUserSelectedTarget: false,
+  },
+  read_clipboard: {
+    adapterKind: "macos-clipboard",
+    effectKind: "clipboard-read",
+    supportState: "planned",
+    productionSupported: false,
+    fakeRuntimeSupported: false,
+    requiresOneShotApproval: false,
+    requiresUserSelectedTarget: false,
+  },
+  summarize_selected_text: {
+    adapterKind: "macos-selected-text",
+    effectKind: "context-read",
+    supportState: "planned",
+    productionSupported: false,
+    fakeRuntimeSupported: false,
+    requiresOneShotApproval: false,
+    requiresUserSelectedTarget: true,
+  },
+  analyze_user_selected_screenshot: {
+    adapterKind: "macos-screenshot",
+    effectKind: "context-read",
+    supportState: "planned",
+    productionSupported: false,
+    fakeRuntimeSupported: false,
+    requiresOneShotApproval: false,
+    requiresUserSelectedTarget: true,
+  },
+  read_dragged_file: {
+    adapterKind: "macos-file",
+    effectKind: "file-read",
+    supportState: "planned",
+    productionSupported: false,
+    fakeRuntimeSupported: false,
+    requiresOneShotApproval: false,
+    requiresUserSelectedTarget: true,
+  },
+  rename_file: {
+    adapterKind: "macos-file",
+    effectKind: "file-write",
+    supportState: "fake",
+    productionSupported: false,
+    fakeRuntimeSupported: true,
+    requiresOneShotApproval: true,
+    requiresUserSelectedTarget: true,
+  },
+  create_file: {
+    adapterKind: "macos-file",
+    effectKind: "file-write",
+    supportState: "fake",
+    productionSupported: false,
+    fakeRuntimeSupported: true,
+    requiresOneShotApproval: true,
+    requiresUserSelectedTarget: true,
+  },
+  send_notification: {
+    adapterKind: "macos-notification",
+    effectKind: "notification",
+    supportState: "fake",
+    productionSupported: false,
+    fakeRuntimeSupported: true,
+    requiresOneShotApproval: false,
+    requiresUserSelectedTarget: false,
+  },
+  send_external_message: {
+    adapterKind: "provider-external",
+    effectKind: "external-write",
+    supportState: "unavailable",
+    productionSupported: false,
+    fakeRuntimeSupported: false,
+    requiresOneShotApproval: true,
+    requiresUserSelectedTarget: false,
+  },
+  blocked_system_action: {
+    adapterKind: "none",
+    effectKind: "none",
+    supportState: "unavailable",
+    productionSupported: false,
+    fakeRuntimeSupported: false,
+    requiresOneShotApproval: true,
+    requiresUserSelectedTarget: false,
+  },
+  unsupported_intent: {
+    adapterKind: "none",
+    effectKind: "none",
+    supportState: "unavailable",
+    productionSupported: false,
+    fakeRuntimeSupported: false,
+    requiresOneShotApproval: true,
+    requiresUserSelectedTarget: false,
+  },
+} as const satisfies Record<
+  CommandTypeValue,
+  Omit<CommandAdapterContract, "command">
+>;
+
 export const commandPolicyContractEntries = commandTypes.map((command) => ({
   command,
   ...commandPolicyContracts[command],
 })) as CommandPolicyContract[];
+
+export const commandAdapterContractEntries = commandTypes.map((command) => ({
+  command,
+  ...commandAdapterContracts[command],
+})) as CommandAdapterContract[];
 
 export function getCommandPolicyContract(
   command: CommandTypeValue,

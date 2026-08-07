@@ -2,6 +2,11 @@ import commandPreviewCasesData from "./fixtures/command-preview-cases.json";
 import commandPreviewSchemaData from "./generated/command-preview.schema.json";
 import {
   capabilityNames,
+  commandAdapterContractEntries,
+  commandAdapterContracts,
+  commandAdapterEffectKinds,
+  commandAdapterKinds,
+  commandAdapterSupportStates,
   commandExecutionModes,
   commandExecutionPhases,
   commandExecutionTargetRefKinds,
@@ -18,6 +23,11 @@ import {
 } from "./contracts";
 export {
   capabilityNames,
+  commandAdapterContractEntries,
+  commandAdapterContracts,
+  commandAdapterEffectKinds,
+  commandAdapterKinds,
+  commandAdapterSupportStates,
   commandExecutionModes,
   commandExecutionPhases,
   commandExecutionTargetRefKinds,
@@ -32,6 +42,7 @@ export {
   getCommandPolicyContract,
   riskLevels,
   type CommandPolicyContract,
+  type CommandAdapterContract,
 } from "./contracts";
 
 export type RiskLevel = (typeof riskLevels)[number];
@@ -90,6 +101,7 @@ export const commandPreviewFixtures =
 export const commandPreviewSchema = commandPreviewSchemaData;
 
 export const commandPolicyContractList = commandPolicyContractEntries;
+export const commandAdapterContractList = commandAdapterContractEntries;
 
 export type CommandExecutionStatus = (typeof commandExecutionStatuses)[number];
 export type CommandExecutionMode = (typeof commandExecutionModes)[number];
@@ -98,6 +110,11 @@ export type CommandProductionExecutionStatus =
   (typeof commandProductionExecutionStatuses)[number];
 export type CommandExecutionTargetRefKind =
   (typeof commandExecutionTargetRefKinds)[number];
+export type CommandAdapterKind = (typeof commandAdapterKinds)[number];
+export type CommandAdapterEffectKind =
+  (typeof commandAdapterEffectKinds)[number];
+export type CommandAdapterSupportState =
+  (typeof commandAdapterSupportStates)[number];
 
 export type CommandExecutionTargetRef = {
   kind: CommandExecutionTargetRefKind;

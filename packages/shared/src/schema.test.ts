@@ -1,6 +1,10 @@
 import { describe, expect, test } from "bun:test";
 import {
   capabilityNames,
+  commandAdapterContracts,
+  commandAdapterEffectKinds,
+  commandAdapterKinds,
+  commandAdapterSupportStates,
   commandExecutionModes,
   commandExecutionPhases,
   commandExecutionTargetRefKinds,
@@ -20,6 +24,15 @@ describe("command preview generated schema", () => {
     expect(commandPreviewSchema.$defs.CommandType.enum).toEqual(commandTypes);
     expect(commandPreviewSchema.$defs.CapabilityName.enum).toEqual(
       capabilityNames,
+    );
+    expect(commandPreviewSchema.$defs.CommandAdapterKind.enum).toEqual(
+      commandAdapterKinds,
+    );
+    expect(commandPreviewSchema.$defs.CommandAdapterEffectKind.enum).toEqual(
+      commandAdapterEffectKinds,
+    );
+    expect(commandPreviewSchema.$defs.CommandAdapterSupportState.enum).toEqual(
+      commandAdapterSupportStates,
     );
     expect(commandPreviewSchema.$defs.CommandExecutionMode.enum).toEqual(
       commandExecutionModes,
@@ -43,6 +56,11 @@ describe("command preview generated schema", () => {
     ).toEqual(commandTypes);
     expect(
       Object.keys(
+        commandPreviewSchema.$defs.CommandAdapterContract.properties ?? {},
+      ),
+    ).toEqual(commandTypes);
+    expect(
+      Object.keys(
         commandPreviewSchema.$defs.CommandRiskContract.properties ?? {},
       ),
     ).toEqual(commandTypes);
@@ -55,12 +73,15 @@ describe("command preview generated schema", () => {
 
   test("keeps command policy maps aligned with public enums", () => {
     expect(Object.keys(commandPolicyContracts)).toEqual(commandTypes);
+    expect(Object.keys(commandAdapterContracts)).toEqual(commandTypes);
     expect(Object.keys(commandRiskLevels)).toEqual(commandTypes);
     expect(Object.keys(commandRequiredCapabilities)).toEqual(commandTypes);
 
     for (const command of commandTypes) {
       const schemaContract =
         commandPreviewSchema.$defs.CommandPolicyContract.properties?.[command];
+      const schemaAdapter =
+        commandPreviewSchema.$defs.CommandAdapterContract.properties?.[command];
       const schemaRisk =
         commandPreviewSchema.$defs.CommandRiskContract.properties?.[command];
       const schemaCapabilities =
@@ -87,11 +108,54 @@ describe("command preview generated schema", () => {
       expect(schemaCapabilities?.const).toEqual(
         commandRequiredCapabilities[command],
       );
+      expect(schemaAdapter?.properties?.adapterKind?.const).toBe(
+        commandAdapterContracts[command].adapterKind,
+      );
+      expect(schemaAdapter?.properties?.effectKind?.const).toBe(
+        commandAdapterContracts[command].effectKind,
+      );
+      expect(schemaAdapter?.properties?.supportState?.const).toBe(
+        commandAdapterContracts[command].supportState,
+      );
+      expect(schemaAdapter?.properties?.productionSupported?.const).toBe(
+        commandAdapterContracts[command].productionSupported,
+      );
+      expect(schemaAdapter?.properties?.fakeRuntimeSupported?.const).toBe(
+        commandAdapterContracts[command].fakeRuntimeSupported,
+      );
       expect(riskLevels).toContain(commandRiskLevels[command]);
 
       for (const capability of commandRequiredCapabilities[command]) {
         expect(capabilityNames).toContain(capability);
       }
+    }
+  });
+
+  test("keeps real OS adapter support narrower than fake runtime support", () => {
+    const productionSupportedCommands = commandTypes.filter(
+      (command) => commandAdapterContracts[command].productionSupported,
+    );
+    const fakeCommands = commandTypes.filter(
+      (command) => commandAdapterContracts[command].supportState === "fake",
+    );
+
+    expect(productionSupportedCommands).toEqual([]);
+    expect(fakeCommands).toEqual([
+      "copy_to_clipboard",
+      "rename_file",
+      "create_file",
+      "send_notification",
+    ]);
+    expect(
+      commandAdapterContracts.send_external_message.fakeRuntimeSupported,
+    ).toBe(false);
+    expect(commandAdapterContracts.send_external_message.supportState).toBe(
+      "unavailable",
+    );
+
+    for (const command of fakeCommands) {
+      expect(commandAdapterContracts[command].fakeRuntimeSupported).toBe(true);
+      expect(commandAdapterContracts[command].productionSupported).toBe(false);
     }
   });
 

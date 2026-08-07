@@ -2,6 +2,10 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import {
   capabilityNames,
+  commandAdapterContracts,
+  commandAdapterEffectKinds,
+  commandAdapterKinds,
+  commandAdapterSupportStates,
   commandExecutionModes,
   commandExecutionPhases,
   commandExecutionTargetRefKinds,
@@ -34,6 +38,7 @@ const schema = {
     commandExecutionRequest: { $ref: "#/$defs/CommandExecutionRequest" },
     commandExecutionResult: { $ref: "#/$defs/CommandExecutionResult" },
     commandPolicyContract: { $ref: "#/$defs/CommandPolicyContract" },
+    commandAdapterContract: { $ref: "#/$defs/CommandAdapterContract" },
     commandRiskContract: { $ref: "#/$defs/CommandRiskContract" },
     commandCapabilityContract: { $ref: "#/$defs/CommandCapabilityContract" },
   },
@@ -45,6 +50,7 @@ const schema = {
     "commandExecutionRequest",
     "commandExecutionResult",
     "commandPolicyContract",
+    "commandAdapterContract",
     "commandRiskContract",
     "commandCapabilityContract",
   ],
@@ -52,6 +58,9 @@ const schema = {
     RiskLevel: enumSchema(riskLevels),
     CommandType: enumSchema(commandTypes),
     CapabilityName: enumSchema(capabilityNames),
+    CommandAdapterKind: enumSchema(commandAdapterKinds),
+    CommandAdapterEffectKind: enumSchema(commandAdapterEffectKinds),
+    CommandAdapterSupportState: enumSchema(commandAdapterSupportStates),
     CommandExecutionMode: enumSchema(commandExecutionModes),
     CommandExecutionPhase: enumSchema(commandExecutionPhases),
     CommandProductionExecutionStatus: enumSchema(
@@ -181,6 +190,38 @@ const schema = {
               requiresApproval: constSchema(contract.requiresApproval),
             },
             ["risk", "requiredCapabilities", "requiresApproval"],
+          ),
+        ]),
+      ),
+      commandTypes,
+    ),
+    CommandAdapterContract: objectSchema(
+      Object.fromEntries(
+        Object.entries(commandAdapterContracts).map(([command, contract]) => [
+          command,
+          objectSchema(
+            {
+              adapterKind: constSchema(contract.adapterKind),
+              effectKind: constSchema(contract.effectKind),
+              supportState: constSchema(contract.supportState),
+              productionSupported: constSchema(contract.productionSupported),
+              fakeRuntimeSupported: constSchema(contract.fakeRuntimeSupported),
+              requiresOneShotApproval: constSchema(
+                contract.requiresOneShotApproval,
+              ),
+              requiresUserSelectedTarget: constSchema(
+                contract.requiresUserSelectedTarget,
+              ),
+            },
+            [
+              "adapterKind",
+              "effectKind",
+              "supportState",
+              "productionSupported",
+              "fakeRuntimeSupported",
+              "requiresOneShotApproval",
+              "requiresUserSelectedTarget",
+            ],
           ),
         ]),
       ),
