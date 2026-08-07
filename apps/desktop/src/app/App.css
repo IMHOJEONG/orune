@@ -73,6 +73,27 @@ textarea {
   color: #88a2a5;
 }
 
+.provider-status {
+  display: grid;
+  gap: 5px;
+  margin-top: 16px;
+  padding: 12px;
+  border: 1px solid #223235;
+  border-radius: 6px;
+  background: #101b1d;
+}
+
+.provider-status span,
+.provider-status small {
+  color: #88a2a5;
+  font-size: 12px;
+}
+
+.provider-status strong {
+  color: #f4fbfb;
+  font-size: 14px;
+}
+
 .inspector-shell {
   display: grid;
   grid-template-rows: auto minmax(0, 1fr);

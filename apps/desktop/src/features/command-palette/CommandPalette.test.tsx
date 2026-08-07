@@ -422,13 +422,11 @@ describe("CommandPalette audit events", () => {
 describe("CommandPalette text transform results", () => {
   test("creates a result surface from explicit selected text", () => {
     const result = createTextTransformResult(
-      preview({
+      resultInput({
         command: "transform_text",
-        risk: "read-free",
+        instruction: "Rewrite selected text clearly",
+        context: createSelectedTextPreviewContext(" rough draft text "),
       }),
-      "Rewrite selected text clearly",
-      createSelectedTextPreviewContext(" rough draft text "),
-      new Date("2026-08-07T00:00:00Z"),
     );
 
     expect(result).toMatchObject({
@@ -441,13 +439,13 @@ describe("CommandPalette text transform results", () => {
 
   test("summarizes from clipboard preview without requiring raw clipboard storage", () => {
     const result = createTextTransformResult(
-      preview({
+      resultInput({
         command: "summarize_selected_text",
-        risk: "read-free",
+        instruction: "Summarize clipboard",
+        context: createClipboardPreviewContext(
+          "first point. second point. third point.",
+        ),
       }),
-      "Summarize clipboard",
-      createClipboardPreviewContext("first point. second point. third point."),
-      new Date("2026-08-07T00:00:00Z"),
     );
 
     expect(result?.body).toBe("First point. Second point.");
@@ -456,12 +454,10 @@ describe("CommandPalette text transform results", () => {
 
   test("does not create result surfaces for non-transform commands", () => {
     const result = createTextTransformResult(
-      preview({
+      resultInput({
         command: "send_notification",
-        risk: "read-free",
+        instruction: "Notify me when ready",
       }),
-      "Notify me when ready",
-      undefined,
     );
 
     expect(result).toBeNull();
@@ -469,13 +465,10 @@ describe("CommandPalette text transform results", () => {
 
   test("records result audit metadata without the generated text", () => {
     const result = createTextTransformResult(
-      preview({
+      resultInput({
         command: "transform_text",
-        risk: "read-free",
+        instruction: "Rewrite: sensitive private sentence",
       }),
-      "Rewrite: sensitive private sentence",
-      undefined,
-      new Date("2026-08-07T00:00:00Z"),
     );
 
     expect(result).not.toBeNull();
@@ -549,6 +542,18 @@ function preview(patch: Partial<DesktopCommandPreview>): DesktopCommandPreview {
     createdAt: "2026-08-07T00:00:00Z",
     expiresAt: "2026-08-07T00:05:00Z",
     executionStatus: "previewed",
+    ...patch,
+  };
+}
+
+function resultInput(
+  patch: Partial<Parameters<typeof createTextTransformResult>[0]>,
+): Parameters<typeof createTextTransformResult>[0] {
+  return {
+    previewId: "preview-test",
+    command: "transform_text",
+    instruction: "Rewrite: rough draft text",
+    now: new Date("2026-08-07T00:00:00Z"),
     ...patch,
   };
 }

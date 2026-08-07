@@ -9,6 +9,13 @@ import {
   type DesktopCommandPreview,
 } from "../../lib/command-preview";
 import { invokeOrune, isTauriRuntime } from "../../lib/tauri";
+import {
+  generateTextResult,
+  type TextResultGenerationStatus,
+  type TextTransformResult,
+} from "../../lib/text-result-provider";
+
+export { createTextTransformResult } from "../../lib/text-result-provider";
 
 const exampleCommands = [
   "Rewrite selected text clearly",
@@ -25,16 +32,6 @@ type CommandPaletteProps = {
 export type CommandPalettePreviewState = {
   preview: DesktopCommandPreview | null;
   context: CommandContextSnapshot | undefined;
-};
-
-export type TextTransformResult = {
-  id: string;
-  previewId: string;
-  command: DesktopCommandPreview["command"];
-  title: string;
-  body: string;
-  sourceKind: "selection" | "clipboard" | "instruction";
-  createdAt: string;
 };
 
 export function CommandPalette({
@@ -54,6 +51,9 @@ export function CommandPalette({
     CommandContextSnapshot["screenshotCapture"] | null
   >(null);
   const [textResult, setTextResult] = useState<TextTransformResult | null>(null);
+  const [textResultStatus, setTextResultStatus] =
+    useState<TextResultGenerationStatus>("idle");
+  const [textResultError, setTextResultError] = useState<string | null>(null);
   const [resultActionContext, setResultActionContext] = useState<
     CommandContextSnapshot | undefined
   >(undefined);
@@ -109,6 +109,8 @@ export function CommandPalette({
     setIsLoading(true);
     setPreview(null);
     setTextResult(null);
+    setTextResultStatus("idle");
+    setTextResultError(null);
     setResultActionContext(undefined);
     setClipboardWriteGranted(false);
     setStatus("Creating command preview");
@@ -174,15 +176,33 @@ export function CommandPalette({
 
     setStatus(result.reason);
     if (result.ok && result.preview) {
-      const nextResult = createTextTransformResult(
-        result.preview,
-        instruction,
-        commandContext,
-      );
-      setTextResult(nextResult);
+      try {
+        setTextResultStatus("generating");
+        setTextResultError(null);
+        const output = await generateTextResult({
+          previewId: result.preview.previewId,
+          command: result.preview.command,
+          instruction,
+          context: commandContext,
+        });
 
-      if (nextResult) {
-        recordAuditEvent(createTextResultAuditEvent(nextResult));
+        setTextResult(output.result);
+        setTextResultStatus(output.status);
+        recordAuditEvent(createTextResultAuditEvent(output.result));
+      } catch (error) {
+        setTextResult(null);
+        setTextResultStatus("failed");
+        setTextResultError(
+          error instanceof Error ? error.message : "Text result failed.",
+        );
+        recordAuditEvent({
+          name: "command.result",
+          status: "failed",
+          command: result.preview.command,
+          risk: result.preview.risk,
+          previewId: result.preview.previewId,
+          detail: "text result generation failed",
+        });
       }
     }
     recordAuditEvent({
@@ -323,6 +343,8 @@ export function CommandPalette({
   async function attachClipboardPreview() {
     setPreview(null);
     setTextResult(null);
+    setTextResultStatus("idle");
+    setTextResultError(null);
     setResultActionContext(undefined);
     setClipboardWriteGranted(false);
 
@@ -343,6 +365,8 @@ export function CommandPalette({
   async function attachSelectedTextPreview() {
     setPreview(null);
     setTextResult(null);
+    setTextResultStatus("idle");
+    setTextResultError(null);
     setResultActionContext(undefined);
     setClipboardWriteGranted(false);
 
@@ -365,6 +389,8 @@ export function CommandPalette({
   async function attachScreenshotReference() {
     setPreview(null);
     setTextResult(null);
+    setTextResultStatus("idle");
+    setTextResultError(null);
     setResultActionContext(undefined);
     setClipboardWriteGranted(false);
 
@@ -428,6 +454,8 @@ export function CommandPalette({
           setInstruction(event.target.value);
           setPreview(null);
           setTextResult(null);
+          setTextResultStatus("idle");
+          setTextResultError(null);
           setResultActionContext(undefined);
           setClipboardWriteGranted(false);
           setStatus("Waiting for a Moment");
@@ -465,6 +493,8 @@ export function CommandPalette({
               setScreenshotCapture(null);
               setPreview(null);
               setTextResult(null);
+              setTextResultStatus("idle");
+              setTextResultError(null);
               setResultActionContext(undefined);
               setClipboardWriteGranted(false);
               setStatus("Waiting for a Moment");
@@ -490,9 +520,11 @@ export function CommandPalette({
         />
       ) : null}
 
-      {textResult ? (
+      {textResultStatus !== "idle" ? (
         <TextResultSurface
           result={textResult}
+          status={textResultStatus}
+          error={textResultError}
           clipboardWriteGranted={clipboardWriteGranted}
           isBusy={isLoading}
           onCopy={copyTextResult}
@@ -669,39 +701,6 @@ export function createContextAuditEvent(
     name: "context.attach" as const,
     status,
     detail,
-  };
-}
-
-export function createTextTransformResult(
-  preview: DesktopCommandPreview,
-  instruction: string,
-  context: CommandContextSnapshot | undefined,
-  now: Date = new Date(),
-): TextTransformResult | null {
-  if (
-    !preview.allowed ||
-    !["transform_text", "summarize_selected_text"].includes(preview.command)
-  ) {
-    return null;
-  }
-
-  const source = getTextResultSource(instruction, context);
-  const body =
-    preview.command === "summarize_selected_text"
-      ? summarizeTextDraft(source.text)
-      : transformTextDraft(instruction, source.text);
-
-  return {
-    id: `result-${preview.previewId}`,
-    previewId: preview.previewId,
-    command: preview.command,
-    title:
-      preview.command === "summarize_selected_text"
-        ? "Summary draft"
-        : "Transform draft",
-    body,
-    sourceKind: source.kind,
-    createdAt: now.toISOString(),
   };
 }
 
@@ -893,7 +892,9 @@ function formatFileReference(path: string) {
 }
 
 type TextResultSurfaceProps = {
-  result: TextTransformResult;
+  result: TextTransformResult | null;
+  status: TextResultGenerationStatus;
+  error: string | null;
   clipboardWriteGranted: boolean;
   isBusy: boolean;
   onCopy: () => void;
@@ -902,36 +903,46 @@ type TextResultSurfaceProps = {
 
 function TextResultSurface({
   result,
+  status,
+  error,
   clipboardWriteGranted,
   isBusy,
   onCopy,
   onNotify,
 }: TextResultSurfaceProps) {
+  const isReady = Boolean(result && (status === "ready" || status === "partial"));
+
   return (
     <section className="result-panel" aria-label="Text transform result">
       <div className="result-heading">
-        <span>{result.title}</span>
-        <span className="result-meta">{formatResultMeta(result)}</span>
+        <span>{result?.title ?? getResultStatusTitle(status)}</span>
+        <span className="result-meta">
+          {result ? formatResultMeta(result) : "Local draft"}
+        </span>
       </div>
-      <p className="result-body">{result.body}</p>
-      <div className="result-actions" aria-label="Result actions">
-        <button
-          type="button"
-          className="result-action"
-          onClick={onCopy}
-          disabled={isBusy}
-        >
-          {clipboardWriteGranted ? "Copy Result" : "Grant Copy"}
-        </button>
-        <button
-          type="button"
-          className="result-action"
-          onClick={onNotify}
-          disabled={isBusy}
-        >
-          Notify
-        </button>
-      </div>
+      <p className="result-body">
+        {result?.body ?? error ?? getResultStatusBody(status)}
+      </p>
+      {isReady ? (
+        <div className="result-actions" aria-label="Result actions">
+          <button
+            type="button"
+            className="result-action"
+            onClick={onCopy}
+            disabled={isBusy}
+          >
+            {clipboardWriteGranted ? "Copy Result" : "Grant Copy"}
+          </button>
+          <button
+            type="button"
+            className="result-action"
+            onClick={onNotify}
+            disabled={isBusy}
+          >
+            Notify
+          </button>
+        </div>
+      ) : null}
     </section>
   );
 }
@@ -1114,107 +1125,6 @@ function formatPreviewId(previewId: string) {
   return previewId.slice(0, 8);
 }
 
-function getTextResultSource(
-  instruction: string,
-  context: CommandContextSnapshot | undefined,
-) {
-  const selectedText = normalizeText(context?.selectedText ?? "");
-
-  if (selectedText) {
-    return {
-      kind: "selection" as const,
-      text: selectedText,
-    };
-  }
-
-  const clipboardText = normalizeText(context?.clipboardPreview ?? "");
-
-  if (clipboardText) {
-    return {
-      kind: "clipboard" as const,
-      text: clipboardText,
-    };
-  }
-
-  const inlineText = extractInlineInstructionText(instruction);
-
-  return {
-    kind: "instruction" as const,
-    text: inlineText,
-  };
-}
-
-function transformTextDraft(instruction: string, sourceText: string) {
-  const normalized = normalizeText(sourceText);
-  const lower = instruction.toLowerCase();
-
-  if (!normalized) {
-    return "Attach Selection or Clipboard to generate a richer text result.";
-  }
-
-  if (lower.includes("bullet") || lower.includes("action item")) {
-    return normalized
-      .split(/[.!?]\s+/)
-      .map((sentence) => normalizeSentence(sentence))
-      .filter(Boolean)
-      .slice(0, 5)
-      .map((sentence) => `- ${sentence}`)
-      .join("\n");
-  }
-
-  if (lower.includes("summarize") || lower.includes("summary")) {
-    return summarizeTextDraft(normalized);
-  }
-
-  return normalizeSentence(normalized);
-}
-
-function summarizeTextDraft(sourceText: string) {
-  const normalized = normalizeText(sourceText);
-
-  if (!normalized) {
-    return "Attach Selection or Clipboard to generate a summary draft.";
-  }
-
-  const sentences = normalized
-    .split(/[.!?]\s+/)
-    .map((sentence) => normalizeSentence(sentence))
-    .filter(Boolean);
-
-  if (!sentences.length) {
-    return normalizeSentence(normalized);
-  }
-
-  return sentences.slice(0, 2).join(" ");
-}
-
-function extractInlineInstructionText(instruction: string) {
-  const [, afterColon] = instruction.split(/:(.*)/s);
-
-  if (afterColon) {
-    return normalizeText(afterColon);
-  }
-
-  return normalizeText(instruction);
-}
-
-function normalizeText(value: string) {
-  return value.trim().replace(/\s+/g, " ");
-}
-
-function normalizeSentence(value: string) {
-  const normalized = normalizeText(value);
-
-  if (!normalized) {
-    return "";
-  }
-
-  const first = normalized.charAt(0).toUpperCase();
-  const body = `${first}${normalized.slice(1)}`;
-
-  return /[.!?]$/.test(body) ? body : `${body}.`;
-}
-
 function formatResultMeta(result: TextTransformResult) {
   const source =
     result.sourceKind === "selection"
@@ -1224,4 +1134,32 @@ function formatResultMeta(result: TextTransformResult) {
         : "Instruction";
 
   return `${source} · ${formatPreviewId(result.previewId)}`;
+}
+
+function getResultStatusTitle(status: TextResultGenerationStatus) {
+  if (status === "generating") {
+    return "Generating result";
+  }
+
+  if (status === "failed") {
+    return "Result failed";
+  }
+
+  if (status === "partial") {
+    return "Partial result";
+  }
+
+  return "Result";
+}
+
+function getResultStatusBody(status: TextResultGenerationStatus) {
+  if (status === "generating") {
+    return "Creating a local draft result.";
+  }
+
+  if (status === "failed") {
+    return "The result provider did not return a usable response.";
+  }
+
+  return "No result is available yet.";
 }
