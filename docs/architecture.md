@@ -233,7 +233,7 @@ Policy Engine은 AI 결과를 신뢰하지 않고 항상 로컬 규칙으로 검
 
 Native OS adapter command definitions are cataloged in [apps/desktop/src-tauri/src/os/mod.rs](../apps/desktop/src-tauri/src/os/mod.rs). The catalog separates context-capture adapters from runtime-adapter effects and marks each command as `planned`, `fake`, `production`, or `unavailable`.
 
-Current runtime support is intentionally narrow: notification is the first real OS adapter, while clipboard write and file rename/create still exercise the production execution contract through fake adapters without touching the OS. External write remains unavailable until provider-specific policy exists.
+Current runtime support is intentionally narrow: notification and clipboard write are the first real OS adapters. Clipboard write still uses a bounded completion payload, while file rename/create exercise the production execution contract through fake adapters without touching the OS. External write remains unavailable until provider-specific policy exists.
 
 공통:
 

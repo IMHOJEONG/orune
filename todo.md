@@ -54,6 +54,7 @@
 - [x] 하위 에이전트 native context capture 검토 완료, 지적 사항 반영
 - [x] OS adapter command definition read-only 검토 프롬프트 반영
 - [x] active 하위 에이전트 0개, imported review checklist 1개로 작업 범위 관리
+- [x] clipboard adapter checklist 반영: read는 명시 context-capture, write는 payload preview metadata 이후 conservative production adapter로 승격
 
 ## Next
 
@@ -134,9 +135,16 @@
   - [x] external-write는 provider-specific scope 전까지 unavailable로 둔다.
   - [x] notification adapter 구현
   - [x] 설치 테스트용 local app bundle 복사 스크립트를 추가한다.
+  - [x] clipboard full adapter 안전 조건을 contract로 고정한다.
+    - [x] `copy_to_clipboard`는 payload preview 없이는 policy에서 차단한다.
+    - [x] `read_clipboard`는 production runtime effect가 아니라 explicit context-capture로 둔다.
+    - [x] shared/native adapter contract에 payload preview requirement를 반영한다.
+    - [x] production request/audit에 raw text 없는 payload hash/length metadata를 반영한다.
   - [ ] actual macOS selected text adapter 구현
   - [ ] actual screenshot pixel capture adapter 구현
-  - [ ] clipboard full adapter 구현
+  - [x] clipboard payload preview contract 구현
+  - [x] clipboard write real adapter 구현
+  - [ ] dynamic clipboard payload write contract 구현
   - [ ] external-write adapter 정책/스코프 설계
 - [ ] 하위 에이전트 검토 결과 후속 정리
   - [x] generated schema P1 지적은 현재 생성물/check/test가 반영된 상태임을 확인한다.

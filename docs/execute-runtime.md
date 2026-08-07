@@ -160,6 +160,7 @@ Production adapter support is allowlisted separately from policy. A command can 
 - `adapterKind`
 - `effectKind`
 - `requiresOneShotApproval`
+- `requiresPayloadPreview`
 
 `@orune/shared` exposes this as `commandAdapterContracts`. This contract is not a permission grant. It is a support matrix used by UI, tests, and native mirror code to answer:
 
@@ -168,6 +169,7 @@ Production adapter support is allowlisted separately from policy. A command can 
 - whether the fake production runtime may exercise the command without touching the OS
 - whether the adapter needs one-shot approval semantics
 - whether the adapter needs an explicit user-selected target reference
+- whether the adapter needs a user-visible payload preview before a real OS/provider write
 
 Native adapter definitions live in `apps/desktop/src-tauri/src/os/mod.rs`.
 
@@ -176,7 +178,7 @@ Current definition status:
 - `summarize_selected_text`: planned `macos-selected-text` context capture
 - `analyze_user_selected_screenshot`: planned `macos-screenshot` context capture
 - `read_clipboard`: planned `macos-clipboard` context capture
-- `copy_to_clipboard`: fake `macos-clipboard` runtime adapter
+- `copy_to_clipboard`: production `macos-clipboard` runtime adapter
 - `rename_file`: fake `macos-file` runtime adapter
 - `create_file`: fake `macos-file` runtime adapter
 - `send_notification`: production `macos-notification` runtime adapter
@@ -184,7 +186,25 @@ Current definition status:
 
 `send_external_message` stays `adapter-unavailable` until provider-specific scope, destination, payload preview, and revocation rules exist.
 
-`send_notification` is the first real OS effect. It sends a fixed Orune completion notification and does not pass raw instruction text, selected text, clipboard text, file path, screenshot pixels, context JSON, or preview reason text to the OS adapter.
+`send_notification` sends a fixed Orune completion notification and does not pass raw instruction text, selected text, clipboard text, file path, screenshot pixels, context JSON, or preview reason text to the OS adapter.
+
+## Clipboard Adapter Decision
+
+Clipboard read and clipboard write have different boundaries.
+
+`read_clipboard` remains a planned context-capture adapter. The desktop UI may attach a short clipboard preview only from an explicit user action. Runtime adapters must not silently recapture clipboard content after preview, approval, or execution.
+
+`copy_to_clipboard` now has a production adapter, but it is intentionally conservative. A visible payload preview is required before policy allows the preview, and the production execution request carries only sanitized payload metadata: kind, hash, and byte length. The first real adapter writes a fixed bounded Orune completion payload through the macOS clipboard primitive. Dynamic user/model payload writes remain a later slice because raw clipboard payload text must not be stored in audit/history by default.
+
+Safe production criteria for clipboard write:
+
+- explicit user command and preview record
+- `clipboard.write` capability present at preview time
+- user-visible payload preview before execution
+- `payloadRef` metadata with hash/length rather than raw text
+- one-shot preview consumption and idempotency retry semantics
+- no automatic clipboard read as part of write execution
+- audit metadata limited to command, risk, preview id, phase, detail code, target ref, and payload hash/length
 
 ## Failure Policy
 

@@ -16,8 +16,9 @@
 ```text
 active reviewers: 0
 assigned reviewers: 0
-imported review prompts: 1
-scope: OS adapter command definition, read-only
+imported review prompts: 4
+scope: OS adapter command definition, clipboard adapter safety, and current diff policy review, read-only
+latest result: clipboard diff reviewers timed out and were closed; local check/harness/build/install passed
 ```
 
 원칙:

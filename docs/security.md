@@ -107,11 +107,13 @@ Adapter contract는 policy contract와 분리합니다.
 - `commandPolicyContracts`: command가 어떤 risk/capability/approval gate를 요구하는지 설명합니다.
 - `commandAdapterContracts`: 그 command를 실제 OS/provider adapter가 지원하는지 설명합니다.
 
-따라서 policy상 allowed인 command도 adapter가 `planned` 또는 `unavailable`이면 production runtime에서 실행되지 않습니다. 현재 real OS adapter는 `send_notification`만 production 지원 상태이고, clipboard write, file rename/create는 OS effect 없이 contract 테스트용 fake runtime에 남아 있습니다.
+따라서 policy상 allowed인 command도 adapter가 `planned` 또는 `unavailable`이면 production runtime에서 실행되지 않습니다. 현재 real OS adapter는 `send_notification`과 `copy_to_clipboard`만 production 지원 상태이고, file rename/create는 OS effect 없이 contract 테스트용 fake runtime에 남아 있습니다.
+
+Clipboard write는 payload preview가 없으면 policy에서 차단됩니다. `copy_to_clipboard` production request/audit는 raw payload text를 저장하지 않고 `payloadRef.kind`, `payloadRef.hash`, `payloadRef.byteLength`만 전달합니다. 현재 real adapter는 first slice로 고정된 bounded completion text만 macOS clipboard에 쓰며, dynamic payload write는 별도 payload contract 확장 후 연결합니다. Clipboard read는 계속 명시적인 사용자 attach 액션으로만 짧은 preview를 붙이며, runtime execution 중 자동 재캡처하지 않습니다.
 
 `send_external_message`는 `external.write` capability와 approval gate가 있어도 provider-specific destination scope, payload preview, revoke 정책이 생기기 전까지 `adapter-unavailable`입니다.
 
-`send_notification` real adapter는 raw instruction이나 context를 OS로 전달하지 않습니다. 현재는 고정된 제목과 메시지만 macOS notification primitive로 전송합니다.
+`send_notification` real adapter는 raw instruction이나 context를 OS로 전달하지 않습니다. 현재는 고정된 제목과 메시지만 macOS notification primitive로 전송합니다. `copy_to_clipboard` real adapter도 raw instruction/context/model output을 OS로 전달하지 않습니다.
 
 ## Context Policy
 
