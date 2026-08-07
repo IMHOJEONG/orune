@@ -120,7 +120,8 @@
       "enum": [
         "unavailable",
         "planned",
-        "fake"
+        "fake",
+        "production"
       ]
     },
     "CommandExecutionMode": {
@@ -1032,13 +1033,13 @@
               "const": "notification"
             },
             "supportState": {
-              "const": "fake"
+              "const": "production"
             },
             "productionSupported": {
-              "const": false
+              "const": true
             },
             "fakeRuntimeSupported": {
-              "const": true
+              "const": false
             },
             "requiresOneShotApproval": {
               "const": false

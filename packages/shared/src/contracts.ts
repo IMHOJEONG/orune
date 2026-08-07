@@ -82,6 +82,7 @@ export const commandAdapterSupportStates = [
   "unavailable",
   "planned",
   "fake",
+  "production",
 ] as const;
 
 export const commandTypes = [
@@ -267,9 +268,9 @@ export const commandAdapterContracts = {
   send_notification: {
     adapterKind: "macos-notification",
     effectKind: "notification",
-    supportState: "fake",
-    productionSupported: false,
-    fakeRuntimeSupported: true,
+    supportState: "production",
+    productionSupported: true,
+    fakeRuntimeSupported: false,
     requiresOneShotApproval: false,
     requiresUserSelectedTarget: false,
   },

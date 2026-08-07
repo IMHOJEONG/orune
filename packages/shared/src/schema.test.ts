@@ -138,14 +138,18 @@ describe("command preview generated schema", () => {
     const fakeCommands = commandTypes.filter(
       (command) => commandAdapterContracts[command].supportState === "fake",
     );
+    const productionCommands = commandTypes.filter(
+      (command) =>
+        commandAdapterContracts[command].supportState === "production",
+    );
 
-    expect(productionSupportedCommands).toEqual([]);
+    expect(productionSupportedCommands).toEqual(["send_notification"]);
     expect(fakeCommands).toEqual([
       "copy_to_clipboard",
       "rename_file",
       "create_file",
-      "send_notification",
     ]);
+    expect(productionCommands).toEqual(["send_notification"]);
     expect(
       commandAdapterContracts.send_external_message.fakeRuntimeSupported,
     ).toBe(false);
@@ -156,6 +160,10 @@ describe("command preview generated schema", () => {
     for (const command of fakeCommands) {
       expect(commandAdapterContracts[command].fakeRuntimeSupported).toBe(true);
       expect(commandAdapterContracts[command].productionSupported).toBe(false);
+    }
+    for (const command of productionCommands) {
+      expect(commandAdapterContracts[command].fakeRuntimeSupported).toBe(false);
+      expect(commandAdapterContracts[command].productionSupported).toBe(true);
     }
   });
 
