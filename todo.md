@@ -89,10 +89,10 @@
   - [x] user-selected screenshot reference UI
   - [ ] actual macOS selected text adapter
   - [ ] actual screenshot pixel capture adapter
-- [ ] Rust/TypeScript command-preview policy unification 방향 결정
+- [x] Rust/TypeScript command-preview policy unification 방향 결정
   - [ ] generated schema
-  - [ ] shared fixtures
-  - [ ] Rust native mirror contract
+  - [x] shared fixtures
+  - [x] Rust native mirror contract
 - [ ] History/Audit panel을 preview, approval, blocked event와 연결한다.
 - [ ] shortcut flow를 하네스/보안 모델 문서와 더 촘촘히 연결한다.
 

@@ -1,3 +1,5 @@
+import commandPreviewCasesData from "./fixtures/command-preview-cases.json";
+
 export type RiskLevel =
   | "read-free"
   | "clipboard-read"
@@ -51,6 +53,23 @@ export type CommandContextSnapshot = {
   allowedFileScopes?: string[];
   captureNotes?: string[];
 };
+
+export type CommandPreviewFixtureExpected = {
+  command: CommandType;
+  risk: RiskLevel;
+  requiresApproval: boolean;
+  allowed: boolean;
+};
+
+export type CommandPreviewFixture = {
+  id: string;
+  instruction: string;
+  context: CommandContextSnapshot;
+  expected: CommandPreviewFixtureExpected;
+};
+
+export const commandPreviewFixtures =
+  commandPreviewCasesData as CommandPreviewFixture[];
 
 export type CommandExecutionStatus =
   "would-execute" | "needs-approval" | "blocked";

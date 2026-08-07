@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import type { AgentMessage } from "@orune/agents";
-import type { CommandPreview } from "@orune/shared";
+import { commandPreviewFixtures, type CommandPreview } from "@orune/shared";
 import { runExecutorAgent } from "./agents/executor-agent";
 import { createMessage } from "./agents/message";
 import { MessageQueue } from "./agents/queue";
@@ -8,7 +8,17 @@ import { getPendingMessageFailures, runWithRetry } from "./agents/runtime";
 import { planCommand } from "./planner";
 import { reviewPolicy } from "./policy";
 import { runScenarios } from "./runner";
+import { scenarios } from "./scenarios";
 import type { HarnessScenario } from "./types";
+
+describe("shared command preview fixtures", () => {
+  test("harness scenarios are sourced from shared fixtures", () => {
+    expect(scenarios).toHaveLength(commandPreviewFixtures.length);
+    expect(scenarios.map((scenario) => scenario.id)).toEqual(
+      commandPreviewFixtures.map((fixture) => fixture.id),
+    );
+  });
+});
 
 describe("harness planner safety", () => {
   test("destructive file intents do not fall through to file read", () => {

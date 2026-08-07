@@ -1,7 +1,24 @@
 import { describe, expect, test } from "bun:test";
+import { commandPreviewFixtures } from "@orune/shared";
 import { previewCommand, reviewPolicy } from ".";
 
 describe("production command preview", () => {
+  test("matches shared command preview fixtures", () => {
+    for (const fixture of commandPreviewFixtures) {
+      const result = previewCommand({
+        instruction: fixture.instruction,
+        context: fixture.context,
+      });
+
+      expect(result.proposal.command).toBe(fixture.expected.command);
+      expect(result.preview.risk).toBe(fixture.expected.risk);
+      expect(result.preview.allowed).toBe(fixture.expected.allowed);
+      expect(result.preview.requiresApproval).toBe(
+        fixture.expected.requiresApproval,
+      );
+    }
+  });
+
   test("creates a structured preview for write commands", () => {
     const result = previewCommand({
       instruction: "Rename this downloaded PDF",

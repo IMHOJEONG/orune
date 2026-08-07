@@ -162,9 +162,11 @@ User instruction + Moment context
 
 [packages/harness](../packages/harness)는 Planner와 Policy Reviewer 단계에서 이 패키지를 호출합니다. 따라서 preview command 분류, risk, capability, file Scope 규칙이 바뀌면 하네스 시나리오가 같은 경로를 검증합니다.
 
-Tauri `preview_command`도 desktop UI가 소비하는 structured `CommandPreview` contract를 반환합니다. 현재 native adapter는 instruction과 `ContextSnapshot`을 함께 사용해 clipboard, file scope, screenshot selection, capability 조건을 검증합니다. 실제 OS adapter와 Rust/TypeScript policy unification은 다음 단계에서 확장합니다.
+Tauri `preview_command`도 desktop UI가 소비하는 structured `CommandPreview` contract를 반환합니다. 현재 native adapter는 instruction과 `ContextSnapshot`을 함께 사용해 clipboard, file scope, screenshot selection, capability 조건을 검증합니다. 실제 OS adapter는 다음 단계에서 확장합니다.
 
-현재 command/risk 정책의 기준 구현은 TypeScript `@orune/command-preview`입니다. Rust native adapter는 desktop UI contract와 대표 command/risk parity를 unit test로 고정하고, 이후 Rust/TypeScript 공통 schema 또는 generated contract로 통합합니다.
+현재 command/risk 정책의 기준 구현은 TypeScript `@orune/command-preview`입니다. Rust native adapter는 같은 동작을 mirror로 유지하되, 대표 정책 케이스는 [packages/shared/src/fixtures/command-preview-cases.json](../packages/shared/src/fixtures/command-preview-cases.json)에 둡니다. TypeScript command-preview 테스트, harness scenarios, Rust native parity 테스트가 이 shared fixture를 함께 읽어 command/risk/approval drift를 조기에 잡습니다.
+
+generated schema 또는 generated policy contract는 다음 단계 후보입니다. 첫 unification은 shared fixture parity를 기준으로 하고, policy source 자체는 아직 TypeScript에 둡니다.
 
 ### Native Context Capture
 

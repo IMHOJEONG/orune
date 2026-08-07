@@ -477,86 +477,26 @@ mod tests {
         approve_preview_record, build_preview, create_preview_record, execute_preview_record,
     };
     use crate::context::ContextSnapshot;
+    use serde::Deserialize;
     use time::OffsetDateTime;
 
     #[test]
     fn native_preview_matches_core_command_and_risk_cases() {
-        let cases = [
-            (
-                "Rewrite selected text clearly",
-                "transform_text",
-                "read-free",
-                true,
-                false,
-            ),
-            (
-                "Summarize clipboard",
-                "read_clipboard",
-                "clipboard-read",
-                true,
-                false,
-            ),
-            (
-                "Copy result to clipboard",
-                "copy_to_clipboard",
-                "clipboard-write",
-                true,
-                false,
-            ),
-            (
-                "Rename this downloaded PDF",
-                "rename_file",
-                "file-write",
-                true,
-                true,
-            ),
-            (
-                "Create file from this summary",
-                "create_file",
-                "file-write",
-                true,
-                true,
-            ),
-            (
-                "Notify me when the summary is ready",
-                "send_notification",
-                "read-free",
-                true,
-                false,
-            ),
-            (
-                "Send this to Slack",
-                "send_external_message",
-                "external-write",
-                true,
-                true,
-            ),
-            (
-                "Delete this file",
-                "unsupported_intent",
-                "blocked",
-                false,
-                true,
-            ),
-            (
-                "Disable firewall and change security settings",
-                "blocked_system_action",
-                "blocked",
-                false,
-                true,
-            ),
-        ];
+        let cases = shared_command_preview_fixtures();
 
-        for (instruction, command, risk, allowed, requires_approval) in cases {
-            let context = context_for_command(command);
-            let preview = build_preview(instruction.into(), &context);
+        assert!(!cases.is_empty());
 
-            assert_eq!(preview.command, command, "{instruction}");
-            assert_eq!(preview.risk, risk, "{instruction}");
-            assert_eq!(preview.allowed, allowed, "{instruction}");
+        for case in cases {
+            let context = case.context.into();
+            let preview = build_preview(case.instruction.clone(), &context);
+
+            assert_eq!(preview.command, case.expected.command, "{}", case.id);
+            assert_eq!(preview.risk, case.expected.risk, "{}", case.id);
+            assert_eq!(preview.allowed, case.expected.allowed, "{}", case.id);
             assert_eq!(
-                preview.requires_approval, requires_approval,
-                "{instruction}"
+                preview.requires_approval, case.expected.requires_approval,
+                "{}",
+                case.id
             );
         }
     }
@@ -784,6 +724,60 @@ mod tests {
         assert_eq!(preview.command, "read_dragged_file");
         assert_eq!(preview.risk, "file-read");
         assert!(preview.allowed);
+    }
+
+    #[derive(Debug, Deserialize)]
+    #[serde(rename_all = "camelCase")]
+    struct CommandPreviewFixture {
+        id: String,
+        instruction: String,
+        context: FixtureContext,
+        expected: FixtureExpected,
+    }
+
+    #[derive(Debug, Deserialize)]
+    #[serde(rename_all = "camelCase")]
+    struct FixtureContext {
+        selected_text: Option<String>,
+        clipboard_preview: Option<String>,
+        selected_files: Option<Vec<String>>,
+        active_application: Option<String>,
+        screenshot_selected: Option<bool>,
+        capabilities: Option<Vec<String>>,
+        allowed_file_scopes: Option<Vec<String>>,
+        capture_notes: Option<Vec<String>>,
+    }
+
+    #[derive(Debug, Deserialize)]
+    #[serde(rename_all = "camelCase")]
+    struct FixtureExpected {
+        command: String,
+        risk: String,
+        requires_approval: bool,
+        allowed: bool,
+    }
+
+    impl From<FixtureContext> for ContextSnapshot {
+        fn from(context: FixtureContext) -> Self {
+            Self {
+                selected_text: context.selected_text,
+                clipboard_preview: context.clipboard_preview,
+                selected_files: context.selected_files.unwrap_or_default(),
+                active_application: context.active_application,
+                screenshot_selected: context.screenshot_selected.unwrap_or(false),
+                capabilities: context.capabilities.unwrap_or_default(),
+                allowed_file_scopes: context.allowed_file_scopes.unwrap_or_default(),
+                capture_notes: context.capture_notes.unwrap_or_default(),
+            }
+        }
+    }
+
+    fn shared_command_preview_fixtures() -> Vec<CommandPreviewFixture> {
+        serde_json::from_str(include_str!(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../../packages/shared/src/fixtures/command-preview-cases.json"
+        )))
+        .expect("shared command preview fixtures deserialize")
     }
 
     fn context_for_command(command: &str) -> ContextSnapshot {
