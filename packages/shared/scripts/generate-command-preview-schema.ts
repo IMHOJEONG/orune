@@ -5,6 +5,7 @@ import {
   commandAdapterContracts,
   commandAdapterEffectKinds,
   commandAdapterKinds,
+  commandAdapterRuntimePhases,
   commandAdapterSupportStates,
   commandExecutionModes,
   commandExecutionPayloadRefKinds,
@@ -61,6 +62,7 @@ const schema = {
     CapabilityName: enumSchema(capabilityNames),
     CommandAdapterKind: enumSchema(commandAdapterKinds),
     CommandAdapterEffectKind: enumSchema(commandAdapterEffectKinds),
+    CommandAdapterRuntimePhase: enumSchema(commandAdapterRuntimePhases),
     CommandAdapterSupportState: enumSchema(commandAdapterSupportStates),
     CommandExecutionMode: enumSchema(commandExecutionModes),
     CommandExecutionPhase: enumSchema(commandExecutionPhases),
@@ -223,6 +225,7 @@ const schema = {
             {
               adapterKind: constSchema(contract.adapterKind),
               effectKind: constSchema(contract.effectKind),
+              runtimePhase: constSchema(contract.runtimePhase),
               supportState: constSchema(contract.supportState),
               productionSupported: constSchema(contract.productionSupported),
               fakeRuntimeSupported: constSchema(contract.fakeRuntimeSupported),
@@ -239,6 +242,7 @@ const schema = {
             [
               "adapterKind",
               "effectKind",
+              "runtimePhase",
               "supportState",
               "productionSupported",
               "fakeRuntimeSupported",

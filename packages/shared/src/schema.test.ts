@@ -118,6 +118,9 @@ describe("command preview generated schema", () => {
       expect(schemaAdapter?.properties?.effectKind?.const).toBe(
         commandAdapterContracts[command].effectKind,
       );
+      expect(schemaAdapter?.properties?.runtimePhase?.const).toBe(
+        commandAdapterContracts[command].runtimePhase,
+      );
       expect(schemaAdapter?.properties?.supportState?.const).toBe(
         commandAdapterContracts[command].supportState,
       );
@@ -149,9 +152,18 @@ describe("command preview generated schema", () => {
       (command) =>
         commandAdapterContracts[command].supportState === "production",
     );
+    const productionRuntimeCommands = productionCommands.filter(
+      (command) =>
+        commandAdapterContracts[command].runtimePhase === "runtime-adapter",
+    );
+    const productionContextCaptureCommands = productionCommands.filter(
+      (command) =>
+        commandAdapterContracts[command].runtimePhase === "context-capture",
+    );
 
     expect(productionSupportedCommands).toEqual([
       "copy_to_clipboard",
+      "read_clipboard",
       "summarize_selected_text",
       "analyze_user_selected_screenshot",
       "send_notification",
@@ -159,9 +171,19 @@ describe("command preview generated schema", () => {
     expect(fakeCommands).toEqual(["rename_file", "create_file"]);
     expect(productionCommands).toEqual([
       "copy_to_clipboard",
+      "read_clipboard",
       "summarize_selected_text",
       "analyze_user_selected_screenshot",
       "send_notification",
+    ]);
+    expect(productionRuntimeCommands).toEqual([
+      "copy_to_clipboard",
+      "send_notification",
+    ]);
+    expect(productionContextCaptureCommands).toEqual([
+      "read_clipboard",
+      "summarize_selected_text",
+      "analyze_user_selected_screenshot",
     ]);
     expect(
       commandAdapterContracts.send_external_message.fakeRuntimeSupported,
@@ -190,9 +212,11 @@ describe("command preview generated schema", () => {
     expect(
       commandAdapterContracts.copy_to_clipboard.requiresPayloadPreview,
     ).toBe(true);
-    expect(commandAdapterContracts.read_clipboard.supportState).toBe("planned");
+    expect(commandAdapterContracts.read_clipboard.supportState).toBe(
+      "production",
+    );
     expect(commandAdapterContracts.read_clipboard.productionSupported).toBe(
-      false,
+      true,
     );
   });
 

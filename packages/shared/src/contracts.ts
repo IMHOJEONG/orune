@@ -91,6 +91,13 @@ export const commandAdapterSupportStates = [
   "production",
 ] as const;
 
+export const commandAdapterRuntimePhases = [
+  "local-preview",
+  "context-capture",
+  "runtime-adapter",
+  "blocked",
+] as const;
+
 export const commandTypes = [
   "transform_text",
   "copy_to_clipboard",
@@ -113,6 +120,8 @@ type CommandAdapterKindValue = (typeof commandAdapterKinds)[number];
 type CommandAdapterEffectKindValue = (typeof commandAdapterEffectKinds)[number];
 type CommandAdapterSupportStateValue =
   (typeof commandAdapterSupportStates)[number];
+type CommandAdapterRuntimePhaseValue =
+  (typeof commandAdapterRuntimePhases)[number];
 
 export type CommandPolicyContract = {
   command: CommandTypeValue;
@@ -125,6 +134,7 @@ export type CommandAdapterContract = {
   command: CommandTypeValue;
   adapterKind: CommandAdapterKindValue;
   effectKind: CommandAdapterEffectKindValue;
+  runtimePhase: CommandAdapterRuntimePhaseValue;
   supportState: CommandAdapterSupportStateValue;
   productionSupported: boolean;
   fakeRuntimeSupported: boolean;
@@ -203,6 +213,7 @@ export const commandAdapterContracts = {
   transform_text: {
     adapterKind: "none",
     effectKind: "none",
+    runtimePhase: "local-preview",
     supportState: "unavailable",
     productionSupported: false,
     fakeRuntimeSupported: false,
@@ -213,6 +224,7 @@ export const commandAdapterContracts = {
   copy_to_clipboard: {
     adapterKind: "macos-clipboard",
     effectKind: "clipboard-write",
+    runtimePhase: "runtime-adapter",
     supportState: "production",
     productionSupported: true,
     fakeRuntimeSupported: false,
@@ -223,8 +235,9 @@ export const commandAdapterContracts = {
   read_clipboard: {
     adapterKind: "macos-clipboard",
     effectKind: "clipboard-read",
-    supportState: "planned",
-    productionSupported: false,
+    runtimePhase: "context-capture",
+    supportState: "production",
+    productionSupported: true,
     fakeRuntimeSupported: false,
     requiresOneShotApproval: false,
     requiresUserSelectedTarget: false,
@@ -233,6 +246,7 @@ export const commandAdapterContracts = {
   summarize_selected_text: {
     adapterKind: "macos-selected-text",
     effectKind: "context-read",
+    runtimePhase: "context-capture",
     supportState: "production",
     productionSupported: true,
     fakeRuntimeSupported: false,
@@ -243,6 +257,7 @@ export const commandAdapterContracts = {
   analyze_user_selected_screenshot: {
     adapterKind: "macos-screenshot",
     effectKind: "context-read",
+    runtimePhase: "context-capture",
     supportState: "production",
     productionSupported: true,
     fakeRuntimeSupported: false,
@@ -253,6 +268,7 @@ export const commandAdapterContracts = {
   read_dragged_file: {
     adapterKind: "macos-file",
     effectKind: "file-read",
+    runtimePhase: "context-capture",
     supportState: "planned",
     productionSupported: false,
     fakeRuntimeSupported: false,
@@ -263,6 +279,7 @@ export const commandAdapterContracts = {
   rename_file: {
     adapterKind: "macos-file",
     effectKind: "file-write",
+    runtimePhase: "runtime-adapter",
     supportState: "fake",
     productionSupported: false,
     fakeRuntimeSupported: true,
@@ -273,6 +290,7 @@ export const commandAdapterContracts = {
   create_file: {
     adapterKind: "macos-file",
     effectKind: "file-write",
+    runtimePhase: "runtime-adapter",
     supportState: "fake",
     productionSupported: false,
     fakeRuntimeSupported: true,
@@ -283,6 +301,7 @@ export const commandAdapterContracts = {
   send_notification: {
     adapterKind: "macos-notification",
     effectKind: "notification",
+    runtimePhase: "runtime-adapter",
     supportState: "production",
     productionSupported: true,
     fakeRuntimeSupported: false,
@@ -293,6 +312,7 @@ export const commandAdapterContracts = {
   send_external_message: {
     adapterKind: "provider-external",
     effectKind: "external-write",
+    runtimePhase: "runtime-adapter",
     supportState: "unavailable",
     productionSupported: false,
     fakeRuntimeSupported: false,
@@ -303,6 +323,7 @@ export const commandAdapterContracts = {
   blocked_system_action: {
     adapterKind: "none",
     effectKind: "none",
+    runtimePhase: "blocked",
     supportState: "unavailable",
     productionSupported: false,
     fakeRuntimeSupported: false,
@@ -313,6 +334,7 @@ export const commandAdapterContracts = {
   unsupported_intent: {
     adapterKind: "none",
     effectKind: "none",
+    runtimePhase: "blocked",
     supportState: "unavailable",
     productionSupported: false,
     fakeRuntimeSupported: false,

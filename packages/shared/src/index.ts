@@ -6,6 +6,7 @@ import {
   commandAdapterContracts,
   commandAdapterEffectKinds,
   commandAdapterKinds,
+  commandAdapterRuntimePhases,
   commandAdapterSupportStates,
   commandExecutionModes,
   commandExecutionPayloadRefKinds,
@@ -28,6 +29,7 @@ export {
   commandAdapterContracts,
   commandAdapterEffectKinds,
   commandAdapterKinds,
+  commandAdapterRuntimePhases,
   commandAdapterSupportStates,
   commandExecutionModes,
   commandExecutionPayloadRefKinds,
@@ -122,6 +124,8 @@ export type CommandExecutionPayloadRefKind =
 export type CommandAdapterKind = (typeof commandAdapterKinds)[number];
 export type CommandAdapterEffectKind =
   (typeof commandAdapterEffectKinds)[number];
+export type CommandAdapterRuntimePhase =
+  (typeof commandAdapterRuntimePhases)[number];
 export type CommandAdapterSupportState =
   (typeof commandAdapterSupportStates)[number];
 

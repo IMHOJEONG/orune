@@ -513,7 +513,20 @@ function mergeCommandContexts(
   );
 }
 
-export async function readClipboardPreview() {
+export async function readClipboardPreview(
+  nativeCapture: () => Promise<CommandContextSnapshot> = () =>
+    invokeOrune<CommandContextSnapshot>("capture_clipboard_preview"),
+  runtimeAvailable = isTauriRuntime,
+) {
+  if (runtimeAvailable()) {
+    try {
+      const response = await nativeCapture();
+      return truncateContextPreview(response.clipboardPreview?.trim() ?? "");
+    } catch {
+      return "";
+    }
+  }
+
   if (
     typeof navigator === "undefined" ||
     !navigator.clipboard ||

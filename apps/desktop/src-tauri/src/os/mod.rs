@@ -81,7 +81,7 @@ pub const OS_ADAPTER_COMMAND_DEFINITIONS: &[OsAdapterCommandDefinition] = &[
         target_ref_kind: "clipboard",
         required_capability: Some("clipboard.read"),
         runtime_phase: "context-capture",
-        implementation_status: "planned",
+        implementation_status: "production",
         requires_preview_gate: false,
         requires_approval_gate: false,
         requires_payload_preview: false,
@@ -254,6 +254,10 @@ pub fn capture_selected_text_preview() -> OsContextCaptureResult {
     capture_selected_text()
 }
 
+pub fn capture_clipboard_preview() -> OsContextCaptureResult {
+    capture_clipboard()
+}
+
 pub fn capture_user_selected_screenshot_reference() -> OsScreenshotCaptureResult {
     capture_user_selected_screenshot()
 }
@@ -333,6 +337,52 @@ fn capture_selected_text() -> OsContextCaptureResult {
         actual_status: "captured",
         detail_code: "selected-text-captured",
         preview: Some("Selected text from focused app".into()),
+    }
+}
+
+#[cfg(not(test))]
+fn capture_clipboard() -> OsContextCaptureResult {
+    if !cfg!(target_os = "macos") {
+        return OsContextCaptureResult {
+            actual_status: "failed",
+            detail_code: "clipboard-platform-unavailable",
+            preview: None,
+        };
+    }
+
+    let clipboard_text = match read_clipboard_text() {
+        Ok(value) => value,
+        Err(_) => {
+            return OsContextCaptureResult {
+                actual_status: "failed",
+                detail_code: "clipboard-read-failed",
+                preview: None,
+            };
+        }
+    };
+    let preview = truncate_context_preview(&clipboard_text);
+
+    if preview.is_empty() {
+        return OsContextCaptureResult {
+            actual_status: "failed",
+            detail_code: "clipboard-empty",
+            preview: None,
+        };
+    }
+
+    OsContextCaptureResult {
+        actual_status: "captured",
+        detail_code: "clipboard-captured",
+        preview: Some(preview),
+    }
+}
+
+#[cfg(test)]
+fn capture_clipboard() -> OsContextCaptureResult {
+    OsContextCaptureResult {
+        actual_status: "captured",
+        detail_code: "clipboard-captured",
+        preview: Some("Clipboard text from pasteboard".into()),
     }
 }
 
@@ -573,9 +623,10 @@ fn send_notification() -> OsAdapterExecutionResult {
 #[cfg(test)]
 mod tests {
     use super::{
-        capture_selected_text_preview, capture_user_selected_screenshot_reference,
-        is_fake_production_supported, is_real_production_supported, production_adapter_definition,
-        run_real_production_adapter, OS_ADAPTER_COMMAND_DEFINITIONS,
+        capture_clipboard_preview, capture_selected_text_preview,
+        capture_user_selected_screenshot_reference, is_fake_production_supported,
+        is_real_production_supported, production_adapter_definition, run_real_production_adapter,
+        OS_ADAPTER_COMMAND_DEFINITIONS,
     };
     use serde_json::Value;
 
@@ -646,6 +697,26 @@ mod tests {
         assert_eq!(result.detail_code, "screenshot-captured");
         assert_eq!(result.hash.as_deref(), Some("ref:screenshot-test"));
         assert_eq!(result.byte_length, Some(2048));
+    }
+
+    #[test]
+    fn clipboard_context_capture_adapter_is_production_ready() {
+        let definition = OS_ADAPTER_COMMAND_DEFINITIONS
+            .iter()
+            .find(|definition| definition.command == "read_clipboard")
+            .expect("clipboard read adapter definition");
+        let result = capture_clipboard_preview();
+
+        assert_eq!(definition.runtime_phase, "context-capture");
+        assert_eq!(definition.implementation_status, "production");
+        assert!(!is_fake_production_supported("read_clipboard"));
+        assert!(!is_real_production_supported("read_clipboard"));
+        assert_eq!(result.actual_status, "captured");
+        assert_eq!(result.detail_code, "clipboard-captured");
+        assert_eq!(
+            result.preview.as_deref(),
+            Some("Clipboard text from pasteboard")
+        );
     }
 
     #[test]
@@ -731,6 +802,12 @@ mod tests {
             assert_eq!(
                 shared["effectKind"]["const"].as_str(),
                 Some(definition.effect_kind),
+                "{}",
+                definition.id
+            );
+            assert_eq!(
+                shared["runtimePhase"]["const"].as_str(),
+                Some(definition.runtime_phase),
                 "{}",
                 definition.id
             );

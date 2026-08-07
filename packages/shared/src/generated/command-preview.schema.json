@@ -115,6 +115,15 @@
         "external-write"
       ]
     },
+    "CommandAdapterRuntimePhase": {
+      "type": "string",
+      "enum": [
+        "local-preview",
+        "context-capture",
+        "runtime-adapter",
+        "blocked"
+      ]
+    },
     "CommandAdapterSupportState": {
       "type": "string",
       "enum": [
@@ -796,6 +805,9 @@
             "effectKind": {
               "const": "none"
             },
+            "runtimePhase": {
+              "const": "local-preview"
+            },
             "supportState": {
               "const": "unavailable"
             },
@@ -818,6 +830,7 @@
           "required": [
             "adapterKind",
             "effectKind",
+            "runtimePhase",
             "supportState",
             "productionSupported",
             "fakeRuntimeSupported",
@@ -836,6 +849,9 @@
             "effectKind": {
               "const": "clipboard-write"
             },
+            "runtimePhase": {
+              "const": "runtime-adapter"
+            },
             "supportState": {
               "const": "production"
             },
@@ -858,6 +874,7 @@
           "required": [
             "adapterKind",
             "effectKind",
+            "runtimePhase",
             "supportState",
             "productionSupported",
             "fakeRuntimeSupported",
@@ -876,11 +893,14 @@
             "effectKind": {
               "const": "clipboard-read"
             },
+            "runtimePhase": {
+              "const": "context-capture"
+            },
             "supportState": {
-              "const": "planned"
+              "const": "production"
             },
             "productionSupported": {
-              "const": false
+              "const": true
             },
             "fakeRuntimeSupported": {
               "const": false
@@ -898,6 +918,7 @@
           "required": [
             "adapterKind",
             "effectKind",
+            "runtimePhase",
             "supportState",
             "productionSupported",
             "fakeRuntimeSupported",
@@ -916,6 +937,9 @@
             "effectKind": {
               "const": "context-read"
             },
+            "runtimePhase": {
+              "const": "context-capture"
+            },
             "supportState": {
               "const": "production"
             },
@@ -938,6 +962,7 @@
           "required": [
             "adapterKind",
             "effectKind",
+            "runtimePhase",
             "supportState",
             "productionSupported",
             "fakeRuntimeSupported",
@@ -956,6 +981,9 @@
             "effectKind": {
               "const": "context-read"
             },
+            "runtimePhase": {
+              "const": "context-capture"
+            },
             "supportState": {
               "const": "production"
             },
@@ -978,6 +1006,7 @@
           "required": [
             "adapterKind",
             "effectKind",
+            "runtimePhase",
             "supportState",
             "productionSupported",
             "fakeRuntimeSupported",
@@ -995,6 +1024,9 @@
             },
             "effectKind": {
               "const": "file-read"
+            },
+            "runtimePhase": {
+              "const": "context-capture"
             },
             "supportState": {
               "const": "planned"
@@ -1018,6 +1050,7 @@
           "required": [
             "adapterKind",
             "effectKind",
+            "runtimePhase",
             "supportState",
             "productionSupported",
             "fakeRuntimeSupported",
@@ -1036,6 +1069,9 @@
             "effectKind": {
               "const": "file-write"
             },
+            "runtimePhase": {
+              "const": "runtime-adapter"
+            },
             "supportState": {
               "const": "fake"
             },
@@ -1058,6 +1094,7 @@
           "required": [
             "adapterKind",
             "effectKind",
+            "runtimePhase",
             "supportState",
             "productionSupported",
             "fakeRuntimeSupported",
@@ -1076,6 +1113,9 @@
             "effectKind": {
               "const": "file-write"
             },
+            "runtimePhase": {
+              "const": "runtime-adapter"
+            },
             "supportState": {
               "const": "fake"
             },
@@ -1098,6 +1138,7 @@
           "required": [
             "adapterKind",
             "effectKind",
+            "runtimePhase",
             "supportState",
             "productionSupported",
             "fakeRuntimeSupported",
@@ -1115,6 +1156,9 @@
             },
             "effectKind": {
               "const": "notification"
+            },
+            "runtimePhase": {
+              "const": "runtime-adapter"
             },
             "supportState": {
               "const": "production"
@@ -1138,6 +1182,7 @@
           "required": [
             "adapterKind",
             "effectKind",
+            "runtimePhase",
             "supportState",
             "productionSupported",
             "fakeRuntimeSupported",
@@ -1156,6 +1201,9 @@
             "effectKind": {
               "const": "external-write"
             },
+            "runtimePhase": {
+              "const": "runtime-adapter"
+            },
             "supportState": {
               "const": "unavailable"
             },
@@ -1178,6 +1226,7 @@
           "required": [
             "adapterKind",
             "effectKind",
+            "runtimePhase",
             "supportState",
             "productionSupported",
             "fakeRuntimeSupported",
@@ -1196,6 +1245,9 @@
             "effectKind": {
               "const": "none"
             },
+            "runtimePhase": {
+              "const": "blocked"
+            },
             "supportState": {
               "const": "unavailable"
             },
@@ -1218,6 +1270,7 @@
           "required": [
             "adapterKind",
             "effectKind",
+            "runtimePhase",
             "supportState",
             "productionSupported",
             "fakeRuntimeSupported",
@@ -1236,6 +1289,9 @@
             "effectKind": {
               "const": "none"
             },
+            "runtimePhase": {
+              "const": "blocked"
+            },
             "supportState": {
               "const": "unavailable"
             },
@@ -1258,6 +1314,7 @@
           "required": [
             "adapterKind",
             "effectKind",
+            "runtimePhase",
             "supportState",
             "productionSupported",
             "fakeRuntimeSupported",

@@ -134,6 +134,30 @@ pub async fn capture_selected_text() -> ContextSnapshot {
 }
 
 #[tauri::command]
+pub async fn capture_clipboard_preview() -> ContextSnapshot {
+    let result = os::capture_clipboard_preview();
+
+    if let Some(preview) = result.preview {
+        return ContextSnapshot {
+            clipboard_preview: Some(preview),
+            capabilities: vec!["notification.send".into(), "clipboard.read".into()],
+            capture_notes: vec![
+                "User-triggered clipboard preview from native adapter; full clipboard content was not stored.".into(),
+            ],
+            ..ContextSnapshot::manual()
+        };
+    }
+
+    ContextSnapshot {
+        capture_notes: vec![format!(
+            "Clipboard context unavailable: {}.",
+            result.detail_code
+        )],
+        ..ContextSnapshot::manual()
+    }
+}
+
+#[tauri::command]
 pub async fn capture_screenshot_reference() -> ContextSnapshot {
     let result = os::capture_user_selected_screenshot_reference();
 
@@ -808,8 +832,8 @@ fn format_preview_id(preview_id: &str) -> &str {
 #[cfg(test)]
 mod tests {
     use super::{
-        approve_preview_record, build_execution_request, build_preview, capture_context,
-        capture_screenshot_reference, capture_selected_text, command_contract,
+        approve_preview_record, build_execution_request, build_preview, capture_clipboard_preview,
+        capture_context, capture_screenshot_reference, capture_selected_text, command_contract,
         create_preview_record, remove_payload_for_tests, run_command_execution, stage_execution,
         NATIVE_COMMAND_POLICY_COMMANDS,
     };
@@ -901,6 +925,24 @@ mod tests {
             .iter()
             .any(|note| note.contains("User-triggered selected text preview")));
         assert!(serialized.contains("Selected text from focused app"));
+    }
+
+    #[tokio::test]
+    async fn native_capture_clipboard_returns_explicit_preview_only() {
+        let context = capture_clipboard_preview().await;
+        let serialized = serde_json::to_string(&context).expect("context serializes");
+
+        assert_eq!(
+            context.clipboard_preview.as_deref(),
+            Some("Clipboard text from pasteboard")
+        );
+        assert!(context.capabilities.contains(&"clipboard.read".into()));
+        assert!(!context.capabilities.contains(&"clipboard.write".into()));
+        assert!(context
+            .capture_notes
+            .iter()
+            .any(|note| note.contains("User-triggered clipboard preview")));
+        assert!(serialized.contains("Clipboard text from pasteboard"));
     }
 
     #[tokio::test]

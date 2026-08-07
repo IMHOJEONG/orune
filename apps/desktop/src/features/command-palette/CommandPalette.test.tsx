@@ -181,6 +181,18 @@ describe("CommandPalette clipboard context", () => {
     }
   });
 
+  test("uses native clipboard capture in the Tauri runtime", async () => {
+    await expect(
+      readClipboardPreview(
+        async () => ({
+          clipboardPreview: "Native clipboard text",
+          capabilities: ["clipboard.read"],
+        }),
+        () => true,
+      ),
+    ).resolves.toBe("Native clipboard text");
+  });
+
   test("returns empty clipboard preview when read access fails", async () => {
     const restoreNavigator = mockNavigator({
       clipboard: {
