@@ -1,5 +1,5 @@
 import { previewCommand, type PreviewContext } from "@orune/command-preview";
-import type { CommandPreview } from "@orune/shared";
+import type { CommandContextSnapshot, CommandPreview } from "@orune/shared";
 import {
   approvePreviewRecord,
   createPreviewRecord,
@@ -27,6 +27,7 @@ export async function requestCommandPreview(
 
   const response = await invokeOrune<unknown>("preview_command", {
     instruction,
+    context: await captureNativeContext(),
   });
 
   if (isCommandPreviewRecord(response)) {
@@ -60,6 +61,26 @@ export function createBlockedCommandPreview(
     requiresApproval: true,
     reason,
   });
+}
+
+export async function captureNativeContext(): Promise<
+  CommandContextSnapshot | undefined
+> {
+  if (!isTauriRuntime()) {
+    return undefined;
+  }
+
+  try {
+    const response = await invokeOrune<unknown>("capture_context");
+
+    if (isPreviewContext(response)) {
+      return response;
+    }
+  } catch {
+    return undefined;
+  }
+
+  return undefined;
 }
 
 export async function approveCommandPreview(
@@ -150,6 +171,25 @@ function createBrowserPreviewContext(instruction: string): PreviewContext {
   };
 }
 
+function isPreviewContext(value: unknown): value is CommandContextSnapshot {
+  if (!value || typeof value !== "object") {
+    return false;
+  }
+
+  const candidate = value as Partial<CommandContextSnapshot>;
+
+  return (
+    isOptionalString(candidate.selectedText) &&
+    isOptionalString(candidate.clipboardPreview) &&
+    isOptionalString(candidate.activeApplication) &&
+    isOptionalBoolean(candidate.screenshotSelected) &&
+    isOptionalStringArray(candidate.selectedFiles) &&
+    isOptionalStringArray(candidate.capabilities) &&
+    isOptionalStringArray(candidate.allowedFileScopes) &&
+    isOptionalStringArray(candidate.captureNotes)
+  );
+}
+
 function isCommandPreviewRecord(
   value: unknown,
 ): value is DesktopCommandPreview {
@@ -164,6 +204,21 @@ function isCommandPreviewRecord(
     typeof candidate.createdAt === "string" &&
     typeof candidate.expiresAt === "string" &&
     typeof candidate.executionStatus === "string"
+  );
+}
+
+function isOptionalString(value: unknown) {
+  return value === undefined || typeof value === "string";
+}
+
+function isOptionalBoolean(value: unknown) {
+  return value === undefined || typeof value === "boolean";
+}
+
+function isOptionalStringArray(value: unknown) {
+  return (
+    value === undefined ||
+    (Array.isArray(value) && value.every((item) => typeof item === "string"))
   );
 }
 

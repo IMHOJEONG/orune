@@ -162,9 +162,24 @@ User instruction + Moment context
 
 [packages/harness](../packages/harness)는 Planner와 Policy Reviewer 단계에서 이 패키지를 호출합니다. 따라서 preview command 분류, risk, capability, file Scope 규칙이 바뀌면 하네스 시나리오가 같은 경로를 검증합니다.
 
-Tauri `preview_command`도 desktop UI가 소비하는 structured `CommandPreview` contract를 반환합니다. 현재 native adapter는 instruction 기반의 얇은 preview heuristic이며, 실제 OS context capture와 Rust/TypeScript policy unification은 다음 단계에서 확장합니다.
+Tauri `preview_command`도 desktop UI가 소비하는 structured `CommandPreview` contract를 반환합니다. 현재 native adapter는 instruction과 `ContextSnapshot`을 함께 사용해 clipboard, file scope, screenshot selection, capability 조건을 검증합니다. 실제 OS adapter와 Rust/TypeScript policy unification은 다음 단계에서 확장합니다.
 
 현재 command/risk 정책의 기준 구현은 TypeScript `@orune/command-preview`입니다. Rust native adapter는 desktop UI contract와 대표 command/risk parity를 unit test로 고정하고, 이후 Rust/TypeScript 공통 schema 또는 generated contract로 통합합니다.
+
+### Native Context Capture
+
+P2의 첫 단계는 실제 OS 권한을 열기 전에 context contract와 policy 연결을 고정하는 것입니다.
+
+Native `capture_context`는 `selectedText`, `clipboardPreview`, `selectedFiles`, `activeApplication`, `screenshotSelected`, `capabilities`, `allowedFileScopes`, `captureNotes` 형태의 `ContextSnapshot`을 반환합니다. 현재 구현은 안전한 manual snapshot이며 clipboard, screen, file content를 자동 수집하지 않습니다.
+
+Tauri `preview_command(instruction, context?)`는 이 context를 사용해 다음을 검증합니다.
+
+- clipboard read/write capability
+- dragged file target과 allowed file scope
+- user-selected screenshot 여부
+- notification/external write capability
+
+실제 macOS clipboard, selected text, dragged file, user-selected screenshot adapter는 이 contract 위에 별도 slice로 연결합니다.
 
 ### Preview Registry
 

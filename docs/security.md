@@ -92,6 +92,15 @@ Orune은 지속 관찰이 아니라 Just-in-time Context를 기본으로 합니�
 - 사용자가 직접 선택한 화면 영역
 - 현재 활성 앱 이름과 창 제목
 
+현재 P2 첫 구현은 native context contract와 policy 연결만 제공합니다. 기본 `capture_context`는 자동 clipboard/screen/file 읽기를 하지 않고, capability와 사용자 선택 여부가 명시된 snapshot만 preview policy에 반영합니다.
+
+Context snapshot 원칙:
+
+- 선택 텍스트와 클립보드는 원문 전체가 아니라 짧은 preview만 사용합니다.
+- 드래그 파일은 path reference와 allowed scope로만 검증합니다.
+- screenshot은 `screenshotSelected`가 true인 사용자 선택 reference만 허용합니다.
+- capture 실패나 미구현 adapter는 blocked가 아니라 빈 context + capture note로 degrade합니다.
+
 초기 제외:
 
 - 모든 화면 지속 저장

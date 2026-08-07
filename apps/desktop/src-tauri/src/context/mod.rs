@@ -1,16 +1,20 @@
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct ContextSnapshot {
-    pub active_application: Option<ApplicationContext>,
     pub selected_text: Option<String>,
-    pub clipboard: Option<ClipboardContent>,
-    pub selected_files: Vec<FileReference>,
-    pub screenshot: Option<ScreenshotReference>,
-    pub browser: Option<BrowserContext>,
+    pub clipboard_preview: Option<String>,
+    pub selected_files: Vec<String>,
+    pub active_application: Option<String>,
+    pub screenshot_selected: bool,
+    pub capabilities: Vec<String>,
+    pub allowed_file_scopes: Vec<String>,
+    pub capture_notes: Vec<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct ApplicationContext {
     pub app_name: String,
     pub process_id: u32,
@@ -18,24 +22,28 @@ pub struct ApplicationContext {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct ClipboardContent {
     pub content_type: String,
     pub preview: String,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct FileReference {
     pub path: String,
     pub display_name: String,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct ScreenshotReference {
     pub path: String,
     pub user_selected: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct BrowserContext {
     pub url: String,
     pub title: Option<String>,
@@ -44,12 +52,20 @@ pub struct BrowserContext {
 impl ContextSnapshot {
     pub fn manual() -> Self {
         Self {
-            active_application: None,
             selected_text: None,
-            clipboard: None,
+            clipboard_preview: None,
             selected_files: Vec::new(),
-            screenshot: None,
-            browser: None,
+            active_application: Some("Orune Desktop".into()),
+            screenshot_selected: false,
+            capabilities: vec!["notification.send".into()],
+            allowed_file_scopes: Vec::new(),
+            capture_notes: vec![
+                "Native OS adapters are not enabled; no clipboard, screen, or file content was captured.".into(),
+            ],
         }
     }
+}
+
+pub fn capture_context_snapshot() -> ContextSnapshot {
+    ContextSnapshot::manual()
 }

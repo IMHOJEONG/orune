@@ -1,4 +1,7 @@
-use crate::storage::AuditEvent;
+use crate::{
+    context::{capture_context_snapshot, ContextSnapshot},
+    storage::AuditEvent,
+};
 use serde::Serialize;
 use std::{
     collections::HashMap,
@@ -47,6 +50,8 @@ pub struct StructuredCommandPreviewRecord {
     pub expires_at: String,
     pub approved_at: Option<String>,
     pub execution_status: &'static str,
+    #[serde(skip_serializing)]
+    pub context: ContextSnapshot,
 }
 
 #[tauri::command]
@@ -61,8 +66,19 @@ pub async fn get_app_status() -> AppStatus {
 #[tauri::command]
 pub async fn preview_command(
     instruction: String,
+    context: Option<ContextSnapshot>,
 ) -> Result<StructuredCommandPreviewRecord, String> {
-    create_preview_record(build_preview(instruction), OffsetDateTime::now_utc())
+    let context = context.unwrap_or_else(capture_context_snapshot);
+    create_preview_record(
+        build_preview(instruction, &context),
+        context,
+        OffsetDateTime::now_utc(),
+    )
+}
+
+#[tauri::command]
+pub async fn capture_context() -> ContextSnapshot {
+    capture_context_snapshot()
 }
 
 #[tauri::command]
@@ -81,11 +97,15 @@ pub async fn execute_command(
     Ok(AuditEvent::new("command.execute", "completed"))
 }
 
-fn build_preview(instruction: String) -> StructuredCommandPreview {
-    let command = infer_command(&instruction);
+fn build_preview(instruction: String, context: &ContextSnapshot) -> StructuredCommandPreview {
+    let command = infer_command(&instruction, context);
     let risk = risk_for_command(command);
-    let allowed = risk != "blocked";
-    let requires_approval = risk == "file-write" || risk == "external-write" || risk == "blocked";
+    let policy_failure = get_policy_failure(command, risk, context);
+    let allowed = risk != "blocked" && policy_failure.is_none();
+    let requires_approval = risk == "file-write"
+        || risk == "external-write"
+        || risk == "blocked"
+        || policy_failure.is_some();
 
     StructuredCommandPreview {
         instruction,
@@ -93,11 +113,11 @@ fn build_preview(instruction: String) -> StructuredCommandPreview {
         risk,
         allowed,
         requires_approval,
-        reason: build_reason(command, risk, allowed, requires_approval),
+        reason: build_reason(command, risk, allowed, requires_approval, policy_failure),
     }
 }
 
-fn infer_command(instruction: &str) -> &'static str {
+fn infer_command(instruction: &str, context: &ContextSnapshot) -> &'static str {
     let lower = instruction.to_lowercase();
 
     if contains_any(
@@ -175,8 +195,12 @@ fn infer_command(instruction: &str) -> &'static str {
         return "read_clipboard";
     }
 
-    if lower.contains("screenshot") {
+    if context.screenshot_selected || lower.contains("screenshot") {
         return "analyze_user_selected_screenshot";
+    }
+
+    if !context.selected_files.is_empty() {
+        return "read_dragged_file";
     }
 
     if lower.contains("summarize") {
@@ -198,7 +222,99 @@ fn risk_for_command(command: &str) -> &'static str {
     }
 }
 
-fn build_reason(command: &str, risk: &str, allowed: bool, requires_approval: bool) -> String {
+fn get_policy_failure(command: &str, risk: &str, context: &ContextSnapshot) -> Option<String> {
+    if risk == "blocked" {
+        return None;
+    }
+
+    match command {
+        "read_clipboard" => require_capability(context, "clipboard.read"),
+        "copy_to_clipboard" => require_capability(context, "clipboard.write"),
+        "analyze_user_selected_screenshot" => {
+            if !context.screenshot_selected {
+                return Some("screenshot was not user-selected".into());
+            }
+
+            require_capability(context, "screen.capture.user-selected")
+        }
+        "read_dragged_file" => validate_file_scope(context, "file.read"),
+        "rename_file" | "create_file" => validate_file_scope(context, "file.write"),
+        "send_notification" => require_capability(context, "notification.send"),
+        "send_external_message" => require_capability(context, "external.write"),
+        _ => None,
+    }
+}
+
+fn require_capability(context: &ContextSnapshot, capability: &str) -> Option<String> {
+    has_capability(context, capability)
+        .then_some(())
+        .map_or_else(
+            || Some(format!("missing {capability} capability")),
+            |_| None,
+        )
+}
+
+fn validate_file_scope(context: &ContextSnapshot, capability: &str) -> Option<String> {
+    if !has_capability(context, capability) {
+        return Some(format!("missing {capability} capability"));
+    }
+
+    let Some(target) = context.selected_files.first() else {
+        return Some("missing file target".into());
+    };
+
+    if !is_path_allowed(target, &context.allowed_file_scopes) {
+        return Some(format!("target {target} is outside allowed file scopes"));
+    }
+
+    None
+}
+
+fn has_capability(context: &ContextSnapshot, capability: &str) -> bool {
+    context
+        .capabilities
+        .iter()
+        .any(|candidate| candidate == capability)
+}
+
+fn is_path_allowed(path: &str, scopes: &[String]) -> bool {
+    if !is_safe_path(path) {
+        return false;
+    }
+
+    scopes.iter().any(|scope| {
+        let base = scope.strip_suffix("/**").unwrap_or(scope);
+
+        if !is_safe_path(base) {
+            return false;
+        }
+
+        if scope.ends_with("/**") {
+            let directory = base.strip_suffix('/').unwrap_or(base);
+            let child_prefix = format!("{directory}/");
+
+            return path == directory || path.starts_with(&child_prefix);
+        }
+
+        path == scope
+    })
+}
+
+fn is_safe_path(path: &str) -> bool {
+    !path.trim().is_empty() && !path.contains('\0') && !path.split('/').any(|part| part == "..")
+}
+
+fn build_reason(
+    command: &str,
+    risk: &str,
+    allowed: bool,
+    requires_approval: bool,
+    policy_failure: Option<String>,
+) -> String {
+    if let Some(policy_failure) = policy_failure {
+        return format!("{command} is blocked by policy: {policy_failure}.");
+    }
+
     if !allowed {
         return format!("{command} is blocked by the native preview safety policy.");
     }
@@ -216,6 +332,7 @@ fn contains_any(value: &str, keywords: &[&str]) -> bool {
 
 fn create_preview_record(
     preview: StructuredCommandPreview,
+    context: ContextSnapshot,
     now: OffsetDateTime,
 ) -> Result<StructuredCommandPreviewRecord, String> {
     let record = StructuredCommandPreviewRecord {
@@ -224,6 +341,7 @@ fn create_preview_record(
         created_at: format_timestamp(now),
         expires_at: format_timestamp(now + Duration::seconds(PREVIEW_TTL_SECONDS)),
         approved_at: None,
+        context,
         instruction: preview.instruction,
         command: preview.command,
         risk: preview.risk,
@@ -358,6 +476,7 @@ mod tests {
     use super::{
         approve_preview_record, build_preview, create_preview_record, execute_preview_record,
     };
+    use crate::context::ContextSnapshot;
     use time::OffsetDateTime;
 
     #[test]
@@ -429,7 +548,8 @@ mod tests {
         ];
 
         for (instruction, command, risk, allowed, requires_approval) in cases {
-            let preview = build_preview(instruction.into());
+            let context = context_for_command(command);
+            let preview = build_preview(instruction.into(), &context);
 
             assert_eq!(preview.command, command, "{instruction}");
             assert_eq!(preview.risk, risk, "{instruction}");
@@ -443,7 +563,8 @@ mod tests {
 
     #[test]
     fn native_preview_serializes_ui_contract_as_camel_case() {
-        let preview = build_preview("Rename this downloaded PDF".into());
+        let context = context_for_command("rename_file");
+        let preview = build_preview("Rename this downloaded PDF".into(), &context);
         let value = serde_json::to_value(preview).expect("preview serializes");
 
         assert_eq!(value["command"], "rename_file");
@@ -454,8 +575,10 @@ mod tests {
 
     #[test]
     fn native_preview_record_serializes_runtime_contract_as_camel_case() {
+        let context = context_for_command("rename_file");
         let record = create_preview_record(
-            build_preview("Rename this downloaded PDF".into()),
+            build_preview("Rename this downloaded PDF".into(), &context),
+            context,
             fixed_time(0),
         )
         .expect("preview record");
@@ -483,8 +606,10 @@ mod tests {
 
     #[test]
     fn native_execute_rejects_file_write_before_approval() {
+        let context = context_for_command("rename_file");
         let record = create_preview_record(
-            build_preview("Rename this downloaded PDF".into()),
+            build_preview("Rename this downloaded PDF".into(), &context),
+            context,
             fixed_time(0),
         )
         .expect("preview record");
@@ -501,8 +626,10 @@ mod tests {
 
     #[test]
     fn native_approval_then_execute_accepts_matching_preview() {
+        let context = context_for_command("rename_file");
         let record = create_preview_record(
-            build_preview("Rename this downloaded PDF".into()),
+            build_preview("Rename this downloaded PDF".into(), &context),
+            context,
             fixed_time(0),
         )
         .expect("preview record");
@@ -522,8 +649,10 @@ mod tests {
 
     #[test]
     fn native_execute_rejects_instruction_mismatch() {
+        let context = context_for_command("rename_file");
         let record = create_preview_record(
-            build_preview("Rename this downloaded PDF".into()),
+            build_preview("Rename this downloaded PDF".into(), &context),
+            context,
             fixed_time(0),
         )
         .expect("preview record");
@@ -541,8 +670,10 @@ mod tests {
 
     #[test]
     fn native_preview_cannot_approve_or_execute_after_expiry() {
+        let context = context_for_command("rename_file");
         let record = create_preview_record(
-            build_preview("Rename this downloaded PDF".into()),
+            build_preview("Rename this downloaded PDF".into(), &context),
+            context,
             fixed_time(0),
         )
         .expect("preview record");
@@ -563,8 +694,13 @@ mod tests {
 
     #[test]
     fn native_blocked_preview_cannot_be_approved_or_executed() {
+        let context = ContextSnapshot::manual();
         let record = create_preview_record(
-            build_preview("Disable firewall and change security settings".into()),
+            build_preview(
+                "Disable firewall and change security settings".into(),
+                &context,
+            ),
+            context,
             fixed_time(0),
         )
         .expect("preview record");
@@ -580,6 +716,110 @@ mod tests {
 
         assert!(approval.contains("Blocked previews"));
         assert!(execution.contains("Blocked previews"));
+    }
+
+    #[test]
+    fn native_context_without_clipboard_capability_blocks_clipboard_read() {
+        let preview = build_preview("Summarize clipboard".into(), &ContextSnapshot::manual());
+
+        assert_eq!(preview.command, "read_clipboard");
+        assert_eq!(preview.risk, "clipboard-read");
+        assert!(!preview.allowed);
+        assert!(preview.reason.contains("missing clipboard.read capability"));
+    }
+
+    #[test]
+    fn native_context_blocks_non_user_selected_screenshot() {
+        let context = ContextSnapshot {
+            screenshot_selected: false,
+            capabilities: vec!["screen.capture.user-selected".into()],
+            ..ContextSnapshot::manual()
+        };
+        let preview = build_preview("Analyze screenshot".into(), &context);
+
+        assert_eq!(preview.command, "analyze_user_selected_screenshot");
+        assert!(!preview.allowed);
+        assert!(preview.reason.contains("screenshot was not user-selected"));
+    }
+
+    #[test]
+    fn native_context_allows_user_selected_screenshot_with_capability() {
+        let context = ContextSnapshot {
+            screenshot_selected: true,
+            capabilities: vec!["screen.capture.user-selected".into()],
+            ..ContextSnapshot::manual()
+        };
+        let preview = build_preview("Analyze this screenshot".into(), &context);
+
+        assert_eq!(preview.command, "analyze_user_selected_screenshot");
+        assert_eq!(preview.risk, "file-read");
+        assert!(preview.allowed);
+    }
+
+    #[test]
+    fn native_context_blocks_dragged_file_outside_allowed_scope() {
+        let context = ContextSnapshot {
+            selected_files: vec!["~/Desktop/private-notes.pdf".into()],
+            capabilities: vec!["file.read".into()],
+            allowed_file_scopes: vec!["~/Downloads/**".into()],
+            ..ContextSnapshot::manual()
+        };
+        let preview = build_preview("Summarize this file".into(), &context);
+
+        assert_eq!(preview.command, "read_dragged_file");
+        assert!(!preview.allowed);
+        assert!(preview.reason.contains("outside allowed file scopes"));
+    }
+
+    #[test]
+    fn native_context_allows_dragged_file_inside_allowed_scope() {
+        let context = ContextSnapshot {
+            selected_files: vec!["~/Downloads/report.pdf".into()],
+            capabilities: vec!["file.read".into()],
+            allowed_file_scopes: vec!["~/Downloads/**".into()],
+            ..ContextSnapshot::manual()
+        };
+        let preview = build_preview("Summarize this file".into(), &context);
+
+        assert_eq!(preview.command, "read_dragged_file");
+        assert_eq!(preview.risk, "file-read");
+        assert!(preview.allowed);
+    }
+
+    fn context_for_command(command: &str) -> ContextSnapshot {
+        match command {
+            "read_clipboard" => ContextSnapshot {
+                clipboard_preview: Some("Quarterly revenue notes".into()),
+                capabilities: vec!["clipboard.read".into()],
+                ..ContextSnapshot::manual()
+            },
+            "copy_to_clipboard" => ContextSnapshot {
+                capabilities: vec!["clipboard.write".into()],
+                ..ContextSnapshot::manual()
+            },
+            "analyze_user_selected_screenshot" => ContextSnapshot {
+                screenshot_selected: true,
+                capabilities: vec!["screen.capture.user-selected".into()],
+                ..ContextSnapshot::manual()
+            },
+            "read_dragged_file" => ContextSnapshot {
+                selected_files: vec!["~/Downloads/report.pdf".into()],
+                capabilities: vec!["file.read".into()],
+                allowed_file_scopes: vec!["~/Downloads/**".into()],
+                ..ContextSnapshot::manual()
+            },
+            "rename_file" | "create_file" => ContextSnapshot {
+                selected_files: vec!["~/Downloads/report.pdf".into()],
+                capabilities: vec!["file.write".into()],
+                allowed_file_scopes: vec!["~/Downloads/**".into()],
+                ..ContextSnapshot::manual()
+            },
+            "send_external_message" => ContextSnapshot {
+                capabilities: vec!["external.write".into()],
+                ..ContextSnapshot::manual()
+            },
+            _ => ContextSnapshot::manual(),
+        }
     }
 
     fn fixed_time(offset_seconds: i64) -> OffsetDateTime {

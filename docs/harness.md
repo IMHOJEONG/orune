@@ -78,7 +78,7 @@ instruction
 -> expected command shape
 ```
 
-The TypeScript production preview path is connected through `@orune/command-preview`. The Tauri `preview_command` adapter now returns the same structured `CommandPreview` shape for the desktop UI and has native parity tests for representative command/risk cases, while deeper native context capture and Rust/TypeScript policy unification remain future work.
+The TypeScript production preview path is connected through `@orune/command-preview`. The Tauri `preview_command` adapter now returns the same structured `CommandPreview` shape for the desktop UI and has native parity tests for representative command/risk cases. Native context capture has a safe `ContextSnapshot` contract and policy tests, while deeper OS adapters and Rust/TypeScript policy unification remain future work.
 
 ## Scenario Types
 
@@ -115,7 +115,7 @@ Implemented runner checks:
 Planned expansion:
 
 - Multi-file operations
-- Native context capture for Tauri preview
+- Native OS adapters for selected text, clipboard preview, dragged files, and user-selected screenshot
 - Rust/TypeScript policy unification
 
 ## Rule

@@ -16,6 +16,7 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             commands::get_app_status,
+            commands::capture_context,
             commands::preview_command,
             commands::approve_command_preview,
             commands::execute_command

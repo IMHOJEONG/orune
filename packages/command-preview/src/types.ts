@@ -1,24 +1,13 @@
 import type { AgentTrace } from "@orune/agents";
-import type { CommandPreview, CommandType } from "@orune/shared";
+import type {
+  CapabilityName,
+  CommandContextSnapshot,
+  CommandPreview,
+  CommandType,
+} from "@orune/shared";
 
-export type CapabilityName =
-  | "clipboard.read"
-  | "clipboard.write"
-  | "file.read"
-  | "file.write"
-  | "screen.capture.user-selected"
-  | "notification.send"
-  | "external.write";
-
-export type PreviewContext = {
-  selectedText?: string;
-  clipboardPreview?: string;
-  selectedFiles?: string[];
-  activeApplication?: string;
-  screenshotSelected?: boolean;
-  capabilities?: CapabilityName[];
-  allowedFileScopes?: string[];
-};
+export type PreviewContext = CommandContextSnapshot;
+export type { CapabilityName } from "@orune/shared";
 
 export type CommandProposal = {
   instruction: string;

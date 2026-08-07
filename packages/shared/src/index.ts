@@ -32,10 +32,28 @@ export type CommandPreviewRecord = CommandPreview & {
   executionStatus: CommandPreviewExecutionStatus;
 };
 
+export type CapabilityName =
+  | "clipboard.read"
+  | "clipboard.write"
+  | "file.read"
+  | "file.write"
+  | "screen.capture.user-selected"
+  | "notification.send"
+  | "external.write";
+
+export type CommandContextSnapshot = {
+  selectedText?: string;
+  clipboardPreview?: string;
+  selectedFiles?: string[];
+  activeApplication?: string;
+  screenshotSelected?: boolean;
+  capabilities?: CapabilityName[];
+  allowedFileScopes?: string[];
+  captureNotes?: string[];
+};
+
 export type CommandExecutionStatus =
-  | "would-execute"
-  | "needs-approval"
-  | "blocked";
+  "would-execute" | "needs-approval" | "blocked";
 
 export type CommandExecutionResult = {
   mode: "dry-run";

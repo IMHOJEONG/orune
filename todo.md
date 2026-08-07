@@ -41,6 +41,7 @@
 - [x] 초기 변경사항을 기능 단위 커밋으로 분리
 - [x] desktop preview registry 도입 및 approval/execution gate 테스트 추가
 - [x] native preview registry 도입 및 `previewId` 기반 execute gate 추가
+- [x] native context snapshot contract 및 preview policy 연결 추가
 
 ## Current Verification
 
@@ -49,7 +50,7 @@
 - [x] `bun run check`
 - [x] `bun run harness`
 - [x] `bun run --cwd apps/desktop build`
-- [x] 하위 에이전트 preview registry 검토 완료, 지적 사항 반영
+- [x] 하위 에이전트 native context capture 검토 완료, 지적 사항 반영
 
 ## Next
 
@@ -74,7 +75,13 @@
 
 ### P2
 
-- [ ] native context capture 설계
+- [x] native context capture contract 설계
+  - [x] selected text preview field
+  - [x] clipboard preview field
+  - [x] dragged file reference field
+  - [x] user-selected screenshot flag
+- [x] native preview policy에 context capability/scope/user-selection 검증 연결
+- [ ] native OS adapter 구현
   - [ ] selected text
   - [ ] clipboard preview
   - [ ] dragged file
