@@ -431,7 +431,7 @@ describe("CommandPalette text transform results", () => {
 
     expect(result).toMatchObject({
       title: "Transform draft",
-      body: "Rough draft text.",
+      body: "Polished final draft copy.",
       sourceKind: "selection",
       createdAt: "2026-08-07T00:00:00.000Z",
     });
@@ -448,7 +448,9 @@ describe("CommandPalette text transform results", () => {
       }),
     );
 
-    expect(result?.body).toBe("First point. Second point.");
+    expect(result?.body).toBe(
+      "- Main idea: First point.\n- Key detail: Second point.\n- Source length: 3 sentences.",
+    );
     expect(result?.sourceKind).toBe("clipboard");
   });
 

@@ -22,7 +22,7 @@ describe("text result provider", () => {
     expect(localDraftTextResultProvider.freeToRunLocally).toBe(true);
     expect(output.status).toBe("ready");
     expect(output.result.providerKind).toBe("local-draft");
-    expect(output.result.body).toBe("Rough draft.");
+    expect(output.result.body).toBe("Polished final draft.");
   });
 
   test("creates result metadata without storing provider prompt fields", () => {
@@ -66,7 +66,7 @@ describe("text result provider", () => {
     expect(simulatedPartialTextResultProvider.freeToRunLocally).toBe(true);
     expect(output.status).toBe("partial");
     expect(output.result.providerKind).toBe("simulated-diagnostic");
-    expect(output.result.body).toBe("Rough partial draft.");
+    expect(output.result.body).toBe("Polished partial final draft.");
   });
 
   test("can simulate a sanitized provider failure", async () => {

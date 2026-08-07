@@ -194,7 +194,7 @@ describe("App shortcut flow", () => {
 
     const bodyText = getBodyText();
     expect(bodyText).toContain("Execution Complete");
-    expect(bodyText).toContain("Rough draft text.");
+    expect(bodyText).toContain("Polished final draft copy.");
     expect(bodyText).toContain("Instruction");
     expect(bodyText).toContain("Grant Copy");
     expect(bodyText).toContain("Notify");
@@ -237,7 +237,7 @@ describe("App shortcut flow", () => {
     await waitForText("Partial result");
 
     const bodyText = getBodyText();
-    expect(bodyText).toContain("Rough partial text.");
+    expect(bodyText).toContain("Polished partial copy.");
     expect(bodyText).toContain("Instruction");
     expect(bodyText).toContain("Grant Copy");
     expect(bodyText).toContain("Notify");

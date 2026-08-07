@@ -199,7 +199,7 @@ function transformTextDraft(instruction: string, sourceText: string) {
     return summarizeTextDraft(normalized);
   }
 
-  return normalizeSentence(normalized);
+  return rewriteTextDraft(normalized);
 }
 
 function summarizeTextDraft(sourceText: string) {
@@ -215,10 +215,39 @@ function summarizeTextDraft(sourceText: string) {
     .filter(Boolean);
 
   if (!sentences.length) {
-    return normalizeSentence(normalized);
+    return `Summary:\n- Main idea: ${normalizeSentence(normalized)}`;
   }
 
-  return sentences.slice(0, 2).join(" ");
+  const [mainIdea, ...details] = sentences;
+  const keyDetail = details[0] ?? "No additional detail provided.";
+
+  return [
+    `- Main idea: ${mainIdea}`,
+    `- Key detail: ${keyDetail}`,
+    `- Source length: ${sentences.length} sentence${sentences.length === 1 ? "" : "s"}.`,
+  ].join("\n");
+}
+
+function rewriteTextDraft(sourceText: string) {
+  const sentence = normalizeSentence(sourceText);
+  const rewritten = applyLocalRewriteRules(sentence);
+
+  if (rewritten !== sentence) {
+    return rewritten;
+  }
+
+  return `Clear rewrite: ${sentence}`;
+}
+
+function applyLocalRewriteRules(value: string) {
+  return value
+    .replace(/\brough\b/gi, preserveCase("polished"))
+    .replace(/\bmessy\b/gi, preserveCase("clear"))
+    .replace(/\bdraft\b/gi, preserveCase("final draft"))
+    .replace(/\btext\b/gi, preserveCase("copy"))
+    .replace(/\bsentence\b/gi, preserveCase("message"))
+    .replace(/\bshould be\b/gi, preserveCase("is"))
+    .replace(/\bthat should be\b/gi, preserveCase("that is"));
 }
 
 function extractInlineInstructionText(instruction: string) {
@@ -246,4 +275,13 @@ function normalizeSentence(value: string) {
   const body = `${first}${normalized.slice(1)}`;
 
   return /[.!?]$/.test(body) ? body : `${body}.`;
+}
+
+function preserveCase(replacement: string) {
+  return (match: string) => {
+    const first = replacement.charAt(0).toUpperCase();
+    const body = `${first}${replacement.slice(1)}`;
+
+    return /^[A-Z]/.test(match) ? body : replacement;
+  };
 }
