@@ -97,3 +97,27 @@ Result generated
 ```
 
 이 경계를 지키면 Orune은 유용해지면서도 “결과가 생겼다는 이유만으로 쓰기 권한이 열린다”는 위험을 피할 수 있습니다.
+
+## Trust Wording
+
+Result surface에서 사용자가 가장 먼저 확인해야 하는 감각은 “이 결과가 어디서 왔고, 어디까지 갔는가”입니다.
+
+Compact UI에서는 다음 표현을 기본값으로 둡니다.
+
+```text
+Source: Instruction only | Selection preview | Clipboard preview
+History: Metadata only
+Network: Not sent
+Copy: Requires grant | Copy granted
+```
+
+`Network: Not sent`는 result body가 network, provider integration, Slack/email/GitHub 같은 external-write adapter로 전송되지 않았다는 뜻입니다. 로컬 command palette에 결과가 표시되거나, 고정된 로컬 OS notification이 실행되는 것과는 구분합니다.
+
+이 표현을 선택하는 이유:
+
+- `Not sent`는 사용자가 가장 걱정하는 행동을 직접 말한다.
+- `No external sharing`이나 `External service`보다 짧고, command palette의 좁은 공간에서 읽기 쉽다.
+- `Network`는 로컬 OS notification과 외부 provider 전송을 명확히 구분한다.
+- 이후 external-write 기능이 열렸을 때도 “sent / not sent / approval required” 상태로 자연스럽게 확장할 수 있다.
+
+긴 설명이 필요한 문서나 onboarding에서는 `Not shared externally`를 같이 사용할 수 있지만, 실사용 UI의 trust strip은 `Network: Not sent`처럼 짧은 상태값이 좋습니다.

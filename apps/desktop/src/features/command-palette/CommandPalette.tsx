@@ -926,26 +926,67 @@ function TextResultSurface({
         {result?.body ?? error ?? getResultStatusBody(status)}
       </p>
       {isReady ? (
-        <div className="result-actions" aria-label="Result actions">
-          <button
-            type="button"
-            className="result-action"
-            onClick={onCopy}
-            disabled={isBusy}
-          >
-            {clipboardWriteGranted ? "Copy Result" : "Grant Copy"}
-          </button>
-          <button
-            type="button"
-            className="result-action"
-            onClick={onNotify}
-            disabled={isBusy}
-          >
-            Notify
-          </button>
-        </div>
+        <>
+          <ResultTrustStrip
+            result={result!}
+            clipboardWriteGranted={clipboardWriteGranted}
+          />
+          <p className="result-action-note">
+            Copy uses only this generated result. Notify sends only a local
+            completion alert.
+          </p>
+          <div className="result-actions" aria-label="Result actions">
+            <button
+              type="button"
+              className="result-action"
+              onClick={onCopy}
+              disabled={isBusy}
+            >
+              {clipboardWriteGranted ? "Copy Result" : "Grant Copy"}
+            </button>
+            <button
+              type="button"
+              className="result-action"
+              onClick={onNotify}
+              disabled={isBusy}
+            >
+              Notify
+            </button>
+          </div>
+        </>
       ) : null}
     </section>
+  );
+}
+
+type ResultTrustStripProps = {
+  result: TextTransformResult;
+  clipboardWriteGranted: boolean;
+};
+
+function ResultTrustStrip({
+  result,
+  clipboardWriteGranted,
+}: ResultTrustStripProps) {
+  return (
+    <dl className="result-trust-strip" aria-label="Result trust summary">
+      <div>
+        <dt>Source</dt>
+        <dd>{formatResultSourceTrust(result.sourceKind)}</dd>
+      </div>
+      <div>
+        <dt>History</dt>
+        <dd>Metadata only</dd>
+      </div>
+      <div>
+        <dt>Network</dt>
+        <dd>Not sent</dd>
+      </div>
+      <div>
+        <dt>Copy</dt>
+        <dd>{clipboardWriteGranted ? "Copy granted" : "Requires grant"}</dd>
+      </div>
+    </dl>
   );
 }
 
@@ -1136,6 +1177,18 @@ function formatResultMeta(result: TextTransformResult) {
         : "Instruction";
 
   return `${source} · ${formatPreviewId(result.previewId)}`;
+}
+
+function formatResultSourceTrust(sourceKind: TextTransformResult["sourceKind"]) {
+  if (sourceKind === "selection") {
+    return "Selection preview";
+  }
+
+  if (sourceKind === "clipboard") {
+    return "Clipboard preview";
+  }
+
+  return "Instruction only";
 }
 
 function getResultStatusTitle(status: TextResultGenerationStatus) {

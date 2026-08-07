@@ -196,6 +196,13 @@ describe("App shortcut flow", () => {
     expect(bodyText).toContain("Execution Complete");
     expect(bodyText).toContain("Polished final draft copy.");
     expect(bodyText).toContain("Instruction");
+    expect(bodyText).toContain("Instruction only");
+    expect(bodyText).toContain("Metadata only");
+    expect(bodyText).toContain("Network");
+    expect(bodyText).toContain("Not sent");
+    expect(bodyText).toContain("Requires grant");
+    expect(bodyText).toContain("Copy uses only this generated result.");
+    expect(bodyText).toContain("Notify sends only a local completion alert.");
     expect(bodyText).toContain("Grant Copy");
     expect(bodyText).toContain("Notify");
     expect(bodyText).not.toContain("Missing capability");
@@ -215,6 +222,7 @@ describe("App shortcut flow", () => {
     await clickButton("Grant Copy");
     await waitForText("Copy Result");
     expect(getBodyText()).toContain("Clipboard write granted for this result");
+    expect(getBodyText()).toContain("Copy granted");
 
     await clickButton("Copy Result");
     await waitForText("Result copy completed");
@@ -223,6 +231,27 @@ describe("App shortcut flow", () => {
     expect(bodyText).toContain("copy_to_clipboard");
     expect(bodyText).toContain("Execution Complete");
     expect(bodyText).not.toContain("missing clipboard payload preview");
+  });
+
+  test("keeps result network trust copy after local notification", async () => {
+    await renderApp();
+
+    const textarea = getInstructionInput();
+
+    await setTextareaValue(textarea, "Rewrite: rough draft text");
+    await clickButton("Preview Act");
+    await waitForText("transform_text");
+    await clickButton("Run Preview");
+    await waitForText("Notify");
+
+    await clickButton("Notify");
+    await waitForText("Result notification sent");
+
+    const bodyText = getBodyText();
+    expect(bodyText).toContain("Network");
+    expect(bodyText).toContain("Not sent");
+    expect(bodyText).toContain("Result notification sent");
+    expect(bodyText).toContain("Notify sends only a local completion alert.");
   });
 
   test("keeps partial provider results usable for user actions", async () => {

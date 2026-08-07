@@ -33,6 +33,7 @@
 - [x] desktop UI previewId mock 및 approval mock flow 추가
 - [x] global shortcut entry flow 초안 추가
 - [x] AI text transform result surface 초안 추가
+- [x] text result trust strip 추가: source/history/network/copy 상태를 result 옆에서 확인
 - [x] 하네스 엔지니어링 문서 정리
 - [x] 멀티 에이전트 문서 정리
 - [x] development workflow 문서 추가
