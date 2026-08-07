@@ -172,13 +172,14 @@ Shared policy contract는 [packages/shared/src/contracts.ts](../packages/shared/
 - `riskLevels`: preview risk enum
 - `capabilityNames`: context가 명시적으로 붙일 수 있는 capability enum
 - `commandPolicyContracts`: command별 `risk`, `requiredCapabilities`, 기본 `requiresApproval`
+- `commandAdapterContracts`: command별 `adapterKind`, `effectKind`, `runtimePhase`, 지원 상태와 payload/approval 요구사항
 - `commandRiskLevels`, `commandRequiredCapabilities`: policy/UI 소비를 위한 derived map
 
 `@orune/command-preview`는 `getCommandPolicyContract(command)`로 risk와 기본 approval requirement를 읽고, `commandRequiredCapabilities`로 missing capability를 계산합니다. 단, 이 shared contract는 최소 capability requirement만 표현합니다. file command의 `allowedFileScopes`, path traversal/same-prefix 방어, screenshot의 `screenshotSelected` 같은 조건은 여전히 Policy Engine의 별도 검증입니다.
 
-Contract schema는 [packages/shared/src/generated/command-preview.schema.json](../packages/shared/src/generated/command-preview.schema.json)에서 생성물로 관리합니다. 생성기는 shared literal contract constants를 읽어 schema enum, object shape, `CommandPolicyContract`, `CommandRiskContract`, `CommandCapabilityContract`를 만들고, `bun run --cwd packages/shared schema:check`가 생성물 drift를 차단합니다. Root `bun run check`는 shared schema check와 fixture validation을 먼저 실행합니다.
+Contract schema는 [packages/shared/src/generated/command-preview.schema.json](../packages/shared/src/generated/command-preview.schema.json)에서 생성물로 관리합니다. 생성기는 shared literal contract constants를 읽어 schema enum, object shape, `CommandPolicyContract`, `CommandAdapterContract`, `CommandRiskContract`, `CommandCapabilityContract`를 만들고, `bun run --cwd packages/shared schema:check`가 생성물 drift를 차단합니다. Root `bun run check`는 shared schema check와 fixture validation을 먼저 실행합니다.
 
-Rust native mirror는 [apps/desktop/src-tauri/src/commands/mod.rs](../apps/desktop/src-tauri/src/commands/mod.rs)의 `command_contract`로 같은 command policy를 mirror합니다. Native test는 generated schema의 `CommandPolicyContract` command별 `const` 값을 읽어 Rust mirror의 risk, required capabilities, approval requirement와 직접 비교합니다. 이 검증은 shared fixture parity와 별개로 contract value drift를 잡기 위한 장치입니다.
+Rust native mirror는 [apps/desktop/src-tauri/src/commands/mod.rs](../apps/desktop/src-tauri/src/commands/mod.rs)의 `command_contract`로 같은 command policy를 mirror합니다. Native test는 generated schema의 `CommandPolicyContract` command별 `const` 값을 읽어 Rust mirror의 risk, required capabilities, approval requirement와 직접 비교합니다. OS adapter catalog test는 generated `CommandAdapterContract`의 `runtimePhase`까지 비교해 context-capture adapter가 runtime-adapter로 오해되는 drift를 잡습니다.
 
 ### Native Context Capture
 
@@ -193,9 +194,9 @@ Tauri `preview_command(instruction, context?)`는 이 context를 사용해 다�
 - user-selected screenshot 여부
 - notification/external write capability
 
-Desktop UI는 이 contract 위에서 사용자 액션 기반 context를 조금씩 붙입니다. 현재 selected text는 `Selection` 버튼을 누른 경우에만 native `capture_selected_text`로 짧은 preview를 연결하고, dropped file은 file content를 읽지 않는 reference context로 연결합니다. clipboard는 `Clipboard` 버튼을 누른 경우에만 짧은 preview와 `clipboard.read` capability를 전달합니다. screenshot은 `Screenshot` 버튼을 누른 경우에만 native `capture_screenshot_reference`로 user-selected capture metadata와 `screen.capture.user-selected` capability를 전달합니다. selected text context는 write capability를 부여하지 않고, clipboard preview context는 `clipboard.write`를 부여하지 않습니다. screenshot context도 clipboard/file write capability를 부여하지 않습니다.
+Desktop UI는 이 contract 위에서 사용자 액션 기반 context를 조금씩 붙입니다. 현재 selected text는 `Selection` 버튼을 누른 경우에만 native `capture_selected_text`로 짧은 preview를 연결하고, dropped file은 file content를 읽지 않는 reference context로 연결합니다. clipboard는 `Clipboard` 버튼을 누른 경우에만 native `capture_clipboard_preview`로 짧은 preview와 `clipboard.read` capability를 전달합니다. screenshot은 `Screenshot` 버튼을 누른 경우에만 native `capture_screenshot_reference`로 user-selected capture metadata와 `screen.capture.user-selected` capability를 전달합니다. selected text context는 write capability를 부여하지 않고, clipboard preview context는 `clipboard.write`를 부여하지 않습니다. screenshot context도 clipboard/file write capability를 부여하지 않습니다.
 
-macOS selected text와 screenshot adapter는 context-capture adapter입니다. 실행 runtime allowlist가 아니라 명시 UI 액션에서만 호출됩니다. Selected text는 clipboard를 snapshot한 뒤 `Command+C`로 짧은 preview를 읽고 원래 clipboard를 복원합니다. Screenshot은 `screencapture -i -x`로 사용자 선택 영역을 임시 파일에 캡처한 뒤 hash/byte length만 남기고 pixels와 temp path를 삭제합니다. Clipboard write adapter는 별도 runtime adapter로 payloadRef 검증 뒤에만 실행됩니다.
+macOS selected text, clipboard read, screenshot adapter는 context-capture adapter입니다. 실행 runtime allowlist가 아니라 명시 UI 액션에서만 호출됩니다. Selected text는 clipboard를 snapshot한 뒤 `Command+C`로 짧은 preview를 읽고 원래 clipboard를 복원합니다. Clipboard read는 `pbpaste` 결과를 짧은 preview로만 붙이고 `clipboard.write` capability를 만들지 않습니다. Screenshot은 `screencapture -i -x`로 사용자 선택 영역을 임시 파일에 캡처한 뒤 hash/byte length만 남기고 pixels와 temp path를 삭제합니다. Clipboard write adapter는 별도 runtime adapter로 payloadRef 검증 뒤에만 실행됩니다.
 
 ### Preview Registry
 

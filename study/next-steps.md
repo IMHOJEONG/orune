@@ -114,13 +114,12 @@ Status: done for the fake adapter contract stage.
 
 ### 5. OS Adapters
 
-Status: command definition catalog done, notification real adapter wired, dynamic clipboard payload write wired through an ephemeral native payload store, and selected text/screenshot context capture wired as explicit native actions.
+Status: command definition catalog done, notification real adapter wired, dynamic clipboard payload write wired through an ephemeral native payload store, and clipboard/selected text/screenshot context capture wired as explicit native actions.
 
 actual macOS adapter는 위험 표면이 크다. adapter별로 최소 기능부터 작게 붙인다.
 
 후보:
 
-- clipboard read adapter
 - notification adapter
 - external-write adapter
 
@@ -138,6 +137,7 @@ actual macOS adapter는 위험 표면이 크다. adapter별로 최소 기능부�
 - 설치 테스트는 `.orune/install/Orune.app` 로컬 복사를 기본으로 하고, `/Applications` 설치는 명시 옵션으로만 수행한다.
 - clipboard write는 payload preview가 없으면 policy에서 차단한다.
 - clipboard read는 context-capture adapter이며 production runtime effect가 아니다. 사용자의 명시 attach 액션 없이 자동 재캡처하지 않는다.
+- macOS clipboard read adapter는 `Clipboard` 액션에서만 `pbpaste`를 읽고, 짧은 preview와 `clipboard.read` capability만 붙인다.
 - clipboard write의 raw payload는 serialized execution request, audit, history, harness log에 넣지 않는다. Native in-memory payload store에서 opaque handle로 resolve하고, runtime이 handle/hash/UTF-8 byte length를 검증한 뒤 adapter를 호출한다.
 - selected text capture는 production context-capture adapter지만 runtime effect adapter가 아니다. `capture_context`와 shortcut open은 자동 캡처하지 않고, `Selection` 액션만 native `capture_selected_text`를 호출한다.
 - macOS selected text adapter는 clipboard snapshot -> explicit copy keystroke -> short preview -> clipboard restore 순서로 동작한다. 실패하면 빈 context와 capture note로 degrade한다.

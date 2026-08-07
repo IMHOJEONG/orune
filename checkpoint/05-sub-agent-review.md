@@ -15,11 +15,11 @@
 
 ```text
 active reviewers: 0
-assigned reviewers: 0
-imported review prompts: 5
+assigned reviewers: 1
+imported review prompts: 6
 blocked reviewer attempts: 2
-scope: OS adapter command definition, clipboard adapter safety, current diff policy review, dynamic clipboard payload safety, selected text adapter safety, and screenshot adapter safety, read-only
-latest result: screenshot adapter review spawn failed because the agent thread limit was reached; local policy checklist, tests, harness, build, and install checks must be used as substitute verification for this slice
+scope: OS adapter command definition, clipboard adapter safety, current diff policy review, dynamic clipboard payload safety, selected text adapter safety, screenshot adapter safety, and clipboard read adapter safety, read-only
+latest result: clipboard read adapter review completed; finding about shared contract conflating context-capture production with runtime production was applied by adding generated `runtimePhase` contract checks
 ```
 
 원칙:

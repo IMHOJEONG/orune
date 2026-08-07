@@ -91,6 +91,7 @@
   - [x] dragged file reference UI
   - [x] user-selected screenshot reference UI
   - [x] actual macOS selected text adapter
+  - [x] actual macOS clipboard read adapter
   - [x] actual screenshot pixel capture adapter
 - [x] Rust/TypeScript command-preview policy unification 방향 결정
   - [x] generated schema
@@ -142,6 +143,7 @@
     - [x] production request/audit에 raw text 없는 payload hash/length metadata를 반영한다.
     - [x] native ephemeral payload store와 handle/hash/byte length 검증을 추가한다.
   - [x] actual macOS selected text adapter 구현
+  - [x] actual macOS clipboard read adapter 구현
   - [x] actual screenshot pixel capture adapter 구현
   - [x] clipboard payload preview contract 구현
   - [x] clipboard write real adapter 구현
@@ -153,6 +155,7 @@
   - [x] unsupported intent/delete/move/upload/send류 scenario coverage가 반영된 상태임을 확인한다.
   - [x] selected text adapter 검토는 thread limit로 신규 하위 에이전트 배정이 실패했으므로 checkpoint에 기록하고 로컬 check/harness/build로 대체 검증한다.
   - [x] screenshot adapter 검토도 thread limit로 신규 하위 에이전트 배정이 실패했으므로 checkpoint에 기록하고 로컬 check/harness/build로 대체 검증한다.
+  - [x] clipboard read adapter 검토에서 shared contract가 context-capture production과 runtime production을 혼동할 수 있다는 지적을 반영해 `runtimePhase`를 generated contract에 추가한다.
   - [ ] `docs/harness.md`, `docs/harness-first-adoption.md`, `docs/multi-agent.md`의 dry-run Executor wording을 현재 구현과 맞춘다.
 
 ## Open Questions

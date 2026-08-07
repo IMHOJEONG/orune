@@ -159,13 +159,14 @@ Production adapter support is allowlisted separately from policy. A command can 
 - `productionSupported`
 - `adapterKind`
 - `effectKind`
+- `runtimePhase`
 - `requiresOneShotApproval`
 - `requiresPayloadPreview`
 
 `@orune/shared` exposes this as `commandAdapterContracts`. This contract is not a permission grant. It is a support matrix used by UI, tests, and native mirror code to answer:
 
 - whether the command is only planned, fake-runtime only, or unavailable
-- whether a real production adapter exists
+- whether a real production adapter exists, and whether it is `context-capture` or `runtime-adapter`
 - whether the fake production runtime may exercise the command without touching the OS
 - whether the adapter needs one-shot approval semantics
 - whether the adapter needs an explicit user-selected target reference
@@ -177,7 +178,7 @@ Current definition status:
 
 - `summarize_selected_text`: production `macos-selected-text` context capture
 - `analyze_user_selected_screenshot`: production `macos-screenshot` context capture
-- `read_clipboard`: planned `macos-clipboard` context capture
+- `read_clipboard`: production `macos-clipboard` context capture
 - `copy_to_clipboard`: production `macos-clipboard` runtime adapter
 - `rename_file`: fake `macos-file` runtime adapter
 - `create_file`: fake `macos-file` runtime adapter
@@ -192,7 +193,7 @@ Current definition status:
 
 Clipboard read and clipboard write have different boundaries.
 
-`read_clipboard` remains a planned context-capture adapter. The desktop UI may attach a short clipboard preview only from an explicit user action. Runtime adapters must not silently recapture clipboard content after preview, approval, or execution.
+`read_clipboard` is a production context-capture adapter, not a production runtime adapter. The desktop UI may attach a short clipboard preview only from an explicit `Clipboard` action. Runtime adapters must not silently recapture clipboard content after preview, approval, or execution.
 
 `copy_to_clipboard` now has a production adapter. A visible payload preview is required before policy allows the preview, and the serialized production execution request carries only sanitized payload metadata: kind, opaque handle, hash, and byte length. Raw payload text is held only in a native in-memory payload store keyed by the handle. Immediately before `pbcopy`, the runtime verifies handle, kind, hash, and UTF-8 byte length; mismatch or missing payload fails before the OS adapter is called.
 
@@ -205,6 +206,15 @@ Safe production criteria for clipboard write:
 - one-shot preview consumption and idempotency retry semantics
 - no automatic clipboard read as part of write execution
 - audit metadata limited to command, risk, preview id, phase, detail code, target ref, and payload hash/length
+
+Safe production criteria for clipboard read:
+
+- explicit user action before capture
+- short preview only, not full raw clipboard persistence
+- `clipboard.read` capability only
+- no `clipboard.write`, file, screenshot, or external capability grant
+- runtime execution allowlist still excludes `read_clipboard`
+- audit/history/execution request do not store raw clipboard content
 
 ## Selected Text Adapter Decision
 
@@ -282,5 +292,4 @@ Implement real OS adapters against the definition catalog one at a time.
 
 The next real adapters should be attached one at a time:
 
-- clipboard read adapter
 - external-write adapter only after provider-specific policy exists
