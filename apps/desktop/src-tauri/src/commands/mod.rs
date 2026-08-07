@@ -948,6 +948,33 @@ mod tests {
         assert_eq!(fake_adapter_call_count_for_tests(), 0);
     }
 
+    #[tokio::test]
+    async fn production_external_write_stays_adapter_unavailable_after_approval() {
+        let _guard = runtime_test_lock();
+        reset_runtime_for_tests();
+        let context = context_for_command("send_external_message");
+        let record = create_preview_record(
+            build_preview("Send this to Slack".into(), &context),
+            context,
+            OffsetDateTime::now_utc(),
+        )
+        .expect("preview record");
+
+        approve_preview_record(record.preview_id.clone(), OffsetDateTime::now_utc())
+            .expect("approval");
+        let result = run_command_execution(
+            record.preview_id,
+            "Send this to Slack".into(),
+            "external-key".into(),
+        )
+        .await
+        .expect("adapter unavailable result");
+
+        assert_eq!(result.actual_status, "adapter-unavailable");
+        assert_eq!(result.audit.command, "send_external_message");
+        assert_eq!(fake_adapter_call_count_for_tests(), 0);
+    }
+
     #[test]
     fn production_execution_request_uses_sanitized_target_reference() {
         let context = ContextSnapshot {

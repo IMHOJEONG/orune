@@ -4,6 +4,8 @@ use std::{
     sync::{Mutex, OnceLock},
 };
 
+use crate::os::is_fake_production_supported;
+
 static EXECUTION_RUNTIME: OnceLock<Mutex<ExecutionRuntimeState>> = OnceLock::new();
 
 #[derive(Debug, Clone, Serialize)]
@@ -196,10 +198,7 @@ fn build_reason(command: &str, actual_status: &str) -> String {
 }
 
 fn is_production_supported(command: &str) -> bool {
-    matches!(
-        command,
-        "rename_file" | "create_file" | "send_notification" | "send_external_message"
-    )
+    is_fake_production_supported(command)
 }
 
 fn runtime_state() -> Result<&'static Mutex<ExecutionRuntimeState>, String> {
@@ -326,6 +325,24 @@ mod tests {
 
         assert_eq!(result.actual_status, "adapter-unavailable");
         assert_eq!(result.audit.detail_code, "adapter-unavailable");
+        assert_eq!(fake_adapter_call_count_for_tests(), 0);
+    }
+
+    #[test]
+    fn external_write_returns_adapter_unavailable_without_adapter_call() {
+        let _guard = runtime_test_lock();
+        reset_runtime_for_tests();
+
+        let result = run_production_execution(request_for(
+            "preview-external",
+            "send_external_message",
+            "external-write",
+            "external-key",
+        ))
+        .expect("adapter unavailable result");
+
+        assert_eq!(result.actual_status, "adapter-unavailable");
+        assert_eq!(result.audit.command, "send_external_message");
         assert_eq!(fake_adapter_call_count_for_tests(), 0);
     }
 
