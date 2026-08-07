@@ -2,6 +2,7 @@ import type { CommandContextSnapshot, CommandType } from "@orune/shared";
 
 export type TextResultProviderKind =
   | "local-draft"
+  | "simulated-diagnostic"
   | "ollama-planned"
   | "openai-compatible-planned";
 
@@ -45,6 +46,8 @@ export type TextResultProvider = {
   generate(input: TextResultProviderInput): Promise<TextResultProviderOutput>;
 };
 
+export type SimulatedTextResultMode = "partial" | "failure";
+
 export const localDraftTextResultProvider: TextResultProvider = {
   kind: "local-draft",
   label: "Local draft",
@@ -63,11 +66,53 @@ export const localDraftTextResultProvider: TextResultProvider = {
   },
 };
 
+export function createSimulatedTextResultProvider(
+  mode: SimulatedTextResultMode,
+): TextResultProvider {
+  return {
+    kind: "simulated-diagnostic",
+    label: `Simulated ${mode}`,
+    freeToRunLocally: true,
+    async generate(input) {
+      if (mode === "failure") {
+        throw new Error("Simulated provider failure.");
+      }
+
+      const result = createTextTransformResult(input, this.kind);
+
+      if (!result) {
+        throw new Error("This command does not produce a text result.");
+      }
+
+      return {
+        status: "partial",
+        result,
+      };
+    },
+  };
+}
+
+export const simulatedPartialTextResultProvider =
+  createSimulatedTextResultProvider("partial");
+
+export const simulatedFailureTextResultProvider =
+  createSimulatedTextResultProvider("failure");
+
 export async function generateTextResult(
   input: TextResultProviderInput,
   provider: TextResultProvider = localDraftTextResultProvider,
 ) {
   return provider.generate(input);
+}
+
+export function sanitizeTextResultProviderError(error: unknown) {
+  const message = error instanceof Error ? error.message : "";
+
+  if (message === "Simulated provider failure.") {
+    return message;
+  }
+
+  return "Text result provider failed.";
 }
 
 export function isTextResultCommand(command: CommandType) {

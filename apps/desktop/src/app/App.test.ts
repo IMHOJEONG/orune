@@ -3,6 +3,11 @@ import { Window } from "happy-dom";
 import React, { act } from "react";
 import type { Root } from "react-dom/client";
 import { App, createShortcutAuditEvent, isCommandPaletteShortcut } from "./App";
+import {
+  simulatedFailureTextResultProvider,
+  simulatedPartialTextResultProvider,
+  type TextResultProvider,
+} from "../lib/text-result-provider";
 
 let windowRef: Window | undefined;
 let root: Root | undefined;
@@ -219,9 +224,79 @@ describe("App shortcut flow", () => {
     expect(bodyText).toContain("Execution Complete");
     expect(bodyText).not.toContain("missing clipboard payload preview");
   });
+
+  test("keeps partial provider results usable for user actions", async () => {
+    await renderApp({ textResultProvider: simulatedPartialTextResultProvider });
+
+    const textarea = getInstructionInput();
+
+    await setTextareaValue(textarea, "Rewrite: rough partial text");
+    await clickButton("Preview Act");
+    await waitForText("transform_text");
+    await clickButton("Run Preview");
+    await waitForText("Partial result");
+
+    const bodyText = getBodyText();
+    expect(bodyText).toContain("Rough partial text.");
+    expect(bodyText).toContain("Instruction");
+    expect(bodyText).toContain("Grant Copy");
+    expect(bodyText).toContain("Notify");
+
+    await clickButton("Grant Copy");
+    await waitForText("Copy Result");
+    await clickButton("Copy Result");
+    await waitForText("Result copy completed");
+
+    expect(getBodyText()).toContain("copy_to_clipboard");
+    expect(getBodyText()).not.toContain("missing clipboard payload preview");
+  });
+
+  test("shows provider failure without exposing result actions", async () => {
+    await renderApp({ textResultProvider: simulatedFailureTextResultProvider });
+
+    const textarea = getInstructionInput();
+
+    await setTextareaValue(textarea, "Rewrite: private source text");
+    await clickButton("Preview Act");
+    await waitForText("transform_text");
+    await clickButton("Run Preview");
+    await waitForText("Result failed");
+
+    const bodyText = getBodyText();
+    expect(bodyText).toContain("Simulated provider failure.");
+    expect(bodyText).not.toContain("Grant Copy");
+    expect(bodyText).not.toContain("Copy Result");
+    expect(bodyText).not.toContain("Notify");
+  });
+
+  test("does not render unexpected raw provider errors", async () => {
+    const rawFailureProvider: TextResultProvider = {
+      kind: "simulated-diagnostic",
+      label: "Raw failure",
+      freeToRunLocally: true,
+      async generate() {
+        throw new Error("secret raw provider payload");
+      },
+    };
+
+    await renderApp({ textResultProvider: rawFailureProvider });
+
+    const textarea = getInstructionInput();
+
+    await setTextareaValue(textarea, "Rewrite: public text");
+    await clickButton("Preview Act");
+    await waitForText("transform_text");
+    await clickButton("Run Preview");
+    await waitForText("Result failed");
+
+    const bodyText = getBodyText();
+    expect(bodyText).toContain("Text result provider failed.");
+    expect(bodyText).not.toContain("secret raw provider payload");
+    expect(bodyText).not.toContain("Grant Copy");
+  });
 });
 
-async function renderApp() {
+async function renderApp(props?: { textResultProvider?: TextResultProvider }) {
   if (!container) {
     throw new Error("DOM test container was not initialized.");
   }
@@ -229,7 +304,7 @@ async function renderApp() {
   await act(async () => {
     const { createRoot } = await import("react-dom/client");
     root = createRoot(container);
-    root.render(React.createElement(App));
+    root.render(React.createElement(App, props));
   });
 }
 

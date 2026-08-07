@@ -9,8 +9,13 @@ import { SettingsPanel } from "../features/settings/SettingsPanel";
 import { recordAuditEvent } from "../lib/audit-log";
 import type { DesktopCommandPreview } from "../lib/command-preview";
 import { listenOruneShortcut } from "../lib/tauri";
+import type { TextResultProvider } from "../lib/text-result-provider";
 
-export function App() {
+type AppProps = {
+  textResultProvider?: TextResultProvider;
+};
+
+export function App({ textResultProvider }: AppProps = {}) {
   const [shortcutSignal, setShortcutSignal] = useState(0);
   const [activePreview, setActivePreview] =
     useState<DesktopCommandPreview | null>(null);
@@ -66,6 +71,7 @@ export function App() {
         <CommandPalette
           shortcutSignal={shortcutSignal}
           onPreviewStateChange={handlePreviewStateChange}
+          textResultProvider={textResultProvider}
         />
       </section>
 

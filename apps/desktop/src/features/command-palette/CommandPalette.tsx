@@ -11,7 +11,9 @@ import {
 import { invokeOrune, isTauriRuntime } from "../../lib/tauri";
 import {
   generateTextResult,
+  sanitizeTextResultProviderError,
   type TextResultGenerationStatus,
+  type TextResultProvider,
   type TextTransformResult,
 } from "../../lib/text-result-provider";
 
@@ -27,6 +29,7 @@ const exampleCommands = [
 type CommandPaletteProps = {
   shortcutSignal: number;
   onPreviewStateChange?: (state: CommandPalettePreviewState) => void;
+  textResultProvider?: TextResultProvider;
 };
 
 export type CommandPalettePreviewState = {
@@ -37,6 +40,7 @@ export type CommandPalettePreviewState = {
 export function CommandPalette({
   shortcutSignal,
   onPreviewStateChange,
+  textResultProvider,
 }: CommandPaletteProps) {
   const [instruction, setInstruction] = useState("");
   const [status, setStatus] = useState("Waiting for a Moment");
@@ -184,7 +188,7 @@ export function CommandPalette({
           command: result.preview.command,
           instruction,
           context: commandContext,
-        });
+        }, textResultProvider);
 
         setTextResult(output.result);
         setTextResultStatus(output.status);
@@ -192,9 +196,7 @@ export function CommandPalette({
       } catch (error) {
         setTextResult(null);
         setTextResultStatus("failed");
-        setTextResultError(
-          error instanceof Error ? error.message : "Text result failed.",
-        );
+        setTextResultError(sanitizeTextResultProviderError(error));
         recordAuditEvent({
           name: "command.result",
           status: "failed",
@@ -915,7 +917,7 @@ function TextResultSurface({
   return (
     <section className="result-panel" aria-label="Text transform result">
       <div className="result-heading">
-        <span>{result?.title ?? getResultStatusTitle(status)}</span>
+        <span>{getResultSurfaceTitle(status, result)}</span>
         <span className="result-meta">
           {result ? formatResultMeta(result) : "Local draft"}
         </span>
@@ -1150,6 +1152,17 @@ function getResultStatusTitle(status: TextResultGenerationStatus) {
   }
 
   return "Result";
+}
+
+function getResultSurfaceTitle(
+  status: TextResultGenerationStatus,
+  result: TextTransformResult | null,
+) {
+  if (status === "partial") {
+    return getResultStatusTitle(status);
+  }
+
+  return result?.title ?? getResultStatusTitle(status);
 }
 
 function getResultStatusBody(status: TextResultGenerationStatus) {
