@@ -100,6 +100,17 @@ Rust native mirror는 generated `CommandPolicyContract`의 command별 const 값�
 
 따라서 capability contract는 권한 발급 목록이 아니라 policy가 요구사항을 설명하고 검증하기 위한 최소 vocabulary입니다.
 
+## Adapter Contract
+
+Adapter contract는 policy contract와 분리합니다.
+
+- `commandPolicyContracts`: command가 어떤 risk/capability/approval gate를 요구하는지 설명합니다.
+- `commandAdapterContracts`: 그 command를 실제 OS/provider adapter가 지원하는지 설명합니다.
+
+따라서 policy상 allowed인 command도 adapter가 `planned` 또는 `unavailable`이면 production runtime에서 실행되지 않습니다. 현재 real OS adapter의 `productionSupported`는 모두 `false`이고, fake runtime은 clipboard write, file rename/create, notification만 OS effect 없이 contract 테스트용으로 지원합니다.
+
+`send_external_message`는 `external.write` capability와 approval gate가 있어도 provider-specific destination scope, payload preview, revoke 정책이 생기기 전까지 `adapter-unavailable`입니다.
+
 ## Context Policy
 
 Orune은 지속 관찰이 아니라 Just-in-time Context를 기본으로 합니다.

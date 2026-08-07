@@ -52,6 +52,8 @@
 - [x] `bun run harness`
 - [x] `bun run --cwd apps/desktop build`
 - [x] 하위 에이전트 native context capture 검토 완료, 지적 사항 반영
+- [x] OS adapter command definition read-only 검토 프롬프트 반영
+- [x] active 하위 에이전트 0개, imported review checklist 1개로 작업 범위 관리
 
 ## Next
 
@@ -126,11 +128,15 @@
   - [x] 같은 idempotency key가 다른 preview에 재사용될 때 adapter 실행 전 차단한다.
   - [x] production adapter allowlist와 `adapter-unavailable` 결과를 정의한다.
   - [x] adapter failure audit metadata가 민감 원문을 저장하지 않는지 테스트한다.
-- [ ] OS adapter별 최소 실행 command 정의
-  - [ ] actual macOS selected text adapter
-  - [ ] actual screenshot pixel capture adapter
-  - [ ] clipboard full adapter
-  - [ ] notification/external-write adapter
+- [x] OS adapter별 최소 실행 command 정의
+  - [x] adapter catalog를 `planned`, `fake`, `unavailable` 상태로 분리한다.
+  - [x] context-capture adapter와 runtime-adapter effect를 분리한다.
+  - [x] external-write는 provider-specific scope 전까지 unavailable로 둔다.
+  - [ ] actual macOS selected text adapter 구현
+  - [ ] actual screenshot pixel capture adapter 구현
+  - [ ] clipboard full adapter 구현
+  - [ ] notification adapter 구현
+  - [ ] external-write adapter 정책/스코프 설계
 - [ ] 하위 에이전트 검토 결과 후속 정리
   - [x] generated schema P1 지적은 현재 생성물/check/test가 반영된 상태임을 확인한다.
   - [x] harness queue invariant는 `pendingMessages`, message `type`, `correlationId` 테스트가 반영된 상태임을 확인한다.

@@ -231,6 +231,10 @@ Policy Engine은 AI 결과를 신뢰하지 않고 항상 로컬 규칙으로 검
 
 운영체제별 기능을 추상화합니다.
 
+Native OS adapter command definitions are cataloged in [apps/desktop/src-tauri/src/os/mod.rs](../apps/desktop/src-tauri/src/os/mod.rs). The catalog separates context-capture adapters from runtime-adapter effects and marks each command as `planned`, `fake`, or `unavailable`.
+
+Current fake runtime support is intentionally narrow: clipboard write, file rename/create, and notification can exercise the production execution contract without touching the OS. External write remains unavailable until provider-specific policy exists.
+
 공통:
 
 - Global shortcut

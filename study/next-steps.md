@@ -114,6 +114,8 @@ Status: done for the fake adapter contract stage.
 
 ### 5. OS Adapters
 
+Status: command definition catalog done, actual OS effects not wired.
+
 actual macOS adapter는 위험 표면이 크다. adapter별로 최소 기능부터 작게 붙인다.
 
 후보:
@@ -129,3 +131,8 @@ actual macOS adapter는 위험 표면이 크다. adapter별로 최소 기능부�
 - adapter는 policy를 판단하지 않는다.
 - adapter는 context나 execution primitive만 제공한다.
 - Policy Engine과 preview registry가 항상 최종 gate다.
+- adapter catalog는 `planned`, `fake`, `unavailable` 상태를 분리한다.
+- external-write는 Slack/email/GitHub 같은 provider-specific scope가 생기기 전까지 unavailable이어야 한다.
+- context-capture adapter는 production runtime effect로 취급하지 않는다.
+- `commandPolicyContracts`와 `commandAdapterContracts`는 역할이 다르다. 전자는 gate 요구사항이고, 후자는 실제 adapter 지원 상태다.
+- fake runtime allowlist는 real OS adapter allowlist가 아니다. 이름과 테스트가 이 차이를 드러내야 한다.

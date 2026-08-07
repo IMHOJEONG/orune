@@ -9,6 +9,25 @@
 - [ ] docs와 실제 구현의 불일치 확인
 - [ ] harness/policy/capability/approval/native mirror drift 확인
 
+## Agent Assignment Ledger
+
+작업 시작 시 하위 에이전트 상태를 짧게 기록합니다.
+
+```text
+active reviewers: 0
+assigned reviewers: 0
+imported review prompts: 1
+scope: OS adapter command definition, read-only
+```
+
+원칙:
+
+- [ ] 동시에 열어 두는 하위 에이전트는 1-2개를 기본값으로 한다.
+- [ ] safety-sensitive 변경은 read-only reviewer 1개 이상을 배정한다.
+- [ ] spawn 도구가 없거나 이미 종료된 결과만 있으면 `imported review prompt/result`로 표시한다.
+- [ ] 하위 에이전트가 수정한 파일과 메인 에이전트가 수정한 파일은 커밋에서 가능한 한 분리한다.
+- [ ] 같은 파일을 양쪽이 건드렸다면 final summary에 mixed file을 명시한다.
+
 ## Review Prompt Shape
 
 ```text

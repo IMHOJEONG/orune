@@ -161,6 +161,29 @@ Production adapter support is allowlisted separately from policy. A command can 
 - `effectKind`
 - `requiresOneShotApproval`
 
+`@orune/shared` exposes this as `commandAdapterContracts`. This contract is not a permission grant. It is a support matrix used by UI, tests, and native mirror code to answer:
+
+- whether the command is only planned, fake-runtime only, or unavailable
+- whether a real production adapter exists
+- whether the fake production runtime may exercise the command without touching the OS
+- whether the adapter needs one-shot approval semantics
+- whether the adapter needs an explicit user-selected target reference
+
+Native adapter definitions live in `apps/desktop/src-tauri/src/os/mod.rs`.
+
+Current definition status:
+
+- `summarize_selected_text`: planned `macos-selected-text` context capture
+- `analyze_user_selected_screenshot`: planned `macos-screenshot` context capture
+- `read_clipboard`: planned `macos-clipboard` context capture
+- `copy_to_clipboard`: fake `macos-clipboard` runtime adapter
+- `rename_file`: fake `macos-file` runtime adapter
+- `create_file`: fake `macos-file` runtime adapter
+- `send_notification`: fake `macos-notification` runtime adapter
+- `send_external_message`: unavailable `provider-external` runtime adapter
+
+`send_external_message` stays `adapter-unavailable` until provider-specific scope, destination, payload preview, and revocation rules exist.
+
 ## Failure Policy
 
 Production runtime failure must be non-destructive by default.
@@ -198,11 +221,12 @@ Native tests now cover:
 - same idempotency key retry returns the prior sanitized result
 - reused idempotency key for another preview is rejected before adapter execution
 - unsupported production command returns `adapter-unavailable`
+- external-write remains `adapter-unavailable` after approval until provider scope exists
 - adapter failure result/audit metadata exclude raw instruction, file path, context, or reason text
 
 ## Next Implementation Step
 
-Define minimal real OS adapter commands against the same fake-runtime contract.
+Implement real OS adapters against the definition catalog one at a time.
 
 The first real adapters should be attached one at a time:
 
@@ -210,4 +234,4 @@ The first real adapters should be attached one at a time:
 - user-selected screenshot reference/pixel adapter
 - clipboard read/write adapter
 - notification adapter
-- external-write adapter
+- external-write adapter only after provider-specific policy exists
