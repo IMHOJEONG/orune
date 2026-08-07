@@ -127,7 +127,8 @@ Requires approval: Yes
 - `file-write`와 `external-write` preview는 승인 전 실행 준비 상태로 넘어갈 수 없습니다.
 - `previewId`가 없거나 만료된 preview는 사용할 수 없습니다.
 - 승인된 preview라도 실행 요청 instruction이 preview instruction과 다르면 차단합니다.
-- 현재 단계의 execution은 실제 OS 실행이 아니라 staging 상태입니다.
+- Tauri runtime의 native `execute_command`도 instruction만 재분류하지 않고 `previewId` 기반 registry record를 검증합니다.
+- 현재 단계의 execution은 실제 OS 실행이 아니라 staging과 audit event 반환 상태입니다.
 
 ## Audit Log
 

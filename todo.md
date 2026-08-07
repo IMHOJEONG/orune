@@ -40,6 +40,7 @@
 - [x] `packages/harness/harness-runs/` git ignore 처리
 - [x] 초기 변경사항을 기능 단위 커밋으로 분리
 - [x] desktop preview registry 도입 및 approval/execution gate 테스트 추가
+- [x] native preview registry 도입 및 `previewId` 기반 execute gate 추가
 
 ## Current Verification
 
@@ -68,8 +69,8 @@
   - [x] preview와 execute 요청의 mismatch 차단
 - [x] approval 없이 `file-write` 또는 `external-write` 실행 시도를 차단하는 registry 테스트를 추가한다.
 - [x] blocked preview가 approve/execute gate를 통과하지 못하는 registry 테스트를 추가한다.
+- [x] native `execute_command`를 instruction 기반에서 `previewId` 기반 registry 검증으로 전환한다.
 - [ ] blocked preview가 approve/execute action을 절대 노출하지 않는 UI 테스트를 추가한다.
-- [ ] native `execute_command`를 instruction 기반에서 `previewId` 기반 registry 검증으로 전환한다.
 
 ### P2
 
@@ -94,7 +95,7 @@
 
 ## Open Questions
 
-- native previewId 발급과 검증을 Tauri/Rust runtime으로 언제 이관할지?
+- native preview registry를 장기적으로 TS contract와 generated schema로 어떻게 동기화할지?
 - approval token은 previewId와 같은 값이어야 하는지, 별도 capability-like token이어야 하는지?
 - command-preview의 source of truth를 TypeScript로 유지할지, Rust/TypeScript 공통 schema로 생성할지?
 - native context capture는 shortcut trigger 직후에 할지, preview 버튼 클릭 시점에 할지?

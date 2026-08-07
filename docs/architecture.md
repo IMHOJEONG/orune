@@ -170,7 +170,7 @@ Tauri `preview_command`도 desktop UI가 소비하는 structured `CommandPreview
 
 Desktop UI는 `CommandPreview`를 그대로 승인 상태로 사용하지 않고, `previewId`, 생성/만료 시간, 승인 시간, 실행 준비 상태를 포함한 registry record로 승격합니다.
 
-현재 registry는 [apps/desktop/src/lib/preview-registry.ts](../apps/desktop/src/lib/preview-registry.ts)에 있는 in-memory 구현입니다.
+현재 desktop browser fallback registry는 [apps/desktop/src/lib/preview-registry.ts](../apps/desktop/src/lib/preview-registry.ts)에 있는 in-memory 구현입니다. Tauri runtime에서는 native `preview_command`, `approve_command_preview`, `execute_command`도 같은 preview record contract를 사용합니다.
 
 ```text
 CommandPreview
@@ -180,7 +180,7 @@ CommandPreview
 -> reject missing, expired, blocked, unapproved, or mismatched previews
 ```
 
-이 단계는 아직 실제 OS 실행이 아니라 execution staging입니다. Native `execute_command`가 `previewId` 기반 승인 record를 검증하도록 바꾸는 작업은 다음 runtime 단계에서 진행합니다.
+이 단계는 아직 실제 OS 실행이 아니라 execution staging과 audit event 반환입니다. Native `execute_command`는 `previewId`와 instruction을 함께 받아, 사용자가 본 preview record와 실행 요청이 같은지 검증합니다.
 
 ### Policy Engine
 

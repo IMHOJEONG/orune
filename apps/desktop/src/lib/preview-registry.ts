@@ -44,6 +44,13 @@ export function createPreviewRecord(
   return record;
 }
 
+export function storePreviewRecord(
+  record: DesktopCommandPreview,
+): DesktopCommandPreview {
+  previewRegistry.set(record.previewId, record);
+  return record;
+}
+
 export function approvePreviewRecord(
   previewId: string,
   options: RegistryOptions = {},

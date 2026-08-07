@@ -2092,6 +2092,7 @@ dependencies = [
  "tauri-build",
  "tauri-plugin-global-shortcut",
  "thiserror 2.0.19",
+ "time",
  "tokio",
  "tracing",
 ]

@@ -1,13 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
+  approveCommandPreview,
   createBlockedCommandPreview,
+  executeCommandPreview,
   requestCommandPreview,
   type DesktopCommandPreview,
 } from "../../lib/command-preview";
-import {
-  approvePreviewRecord,
-  stagePreviewExecution,
-} from "../../lib/preview-registry";
 
 const exampleCommands = [
   "Rewrite selected text clearly",
@@ -67,12 +65,12 @@ export function CommandPalette({ shortcutSignal }: CommandPaletteProps) {
     }
   }
 
-  function approvePreview() {
+  async function approvePreview() {
     if (!preview || !preview.allowed || !preview.requiresApproval) {
       return;
     }
 
-    const result = approvePreviewRecord(preview.previewId);
+    const result = await approveCommandPreview(preview.previewId);
 
     if (result.preview) {
       setPreview(result.preview);
@@ -81,12 +79,12 @@ export function CommandPalette({ shortcutSignal }: CommandPaletteProps) {
     setStatus(result.reason);
   }
 
-  function stageApprovedExecution() {
+  async function stageApprovedExecution() {
     if (!preview || !isApprovedPreview(preview)) {
       return;
     }
 
-    const result = stagePreviewExecution(preview.previewId, instruction);
+    const result = await executeCommandPreview(preview.previewId, instruction);
 
     if (result.preview) {
       setPreview(result.preview);

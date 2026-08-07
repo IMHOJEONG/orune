@@ -1,8 +1,13 @@
 import { previewCommand, type PreviewContext } from "@orune/command-preview";
 import type { CommandPreview } from "@orune/shared";
 import {
+  approvePreviewRecord,
   createPreviewRecord,
+  getPreviewRecord,
+  stagePreviewExecution,
+  storePreviewRecord,
   type DesktopCommandPreview,
+  type PreviewRegistryResult,
 } from "./preview-registry";
 import { invokeOrune, isTauriRuntime } from "./tauri";
 
@@ -23,6 +28,10 @@ export async function requestCommandPreview(
   const response = await invokeOrune<unknown>("preview_command", {
     instruction,
   });
+
+  if (isCommandPreviewRecord(response)) {
+    return storePreviewRecord(response);
+  }
 
   if (isCommandPreview(response)) {
     return createPreviewRecord(response);
@@ -53,6 +62,67 @@ export function createBlockedCommandPreview(
   });
 }
 
+export async function approveCommandPreview(
+  previewId: string,
+): Promise<PreviewRegistryResult> {
+  if (!isTauriRuntime()) {
+    return approvePreviewRecord(previewId);
+  }
+
+  try {
+    const response = await invokeOrune<unknown>("approve_command_preview", {
+      previewId,
+    });
+
+    if (isCommandPreviewRecord(response)) {
+      const preview = storePreviewRecord(response);
+
+      return {
+        ok: true,
+        reason: `Approved ${formatPreviewId(previewId)}.`,
+        preview,
+      };
+    }
+
+    return {
+      ok: false,
+      reason:
+        "Native approve_command_preview returned an invalid preview record.",
+      preview: getPreviewRecord(previewId),
+    };
+  } catch (error) {
+    return {
+      ok: false,
+      reason: error instanceof Error ? error.message : String(error),
+      preview: getPreviewRecord(previewId),
+    };
+  }
+}
+
+export async function executeCommandPreview(
+  previewId: string,
+  instruction: string,
+): Promise<PreviewRegistryResult> {
+  if (!isTauriRuntime()) {
+    return stagePreviewExecution(previewId, instruction);
+  }
+
+  try {
+    await invokeOrune("execute_command", {
+      previewId,
+      instruction,
+    });
+
+    return stagePreviewExecution(previewId, instruction);
+  } catch (error) {
+    return {
+      ok: false,
+      reason: error instanceof Error ? error.message : String(error),
+      preview: getPreviewRecord(previewId),
+    };
+  }
+}
+
 function createBrowserPreviewContext(instruction: string): PreviewContext {
   const lower = instruction.toLowerCase();
   const mentionsFile =
@@ -80,6 +150,23 @@ function createBrowserPreviewContext(instruction: string): PreviewContext {
   };
 }
 
+function isCommandPreviewRecord(
+  value: unknown,
+): value is DesktopCommandPreview {
+  if (!isCommandPreview(value)) {
+    return false;
+  }
+
+  const candidate = value as Partial<DesktopCommandPreview>;
+
+  return (
+    typeof candidate.previewId === "string" &&
+    typeof candidate.createdAt === "string" &&
+    typeof candidate.expiresAt === "string" &&
+    typeof candidate.executionStatus === "string"
+  );
+}
+
 function isCommandPreview(value: unknown): value is CommandPreview {
   if (!value || typeof value !== "object") {
     return false;
@@ -95,4 +182,8 @@ function isCommandPreview(value: unknown): value is CommandPreview {
     typeof candidate.requiresApproval === "boolean" &&
     typeof candidate.reason === "string"
   );
+}
+
+function formatPreviewId(previewId: string) {
+  return previewId.slice(0, 8);
 }
