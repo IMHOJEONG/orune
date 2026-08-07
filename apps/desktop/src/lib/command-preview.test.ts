@@ -49,4 +49,32 @@ describe("desktop command preview adapter", () => {
     expect(preview.allowed).toBe(false);
     expect(preview.reason).toContain("missing clipboard.write capability");
   });
+
+  test("does not grant write capabilities from selected text context in browser fallback", async () => {
+    const clipboardWritePreview = await requestCommandPreview(
+      "Copy result to clipboard",
+      {
+        selectedText: "rough text",
+        captureNotes: ["User-triggered selected text preview."],
+      },
+    );
+
+    expect(clipboardWritePreview.command).toBe("copy_to_clipboard");
+    expect(clipboardWritePreview.allowed).toBe(false);
+    expect(clipboardWritePreview.reason).toContain(
+      "missing clipboard.write capability",
+    );
+
+    const fileWritePreview = await requestCommandPreview(
+      "Create file from this summary",
+      {
+        selectedText: "rough text",
+        captureNotes: ["User-triggered selected text preview."],
+      },
+    );
+
+    expect(fileWritePreview.command).toBe("create_file");
+    expect(fileWritePreview.allowed).toBe(false);
+    expect(fileWritePreview.reason).toContain("missing file.write capability");
+  });
 });

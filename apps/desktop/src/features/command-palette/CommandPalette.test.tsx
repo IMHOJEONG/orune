@@ -5,8 +5,10 @@ import {
   createClipboardPreviewContext,
   createCommandContext,
   createDroppedFileContext,
+  createSelectedTextPreviewContext,
   PreviewActions,
   readClipboardPreview,
+  readSelectedTextPreview,
 } from "./CommandPalette";
 
 describe("CommandPalette preview actions", () => {
@@ -189,6 +191,55 @@ describe("CommandPalette clipboard context", () => {
     } finally {
       restoreNavigator();
     }
+  });
+});
+
+describe("CommandPalette selected text context", () => {
+  test("creates explicit selected text context without write capabilities", () => {
+    const context = createSelectedTextPreviewContext(" rough text ");
+
+    expect(context?.selectedText).toBe("rough text");
+    expect(context?.capabilities).toBeUndefined();
+    expect(context?.captureNotes?.[0]).toContain(
+      "was not automatically captured",
+    );
+  });
+
+  test("does not create selected text context from empty content", () => {
+    expect(createSelectedTextPreviewContext("   ")).toBeUndefined();
+  });
+
+  test("merges selected text with other contexts without adding write capabilities", () => {
+    const context = createCommandContext(
+      ["~/Downloads/report.pdf"],
+      "Quarterly revenue notes",
+      "rough text",
+    );
+
+    expect(context?.selectedText).toBe("rough text");
+    expect(context?.selectedFiles).toEqual(["~/Downloads/report.pdf"]);
+    expect(context?.clipboardPreview).toBe("Quarterly revenue notes");
+    expect(context?.capabilities).toEqual(["file.read", "clipboard.read"]);
+  });
+
+  test("reads textarea selection only when explicitly invoked", () => {
+    const source = {
+      value: "Rewrite this rough paragraph",
+      selectionStart: 13,
+      selectionEnd: 18,
+    };
+
+    expect(readSelectedTextPreview(source)).toBe("rough");
+  });
+
+  test("returns empty selected text preview when nothing is selected", () => {
+    const source = {
+      value: "Rewrite this rough paragraph",
+      selectionStart: 13,
+      selectionEnd: 13,
+    };
+
+    expect(readSelectedTextPreview(source)).toBe("");
   });
 });
 

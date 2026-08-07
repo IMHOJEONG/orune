@@ -100,6 +100,7 @@ Context snapshot 원칙:
 - 드래그 파일은 path reference와 allowed scope로만 검증합니다.
 - screenshot은 `screenshotSelected`가 true인 사용자 선택 reference만 허용합니다.
 - capture 실패나 미구현 adapter는 blocked가 아니라 빈 context + capture note로 degrade합니다.
+- Desktop selected text context는 사용자 버튼 액션으로만 짧은 preview를 붙이고 write capability를 부여하지 않습니다.
 - Desktop dropped file context는 파일 내용 읽기 없이 단일 file reference만 preview policy에 전달합니다.
 - Desktop clipboard context는 사용자 버튼 액션으로만 짧은 preview를 붙이고 `clipboard.read`만 부여합니다.
 

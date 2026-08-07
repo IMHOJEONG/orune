@@ -161,8 +161,6 @@ function createBrowserPreviewContext(
 
   return mergePreviewContexts(
     {
-      selectedText: "Selected text preview",
-      clipboardPreview: "Clipboard preview",
       selectedFiles: contextOverride?.selectedFiles?.length
         ? undefined
         : mentionsFile
@@ -182,13 +180,14 @@ function createBrowserPreviewContext(
 function createBrowserCapabilities(
   contextOverride?: CommandContextSnapshot,
 ): PreviewContext["capabilities"] {
-  const hasDroppedFileContext = Boolean(contextOverride?.selectedFiles?.length);
-  const hasClipboardPreviewContext = Boolean(contextOverride?.clipboardPreview);
+  if (contextOverride) {
+    return undefined;
+  }
 
   return [
-    ...(hasClipboardPreviewContext ? [] : (["clipboard.write"] as const)),
+    "clipboard.write",
     "file.read",
-    ...(hasDroppedFileContext ? [] : (["file.write"] as const)),
+    "file.write",
     "screen.capture.user-selected",
     "notification.send",
     "external.write",

@@ -25,6 +25,9 @@ export function CommandPalette({ shortcutSignal }: CommandPaletteProps) {
   const [preview, setPreview] = useState<DesktopCommandPreview | null>(null);
   const [droppedFiles, setDroppedFiles] = useState<string[]>([]);
   const [clipboardPreview, setClipboardPreview] = useState<string | null>(null);
+  const [selectedTextPreview, setSelectedTextPreview] = useState<string | null>(
+    null,
+  );
   const [isDragActive, setIsDragActive] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const instructionRef = useRef<HTMLTextAreaElement>(null);
@@ -55,7 +58,11 @@ export function CommandPalette({ shortcutSignal }: CommandPaletteProps) {
     try {
       const nextPreview = await requestCommandPreview(
         instruction,
-        createCommandContext(droppedFiles, clipboardPreview),
+        createCommandContext(
+          droppedFiles,
+          clipboardPreview,
+          selectedTextPreview,
+        ),
       );
       setPreview(nextPreview);
       setStatus(getPreviewStatus(nextPreview));
@@ -115,6 +122,21 @@ export function CommandPalette({ shortcutSignal }: CommandPaletteProps) {
     setStatus("Clipboard context attached");
   }
 
+  function attachSelectedTextPreview() {
+    setPreview(null);
+
+    const nextPreview = readSelectedTextPreview(instructionRef.current);
+
+    if (!nextPreview) {
+      setSelectedTextPreview(null);
+      setStatus("Selection context unavailable");
+      return;
+    }
+
+    setSelectedTextPreview(nextPreview);
+    setStatus("Selection context attached");
+  }
+
   return (
     <div
       className={`command-palette ${isDragActive ? "is-drag-active" : ""}`}
@@ -161,7 +183,7 @@ export function CommandPalette({ shortcutSignal }: CommandPaletteProps) {
         }}
       />
 
-      {droppedFiles.length || clipboardPreview ? (
+      {droppedFiles.length || clipboardPreview || selectedTextPreview ? (
         <div className="context-strip" aria-label="Attached context">
           <span>Context</span>
           <ul>
@@ -171,6 +193,11 @@ export function CommandPalette({ shortcutSignal }: CommandPaletteProps) {
             {clipboardPreview ? (
               <li title={clipboardPreview}>Clipboard: {clipboardPreview}</li>
             ) : null}
+            {selectedTextPreview ? (
+              <li title={selectedTextPreview}>
+                Selection: {selectedTextPreview}
+              </li>
+            ) : null}
           </ul>
           <button
             type="button"
@@ -178,6 +205,7 @@ export function CommandPalette({ shortcutSignal }: CommandPaletteProps) {
             onClick={() => {
               setDroppedFiles([]);
               setClipboardPreview(null);
+              setSelectedTextPreview(null);
               setPreview(null);
               setStatus("Waiting for a Moment");
             }}
@@ -201,6 +229,13 @@ export function CommandPalette({ shortcutSignal }: CommandPaletteProps) {
         <button
           type="button"
           className="utility-action"
+          onClick={attachSelectedTextPreview}
+        >
+          Selection
+        </button>
+        <button
+          type="button"
+          className="utility-action"
           onClick={attachClipboardPreview}
         >
           Clipboard
@@ -216,10 +251,12 @@ export function CommandPalette({ shortcutSignal }: CommandPaletteProps) {
 export function createCommandContext(
   selectedFiles: string[],
   clipboardPreview: string | null,
+  selectedTextPreview: string | null = null,
 ): CommandContextSnapshot | undefined {
   return mergeCommandContexts(
     createDroppedFileContext(selectedFiles),
     createClipboardPreviewContext(clipboardPreview),
+    createSelectedTextPreviewContext(selectedTextPreview),
   );
 }
 
@@ -254,6 +291,23 @@ export function createClipboardPreviewContext(
     capabilities: ["clipboard.read"],
     captureNotes: [
       "User-triggered clipboard preview; full clipboard content was not stored.",
+    ],
+  };
+}
+
+export function createSelectedTextPreviewContext(
+  selectedTextPreview: string | null,
+): CommandContextSnapshot | undefined {
+  const preview = truncateContextPreview(selectedTextPreview?.trim() ?? "");
+
+  if (!preview) {
+    return undefined;
+  }
+
+  return {
+    selectedText: preview,
+    captureNotes: [
+      "User-triggered selected text preview; source text was not automatically captured.",
     ],
   };
 }
@@ -298,6 +352,45 @@ export async function readClipboardPreview() {
   } catch {
     return "";
   }
+}
+
+type TextSelectionSource = {
+  value: string;
+  selectionStart: number | null;
+  selectionEnd: number | null;
+};
+
+export function readSelectedTextPreview(source?: TextSelectionSource | null) {
+  const textControlSelection = readTextControlSelection(source);
+
+  if (textControlSelection) {
+    return textControlSelection;
+  }
+
+  if (
+    typeof window === "undefined" ||
+    typeof window.getSelection !== "function"
+  ) {
+    return "";
+  }
+
+  return truncateContextPreview(window.getSelection()?.toString() ?? "");
+}
+
+function readTextControlSelection(source?: TextSelectionSource | null) {
+  if (
+    !source ||
+    typeof source.selectionStart !== "number" ||
+    typeof source.selectionEnd !== "number" ||
+    source.selectionStart === source.selectionEnd
+  ) {
+    return "";
+  }
+
+  const start = Math.min(source.selectionStart, source.selectionEnd);
+  const end = Math.max(source.selectionStart, source.selectionEnd);
+
+  return truncateContextPreview(source.value.slice(start, end));
 }
 
 function truncateContextPreview(value: string) {
