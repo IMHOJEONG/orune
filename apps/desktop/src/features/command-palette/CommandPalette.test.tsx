@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { renderToStaticMarkup } from "react-dom/server";
 import type { DesktopCommandPreview } from "../../lib/command-preview";
-import { PreviewActions } from "./CommandPalette";
+import { createDroppedFileContext, PreviewActions } from "./CommandPalette";
 
 describe("CommandPalette preview actions", () => {
   test("does not render approve or execute actions for blocked previews", () => {
@@ -94,8 +94,23 @@ describe("CommandPalette preview actions", () => {
     );
 
     expect(markup).toContain("Execute Ready");
-    expect(markup).toContain("disabled=\"\"");
+    expect(markup).toContain('disabled=""');
     expect(markup).not.toContain("Approve");
+  });
+});
+
+describe("CommandPalette dropped file context", () => {
+  test("creates read-only context for a dropped file reference", () => {
+    const context = createDroppedFileContext(["~/Downloads/report.pdf"]);
+
+    expect(context?.selectedFiles).toEqual(["~/Downloads/report.pdf"]);
+    expect(context?.capabilities).toEqual(["file.read"]);
+    expect(context?.allowedFileScopes).toEqual(["~/Downloads/**"]);
+    expect(context?.captureNotes?.[0]).toContain("file contents were not read");
+  });
+
+  test("does not create context when no file is attached", () => {
+    expect(createDroppedFileContext([])).toBeUndefined();
   });
 });
 

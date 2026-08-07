@@ -42,6 +42,7 @@
 - [x] desktop preview registry 도입 및 approval/execution gate 테스트 추가
 - [x] native preview registry 도입 및 `previewId` 기반 execute gate 추가
 - [x] native context snapshot contract 및 preview policy 연결 추가
+- [x] desktop dropped file reference context UI 추가
 
 ## Current Verification
 
@@ -84,7 +85,7 @@
 - [ ] native OS adapter 구현
   - [ ] selected text
   - [ ] clipboard preview
-  - [ ] dragged file
+  - [x] dragged file reference UI
   - [ ] user-selected screenshot
 - [ ] Rust/TypeScript command-preview policy unification 방향 결정
   - [ ] generated schema

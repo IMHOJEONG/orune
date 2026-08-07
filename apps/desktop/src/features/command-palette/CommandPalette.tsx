@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import type { CommandContextSnapshot } from "@orune/shared";
 import {
   approveCommandPreview,
   createBlockedCommandPreview,
@@ -22,6 +23,8 @@ export function CommandPalette({ shortcutSignal }: CommandPaletteProps) {
   const [instruction, setInstruction] = useState("");
   const [status, setStatus] = useState("Waiting for a Moment");
   const [preview, setPreview] = useState<DesktopCommandPreview | null>(null);
+  const [droppedFiles, setDroppedFiles] = useState<string[]>([]);
+  const [isDragActive, setIsDragActive] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const instructionRef = useRef<HTMLTextAreaElement>(null);
 
@@ -49,7 +52,10 @@ export function CommandPalette({ shortcutSignal }: CommandPaletteProps) {
     setStatus("Creating command preview");
 
     try {
-      const nextPreview = await requestCommandPreview(instruction);
+      const nextPreview = await requestCommandPreview(
+        instruction,
+        createDroppedFileContext(droppedFiles),
+      );
       setPreview(nextPreview);
       setStatus(getPreviewStatus(nextPreview));
     } catch (error) {
@@ -94,7 +100,33 @@ export function CommandPalette({ shortcutSignal }: CommandPaletteProps) {
   }
 
   return (
-    <div className="command-palette">
+    <div
+      className={`command-palette ${isDragActive ? "is-drag-active" : ""}`}
+      onDragOver={(event) => {
+        event.preventDefault();
+        setIsDragActive(true);
+      }}
+      onDragLeave={(event) => {
+        if (event.currentTarget.contains(event.relatedTarget as Node | null)) {
+          return;
+        }
+
+        setIsDragActive(false);
+      }}
+      onDrop={(event) => {
+        event.preventDefault();
+        setIsDragActive(false);
+        const nextFiles = normalizeDroppedFiles(event.dataTransfer.files);
+
+        if (!nextFiles.length) {
+          return;
+        }
+
+        setDroppedFiles(nextFiles);
+        setPreview(null);
+        setStatus(`${nextFiles.length} file context attached`);
+      }}
+    >
       <div className="command-header">
         <span className="scope-dot" aria-hidden="true" />
         <span>Orune</span>
@@ -113,6 +145,29 @@ export function CommandPalette({ shortcutSignal }: CommandPaletteProps) {
         }}
       />
 
+      {droppedFiles.length ? (
+        <div className="context-strip" aria-label="Attached file context">
+          <span>Context</span>
+          <ul>
+            {droppedFiles.map((file) => (
+              <li key={file}>{formatFileReference(file)}</li>
+            ))}
+          </ul>
+          <button
+            type="button"
+            className="context-clear"
+            onClick={() => {
+              setDroppedFiles([]);
+              setPreview(null);
+              setStatus("Waiting for a Moment");
+            }}
+            aria-label="Clear attached file context"
+          >
+            Clear
+          </button>
+        </div>
+      ) : null}
+
       {preview ? (
         <PreviewPanel
           preview={preview}
@@ -129,6 +184,60 @@ export function CommandPalette({ shortcutSignal }: CommandPaletteProps) {
       </div>
     </div>
   );
+}
+
+export function createDroppedFileContext(
+  selectedFiles: string[],
+): CommandContextSnapshot | undefined {
+  if (!selectedFiles.length) {
+    return undefined;
+  }
+
+  return {
+    selectedFiles,
+    capabilities: ["file.read"],
+    allowedFileScopes: selectedFiles.map((file) => `${getDirectory(file)}/**`),
+    captureNotes: [
+      "User-dropped file references only; file contents were not read.",
+    ],
+  };
+}
+
+function normalizeDroppedFiles(files: FileList) {
+  return Array.from(files)
+    .map(normalizeDroppedFile)
+    .filter((file) => file.length > 0)
+    .slice(0, 1);
+}
+
+function normalizeDroppedFile(file: File) {
+  const candidate = file as File & {
+    path?: string;
+    webkitRelativePath?: string;
+  };
+  const path = candidate.path || candidate.webkitRelativePath;
+
+  if (path) {
+    return path;
+  }
+
+  return `~/Downloads/${file.name}`;
+}
+
+function getDirectory(path: string) {
+  const normalized = path.replace(/\/+$/, "");
+  const index = normalized.lastIndexOf("/");
+
+  if (index <= 0) {
+    return normalized || ".";
+  }
+
+  return normalized.slice(0, index);
+}
+
+function formatFileReference(path: string) {
+  const normalized = path.replace(/\/+$/, "");
+  return normalized.slice(normalized.lastIndexOf("/") + 1) || normalized;
 }
 
 type PreviewPanelProps = {

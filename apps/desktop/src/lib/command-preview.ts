@@ -15,11 +15,12 @@ export type { DesktopCommandPreview } from "./preview-registry";
 
 export async function requestCommandPreview(
   instruction: string,
+  contextOverride?: CommandContextSnapshot,
 ): Promise<DesktopCommandPreview> {
   if (!isTauriRuntime()) {
     const result = previewCommand({
       instruction,
-      context: createBrowserPreviewContext(instruction),
+      context: createBrowserPreviewContext(instruction, contextOverride),
     }).preview;
 
     return createPreviewRecord(result);
@@ -27,7 +28,10 @@ export async function requestCommandPreview(
 
   const response = await invokeOrune<unknown>("preview_command", {
     instruction,
-    context: await captureNativeContext(),
+    context: mergePreviewContexts(
+      await captureNativeContext(),
+      contextOverride,
+    ),
   });
 
   if (isCommandPreviewRecord(response)) {
@@ -144,7 +148,10 @@ export async function executeCommandPreview(
   }
 }
 
-function createBrowserPreviewContext(instruction: string): PreviewContext {
+function createBrowserPreviewContext(
+  instruction: string,
+  contextOverride?: CommandContextSnapshot,
+): PreviewContext {
   const lower = instruction.toLowerCase();
   const mentionsFile =
     lower.includes("file") ||
@@ -152,23 +159,48 @@ function createBrowserPreviewContext(instruction: string): PreviewContext {
     lower.includes("rename") ||
     lower.includes("upload");
 
+  return mergePreviewContexts(
+    {
+      selectedText: "Selected text preview",
+      clipboardPreview: "Clipboard preview",
+      selectedFiles: mentionsFile ? ["~/Downloads/report.pdf"] : undefined,
+      activeApplication: "Browser Preview",
+      screenshotSelected: lower.includes("screenshot"),
+      capabilities: [
+        "clipboard.read",
+        "clipboard.write",
+        "file.read",
+        "file.write",
+        "screen.capture.user-selected",
+        "notification.send",
+        "external.write",
+      ],
+      allowedFileScopes: ["~/Downloads/**"],
+    },
+    contextOverride,
+  );
+}
+
+function mergePreviewContexts(
+  base: CommandContextSnapshot | undefined,
+  override: CommandContextSnapshot | undefined,
+): PreviewContext {
   return {
-    selectedText: "Selected text preview",
-    clipboardPreview: "Clipboard preview",
-    selectedFiles: mentionsFile ? ["~/Downloads/report.pdf"] : undefined,
-    activeApplication: "Browser Preview",
-    screenshotSelected: lower.includes("screenshot"),
-    capabilities: [
-      "clipboard.read",
-      "clipboard.write",
-      "file.read",
-      "file.write",
-      "screen.capture.user-selected",
-      "notification.send",
-      "external.write",
-    ],
-    allowedFileScopes: ["~/Downloads/**"],
+    ...base,
+    ...override,
+    selectedFiles: override?.selectedFiles ?? base?.selectedFiles,
+    capabilities: mergeUnique(base?.capabilities, override?.capabilities),
+    allowedFileScopes: mergeUnique(
+      base?.allowedFileScopes,
+      override?.allowedFileScopes,
+    ),
+    captureNotes: mergeUnique(base?.captureNotes, override?.captureNotes),
   };
+}
+
+function mergeUnique<T>(base?: T[], override?: T[]) {
+  const merged = [...(base ?? []), ...(override ?? [])];
+  return merged.length ? [...new Set(merged)] : undefined;
 }
 
 function isPreviewContext(value: unknown): value is CommandContextSnapshot {

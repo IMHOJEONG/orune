@@ -7,6 +7,13 @@
   box-shadow: 0 24px 72px rgb(0 0 0 / 38%);
 }
 
+.command-palette.is-drag-active {
+  border-color: #46d9c6;
+  box-shadow:
+    0 0 0 1px #46d9c6,
+    0 24px 72px rgb(0 0 0 / 38%);
+}
+
 .command-header {
   display: flex;
   align-items: center;
@@ -49,6 +56,50 @@
   justify-content: flex-end;
   padding: 12px;
   border-top: 1px solid #223235;
+}
+
+.context-strip {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-top: 1px solid #223235;
+  color: #b8cfd1;
+  background: #0a1315;
+  font-size: 12px;
+}
+
+.context-strip ul {
+  display: flex;
+  gap: 6px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.context-strip li {
+  max-width: 180px;
+  min-height: 24px;
+  padding: 5px 8px;
+  overflow: hidden;
+  border: 1px solid #2d4447;
+  border-radius: 6px;
+  color: #d9e7e8;
+  background: #132123;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.context-clear {
+  min-height: 28px;
+  padding: 0 10px;
+  border: 1px solid #2d4447;
+  border-radius: 6px;
+  color: #b8cfd1;
+  background: #172426;
+  cursor: pointer;
 }
 
 .command-actions button {

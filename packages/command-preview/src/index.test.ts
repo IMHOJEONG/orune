@@ -34,4 +34,20 @@ describe("production command preview", () => {
     expect(reviewed.preview.allowed).toBe(false);
     expect(reviewed.preview.reason).toContain("outside allowed file scopes");
   });
+
+  test("does not grant write permission from a dropped file read reference", () => {
+    const result = previewCommand({
+      instruction: "Rename this dropped file",
+      context: {
+        selectedFiles: ["~/Downloads/report.pdf"],
+        capabilities: ["file.read"],
+        allowedFileScopes: ["~/Downloads/**"],
+      },
+    });
+
+    expect(result.proposal.command).toBe("rename_file");
+    expect(result.preview.risk).toBe("file-write");
+    expect(result.preview.allowed).toBe(false);
+    expect(result.preview.reason).toContain("missing file.write capability");
+  });
 });
