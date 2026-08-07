@@ -1,0 +1,34 @@
+# Orune Checkpoints
+
+이 폴더는 Orune에서 매 작업마다 반복해서 확인할 검증 체크포인트를 모아둡니다.
+
+목표는 작업 속도를 늦추는 것이 아니라, 하네스/정책/멀티 에이전트 검증을 빠뜨리지 않게 만드는 것입니다.
+
+## 사용 순서
+
+1. [01-before-work.md](./01-before-work.md)를 보고 기준선을 확인한다.
+2. [02-during-work.md](./02-during-work.md)를 보며 구현 중 안전 경계를 점검한다.
+3. [03-after-work.md](./03-after-work.md)를 완료 기준으로 사용한다.
+4. [04-safety-sensitive-work.md](./04-safety-sensitive-work.md)는 policy, capability, approval, execution, OS adapter 변경 시 반드시 추가로 확인한다.
+5. [05-sub-agent-review.md](./05-sub-agent-review.md)는 하위 에이전트 검토를 요청하고 판정할 때 사용한다.
+
+## 최소 완료 기준
+
+의미 있는 변경은 최소한 아래를 만족해야 합니다.
+
+```bash
+git status --short
+bun run check
+```
+
+하네스/정책/command preview/approval/execution/agent routing 변경은 추가로 실행합니다.
+
+```bash
+bun run harness
+```
+
+desktop UI 변경은 추가로 실행합니다.
+
+```bash
+bun run --cwd apps/desktop build
+```

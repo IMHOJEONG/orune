@@ -4,6 +4,8 @@ Orune development should use harness engineering and multi-agent review as the d
 
 The goal is not to move fast around the safety model. The goal is to make every meaningful change pass through the safety model.
 
+For the operational checklist used before, during, and after each task, see [checkpoint](../checkpoint).
+
 ## Required Flow
 
 ```text
