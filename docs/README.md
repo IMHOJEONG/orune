@@ -15,6 +15,8 @@ Orune은 컴퓨터의 현재 맥락을 이해하고, 사용자가 허용한 범�
 - [harness-first-adoption.md](./harness-first-adoption.md): 첫 하네스 도입 기준과 단계
 - [multi-agent.md](./multi-agent.md): 멀티 에이전트 역할과 실행 흐름
 - [shortcuts.md](./shortcuts.md): macOS/Windows 전역 단축키와 Command Palette 진입 흐름
+- [github-strategy.md](./github-strategy.md): GitHub 브랜치, PR, CI, 버전 전략
+- [release.md](./release.md): GitHub Release와 Tauri desktop 배포 runbook
 - [development-workflow.md](./development-workflow.md): 하네스, 테스트, 하위 에이전트 검증을 포함한 개발 운영 규칙
 
 ## Legacy Entry Points

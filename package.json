@@ -16,6 +16,8 @@
     "tauri:build": "bun run --cwd apps/desktop tauri:build",
     "harness": "bun run --cwd packages/harness start",
     "harness:test": "bun run --cwd packages/harness test",
+    "version:bump": "bun run scripts/bump-version.ts",
+    "version:check": "bun run scripts/bump-version.ts --check",
     "check": "bun run --cwd packages/shared check && bun run --cwd packages/shared test && bun run --cwd apps/desktop check && bun run --cwd apps/desktop test && bun run --cwd packages/command-preview check && bun run --cwd packages/command-preview test && bun run --cwd packages/harness check && bun run --cwd packages/harness test && cargo check --workspace && cargo test --workspace",
     "format": "bun run --cwd apps/desktop format && cargo fmt --all"
   },
