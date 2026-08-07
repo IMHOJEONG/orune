@@ -1,5 +1,9 @@
 import { previewCommand, type PreviewContext } from "@orune/command-preview";
-import type { CommandContextSnapshot, CommandPreview } from "@orune/shared";
+import type {
+  CommandContextSnapshot,
+  CommandExecutionResult,
+  CommandPreview,
+} from "@orune/shared";
 import {
   approvePreviewRecord,
   createPreviewRecord,
@@ -12,6 +16,8 @@ import {
 import { invokeOrune, isTauriRuntime } from "./tauri";
 
 export type { DesktopCommandPreview } from "./preview-registry";
+
+const executionIdempotencyKeys = new Map<string, string>();
 
 export async function requestCommandPreview(
   instruction: string,
@@ -133,12 +139,27 @@ export async function executeCommandPreview(
   }
 
   try {
-    await invokeOrune("execute_command", {
+    const response = await invokeOrune<unknown>("run_command_execution", {
       previewId,
       instruction,
+      idempotencyKey: getExecutionIdempotencyKey(previewId),
     });
+    const execution = isCommandExecutionResult(response) ? response : undefined;
+    const staged = stagePreviewExecution(previewId, instruction);
 
-    return stagePreviewExecution(previewId, instruction);
+    if (!execution) {
+      return {
+        ...staged,
+        ok: false,
+        reason: "Native run_command_execution returned an invalid result.",
+      };
+    }
+
+    return {
+      ...staged,
+      ok: staged.ok && execution.actualStatus === "executed",
+      reason: execution.reason,
+    };
   } catch (error) {
     return {
       ok: false,
@@ -146,6 +167,19 @@ export async function executeCommandPreview(
       preview: getPreviewRecord(previewId),
     };
   }
+}
+
+function getExecutionIdempotencyKey(previewId: string) {
+  const existing = executionIdempotencyKeys.get(previewId);
+
+  if (existing) {
+    return existing;
+  }
+
+  const next =
+    globalThis.crypto?.randomUUID?.() ?? `execution-${previewId}-${Date.now()}`;
+  executionIdempotencyKeys.set(previewId, next);
+  return next;
 }
 
 function createBrowserPreviewContext(
@@ -248,6 +282,25 @@ function isCommandPreviewRecord(
     typeof candidate.createdAt === "string" &&
     typeof candidate.expiresAt === "string" &&
     typeof candidate.executionStatus === "string"
+  );
+}
+
+function isCommandExecutionResult(
+  value: unknown,
+): value is CommandExecutionResult {
+  if (!value || typeof value !== "object") {
+    return false;
+  }
+
+  const candidate = value as Partial<CommandExecutionResult>;
+
+  return (
+    candidate.mode === "production" &&
+    candidate.phase === "runtime-adapter" &&
+    typeof candidate.command === "string" &&
+    typeof candidate.status === "string" &&
+    typeof candidate.wouldExecute === "boolean" &&
+    typeof candidate.reason === "string"
   );
 }
 

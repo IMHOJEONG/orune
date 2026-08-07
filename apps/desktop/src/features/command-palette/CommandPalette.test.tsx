@@ -93,18 +93,18 @@ describe("CommandPalette preview actions", () => {
     expect(markup).not.toContain("Execute Approved");
   });
 
-  test("renders disabled execute-ready affordance for previews that do not require approval", () => {
+  test("renders run action for previews that do not require approval", () => {
     const markup = renderPreviewActions(
       preview({
-        command: "summarize_selected_text",
+        command: "send_notification",
         risk: "read-free",
         requiresApproval: false,
         executionStatus: "previewed",
       }),
     );
 
-    expect(markup).toContain("Execute Ready");
-    expect(markup).toContain('disabled=""');
+    expect(markup).toContain("Run Preview");
+    expect(markup).not.toContain('disabled=""');
     expect(markup).not.toContain("Approve");
   });
 });

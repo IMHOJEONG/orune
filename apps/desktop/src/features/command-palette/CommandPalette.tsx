@@ -129,7 +129,7 @@ export function CommandPalette({
   }
 
   async function stageApprovedExecution() {
-    if (!preview || !isApprovedPreview(preview)) {
+    if (!preview || !canExecutePreview(preview)) {
       return;
     }
 
@@ -650,9 +650,20 @@ export function PreviewActions({
 
   return (
     <div className="preview-actions">
-      <button type="button" className="secondary-action" disabled>
-        Execute Ready
-      </button>
+      {preview.executionStatus === "execute-ready" ? (
+        <button type="button" className="secondary-action" disabled>
+          Execution Complete
+        </button>
+      ) : (
+        <button
+          type="button"
+          className="secondary-action"
+          onClick={onStageApprovedExecution}
+          aria-label={`Run preview ${preview.previewId}`}
+        >
+          Run Preview
+        </button>
+      )}
     </div>
   );
 }
@@ -682,18 +693,30 @@ function getExecutionLabel(
   }
 
   if (preview.executionStatus === "execute-ready") {
-    return "Staged, not wired";
+    return "Executed or staged";
   }
 
   if (preview.requiresApproval) {
     return isApproved ? "Approved" : "Awaiting approval";
   }
 
-  return "Ready, not wired";
+  return "Ready to run";
 }
 
 function isApprovedPreview(preview: DesktopCommandPreview) {
   return Boolean(preview.approvedAt && preview.executionStatus === "approved");
+}
+
+function canExecutePreview(preview: DesktopCommandPreview) {
+  if (!preview.allowed || preview.executionStatus === "expired") {
+    return false;
+  }
+
+  if (preview.requiresApproval) {
+    return isApprovedPreview(preview);
+  }
+
+  return preview.executionStatus !== "execute-ready";
 }
 
 function formatPreviewId(previewId: string) {
