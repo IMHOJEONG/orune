@@ -134,6 +134,19 @@ export async function executeCommandPreview(
   previewId: string,
   instruction: string,
 ): Promise<PreviewRegistryResult> {
+  const preview = getPreviewRecord(previewId);
+
+  if (preview && isLocalTextResultCommand(preview.command)) {
+    const staged = stagePreviewExecution(previewId, instruction);
+
+    return staged.ok
+      ? {
+          ...staged,
+          reason: `Text result generated for ${formatPreviewId(previewId)}.`,
+        }
+      : staged;
+  }
+
   if (!isTauriRuntime()) {
     return stagePreviewExecution(previewId, instruction);
   }
@@ -167,6 +180,10 @@ export async function executeCommandPreview(
       preview: getPreviewRecord(previewId),
     };
   }
+}
+
+function isLocalTextResultCommand(command: CommandPreview["command"]) {
+  return command === "transform_text" || command === "summarize_selected_text";
 }
 
 function getExecutionIdempotencyKey(previewId: string) {

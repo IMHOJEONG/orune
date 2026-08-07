@@ -173,6 +173,24 @@ describe("App shortcut flow", () => {
     expect(findButton("Approve")).toBeUndefined();
     expect(findButton("Execute Approved")).toBeUndefined();
   });
+
+  test("renders a text transform result after running a safe preview", async () => {
+    await renderApp();
+
+    const textarea = getInstructionInput();
+
+    await setTextareaValue(textarea, "Rewrite: rough draft text");
+    await clickButton("Preview Act");
+    await waitForText("transform_text");
+    await clickButton("Run Preview");
+    await waitForText("Transform draft");
+
+    const bodyText = getBodyText();
+    expect(bodyText).toContain("Execution Complete");
+    expect(bodyText).toContain("Rough draft text.");
+    expect(bodyText).toContain("Instruction");
+    expect(bodyText).not.toContain("Missing capability");
+  });
 });
 
 async function renderApp() {

@@ -8,6 +8,8 @@ import {
   createDroppedFileContext,
   createScreenshotReferenceContext,
   createSelectedTextPreviewContext,
+  createTextResultAuditEvent,
+  createTextTransformResult,
   PreviewActions,
   readClipboardPreview,
   readExplicitScreenshotReference,
@@ -411,6 +413,81 @@ describe("CommandPalette audit events", () => {
       status: "failed",
       detail: "selection preview",
     });
+  });
+});
+
+describe("CommandPalette text transform results", () => {
+  test("creates a result surface from explicit selected text", () => {
+    const result = createTextTransformResult(
+      preview({
+        command: "transform_text",
+        risk: "read-free",
+      }),
+      "Rewrite selected text clearly",
+      createSelectedTextPreviewContext(" rough draft text "),
+      new Date("2026-08-07T00:00:00Z"),
+    );
+
+    expect(result).toMatchObject({
+      title: "Transform draft",
+      body: "Rough draft text.",
+      sourceKind: "selection",
+      createdAt: "2026-08-07T00:00:00.000Z",
+    });
+  });
+
+  test("summarizes from clipboard preview without requiring raw clipboard storage", () => {
+    const result = createTextTransformResult(
+      preview({
+        command: "summarize_selected_text",
+        risk: "read-free",
+      }),
+      "Summarize clipboard",
+      createClipboardPreviewContext("first point. second point. third point."),
+      new Date("2026-08-07T00:00:00Z"),
+    );
+
+    expect(result?.body).toBe("First point. Second point.");
+    expect(result?.sourceKind).toBe("clipboard");
+  });
+
+  test("does not create result surfaces for non-transform commands", () => {
+    const result = createTextTransformResult(
+      preview({
+        command: "send_notification",
+        risk: "read-free",
+      }),
+      "Notify me when ready",
+      undefined,
+    );
+
+    expect(result).toBeNull();
+  });
+
+  test("records result audit metadata without the generated text", () => {
+    const result = createTextTransformResult(
+      preview({
+        command: "transform_text",
+        risk: "read-free",
+      }),
+      "Rewrite: sensitive private sentence",
+      undefined,
+      new Date("2026-08-07T00:00:00Z"),
+    );
+
+    expect(result).not.toBeNull();
+
+    const event = createTextResultAuditEvent(result!);
+
+    expect(event).toMatchObject({
+      name: "command.result",
+      status: "generated",
+      command: "transform_text",
+      previewId: "preview-test",
+    });
+    expect(event.detail).toContain("text result generated from instruction");
+    expect(event.detail).not.toContain(result!.body);
+    expect(event.detail).not.toContain("sensitive private sentence");
   });
 });
 

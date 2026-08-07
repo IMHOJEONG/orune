@@ -7,7 +7,8 @@ export type AuditEventName =
   | "command.preview"
   | "command.blocked"
   | "command.approve"
-  | "command.execute";
+  | "command.execute"
+  | "command.result";
 
 export type AuditEventStatus =
   | "opened"
@@ -17,6 +18,7 @@ export type AuditEventStatus =
   | "blocked"
   | "approved"
   | "staged"
+  | "generated"
   | "failed";
 
 export type AuditLogEvent = {

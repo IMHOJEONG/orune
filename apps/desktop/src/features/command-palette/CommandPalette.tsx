@@ -27,6 +27,16 @@ export type CommandPalettePreviewState = {
   context: CommandContextSnapshot | undefined;
 };
 
+export type TextTransformResult = {
+  id: string;
+  previewId: string;
+  command: DesktopCommandPreview["command"];
+  title: string;
+  body: string;
+  sourceKind: "selection" | "clipboard" | "instruction";
+  createdAt: string;
+};
+
 export function CommandPalette({
   shortcutSignal,
   onPreviewStateChange,
@@ -43,6 +53,7 @@ export function CommandPalette({
   const [screenshotCapture, setScreenshotCapture] = useState<
     CommandContextSnapshot["screenshotCapture"] | null
   >(null);
+  const [textResult, setTextResult] = useState<TextTransformResult | null>(null);
   const [isDragActive, setIsDragActive] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const instructionRef = useRef<HTMLTextAreaElement>(null);
@@ -89,6 +100,7 @@ export function CommandPalette({
 
     setIsLoading(true);
     setPreview(null);
+    setTextResult(null);
     setStatus("Creating command preview");
 
     try {
@@ -151,6 +163,18 @@ export function CommandPalette({
     }
 
     setStatus(result.reason);
+    if (result.ok && result.preview) {
+      const nextResult = createTextTransformResult(
+        result.preview,
+        instruction,
+        commandContext,
+      );
+      setTextResult(nextResult);
+
+      if (nextResult) {
+        recordAuditEvent(createTextResultAuditEvent(nextResult));
+      }
+    }
     recordAuditEvent({
       name: "command.execute",
       status: result.ok ? "staged" : "failed",
@@ -163,6 +187,7 @@ export function CommandPalette({
 
   async function attachClipboardPreview() {
     setPreview(null);
+    setTextResult(null);
 
     const nextPreview = await readClipboardPreview();
 
@@ -180,6 +205,7 @@ export function CommandPalette({
 
   async function attachSelectedTextPreview() {
     setPreview(null);
+    setTextResult(null);
 
     const nextPreview = await readExplicitSelectedTextPreview(
       instructionRef.current,
@@ -199,6 +225,7 @@ export function CommandPalette({
 
   async function attachScreenshotReference() {
     setPreview(null);
+    setTextResult(null);
 
     const context = await readExplicitScreenshotReference();
 
@@ -259,6 +286,7 @@ export function CommandPalette({
         onChange={(event) => {
           setInstruction(event.target.value);
           setPreview(null);
+          setTextResult(null);
           setStatus("Waiting for a Moment");
         }}
       />
@@ -293,6 +321,7 @@ export function CommandPalette({
               setScreenshotSelected(false);
               setScreenshotCapture(null);
               setPreview(null);
+              setTextResult(null);
               setStatus("Waiting for a Moment");
               recordAuditEvent({
                 name: "context.clear",
@@ -315,6 +344,8 @@ export function CommandPalette({
           onStageApprovedExecution={stageApprovedExecution}
         />
       ) : null}
+
+      {textResult ? <TextResultSurface result={textResult} /> : null}
 
       <div className="command-actions">
         <button
@@ -488,6 +519,49 @@ export function createContextAuditEvent(
   };
 }
 
+export function createTextTransformResult(
+  preview: DesktopCommandPreview,
+  instruction: string,
+  context: CommandContextSnapshot | undefined,
+  now: Date = new Date(),
+): TextTransformResult | null {
+  if (
+    !preview.allowed ||
+    !["transform_text", "summarize_selected_text"].includes(preview.command)
+  ) {
+    return null;
+  }
+
+  const source = getTextResultSource(instruction, context);
+  const body =
+    preview.command === "summarize_selected_text"
+      ? summarizeTextDraft(source.text)
+      : transformTextDraft(instruction, source.text);
+
+  return {
+    id: `result-${preview.previewId}`,
+    previewId: preview.previewId,
+    command: preview.command,
+    title:
+      preview.command === "summarize_selected_text"
+        ? "Summary draft"
+        : "Transform draft",
+    body,
+    sourceKind: source.kind,
+    createdAt: now.toISOString(),
+  };
+}
+
+export function createTextResultAuditEvent(result: TextTransformResult) {
+  return {
+    name: "command.result" as const,
+    status: "generated" as const,
+    command: result.command,
+    previewId: result.previewId,
+    detail: `text result generated from ${result.sourceKind}; ${result.body.length} chars`,
+  };
+}
+
 function mergeCommandContexts(
   ...contexts: Array<CommandContextSnapshot | undefined>
 ): CommandContextSnapshot | undefined {
@@ -631,6 +705,22 @@ function getDirectory(path: string) {
 function formatFileReference(path: string) {
   const normalized = path.replace(/\/+$/, "");
   return normalized.slice(normalized.lastIndexOf("/") + 1) || normalized;
+}
+
+type TextResultSurfaceProps = {
+  result: TextTransformResult;
+};
+
+function TextResultSurface({ result }: TextResultSurfaceProps) {
+  return (
+    <section className="result-panel" aria-label="Text transform result">
+      <div className="result-heading">
+        <span>{result.title}</span>
+        <span className="result-meta">{formatResultMeta(result)}</span>
+      </div>
+      <p className="result-body">{result.body}</p>
+    </section>
+  );
 }
 
 type PreviewPanelProps = {
@@ -809,4 +899,116 @@ function canExecutePreview(preview: DesktopCommandPreview) {
 
 function formatPreviewId(previewId: string) {
   return previewId.slice(0, 8);
+}
+
+function getTextResultSource(
+  instruction: string,
+  context: CommandContextSnapshot | undefined,
+) {
+  const selectedText = normalizeText(context?.selectedText ?? "");
+
+  if (selectedText) {
+    return {
+      kind: "selection" as const,
+      text: selectedText,
+    };
+  }
+
+  const clipboardText = normalizeText(context?.clipboardPreview ?? "");
+
+  if (clipboardText) {
+    return {
+      kind: "clipboard" as const,
+      text: clipboardText,
+    };
+  }
+
+  const inlineText = extractInlineInstructionText(instruction);
+
+  return {
+    kind: "instruction" as const,
+    text: inlineText,
+  };
+}
+
+function transformTextDraft(instruction: string, sourceText: string) {
+  const normalized = normalizeText(sourceText);
+  const lower = instruction.toLowerCase();
+
+  if (!normalized) {
+    return "Attach Selection or Clipboard to generate a richer text result.";
+  }
+
+  if (lower.includes("bullet") || lower.includes("action item")) {
+    return normalized
+      .split(/[.!?]\s+/)
+      .map((sentence) => normalizeSentence(sentence))
+      .filter(Boolean)
+      .slice(0, 5)
+      .map((sentence) => `- ${sentence}`)
+      .join("\n");
+  }
+
+  if (lower.includes("summarize") || lower.includes("summary")) {
+    return summarizeTextDraft(normalized);
+  }
+
+  return normalizeSentence(normalized);
+}
+
+function summarizeTextDraft(sourceText: string) {
+  const normalized = normalizeText(sourceText);
+
+  if (!normalized) {
+    return "Attach Selection or Clipboard to generate a summary draft.";
+  }
+
+  const sentences = normalized
+    .split(/[.!?]\s+/)
+    .map((sentence) => normalizeSentence(sentence))
+    .filter(Boolean);
+
+  if (!sentences.length) {
+    return normalizeSentence(normalized);
+  }
+
+  return sentences.slice(0, 2).join(" ");
+}
+
+function extractInlineInstructionText(instruction: string) {
+  const [, afterColon] = instruction.split(/:(.*)/s);
+
+  if (afterColon) {
+    return normalizeText(afterColon);
+  }
+
+  return normalizeText(instruction);
+}
+
+function normalizeText(value: string) {
+  return value.trim().replace(/\s+/g, " ");
+}
+
+function normalizeSentence(value: string) {
+  const normalized = normalizeText(value);
+
+  if (!normalized) {
+    return "";
+  }
+
+  const first = normalized.charAt(0).toUpperCase();
+  const body = `${first}${normalized.slice(1)}`;
+
+  return /[.!?]$/.test(body) ? body : `${body}.`;
+}
+
+function formatResultMeta(result: TextTransformResult) {
+  const source =
+    result.sourceKind === "selection"
+      ? "Selection"
+      : result.sourceKind === "clipboard"
+        ? "Clipboard"
+        : "Instruction";
+
+  return `${source} · ${formatPreviewId(result.previewId)}`;
 }

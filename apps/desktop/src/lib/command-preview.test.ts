@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { requestCommandPreview } from "./command-preview";
+import { executeCommandPreview, requestCommandPreview } from "./command-preview";
 
 describe("desktop command preview adapter", () => {
   test("blocks clipboard read without explicit clipboard preview context in browser fallback", async () => {
@@ -97,6 +97,19 @@ describe("desktop command preview adapter", () => {
     expect(preview.command).toBe("analyze_user_selected_screenshot");
     expect(preview.risk).toBe("file-read");
     expect(preview.allowed).toBe(true);
+  });
+
+  test("generates local text results without requiring a native OS adapter", async () => {
+    const preview = await requestCommandPreview("Rewrite: rough draft text");
+    const result = await executeCommandPreview(
+      preview.previewId,
+      "Rewrite: rough draft text",
+    );
+
+    expect(preview.command).toBe("transform_text");
+    expect(result.ok).toBe(true);
+    expect(result.reason).toContain("Text result generated");
+    expect(result.preview?.executionStatus).toBe("execute-ready");
   });
 
   test("does not grant write capabilities from screenshot context in browser fallback", async () => {
