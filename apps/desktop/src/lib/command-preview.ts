@@ -18,6 +18,7 @@ import { invokeOrune, isTauriRuntime } from "./tauri";
 export type { DesktopCommandPreview } from "./preview-registry";
 
 const executionIdempotencyKeys = new Map<string, string>();
+const browserClipboardPayloads = new Map<string, string>();
 
 export async function requestCommandPreview(
   instruction: string,
@@ -29,7 +30,10 @@ export async function requestCommandPreview(
       context: createBrowserPreviewContext(instruction, contextOverride),
     }).preview;
 
-    return createPreviewRecord(result);
+    const preview = createPreviewRecord(result);
+    storeBrowserClipboardPayload(preview, contextOverride);
+
+    return preview;
   }
 
   const response = await invokeOrune<unknown>("preview_command", {
@@ -148,7 +152,21 @@ export async function executeCommandPreview(
   }
 
   if (!isTauriRuntime()) {
-    return stagePreviewExecution(previewId, instruction);
+    const staged = stagePreviewExecution(previewId, instruction);
+
+    if (!staged.ok) {
+      if (preview?.command === "copy_to_clipboard") {
+        browserClipboardPayloads.delete(previewId);
+      }
+
+      return staged;
+    }
+
+    if (staged.preview?.command !== "copy_to_clipboard") {
+      return staged;
+    }
+
+    return executeBrowserClipboardWrite(previewId, staged);
   }
 
   try {
@@ -184,6 +202,75 @@ export async function executeCommandPreview(
 
 function isLocalTextResultCommand(command: CommandPreview["command"]) {
   return command === "transform_text" || command === "summarize_selected_text";
+}
+
+function storeBrowserClipboardPayload(
+  preview: DesktopCommandPreview,
+  contextOverride?: CommandContextSnapshot,
+) {
+  if (!preview.allowed || preview.command !== "copy_to_clipboard") {
+    return;
+  }
+
+  const payload = contextOverride?.clipboardPayloadPreview;
+
+  if (!payload?.trim()) {
+    return;
+  }
+
+  browserClipboardPayloads.set(preview.previewId, payload);
+}
+
+async function executeBrowserClipboardWrite(
+  previewId: string,
+  staged: PreviewRegistryResult,
+): Promise<PreviewRegistryResult> {
+  const payload = browserClipboardPayloads.get(previewId);
+
+  if (!payload) {
+    browserClipboardPayloads.delete(previewId);
+
+    return {
+      ...staged,
+      ok: false,
+      reason: "Browser clipboard payload was not available.",
+    };
+  }
+
+  if (!hasBrowserClipboardWrite()) {
+    browserClipboardPayloads.delete(previewId);
+
+    return {
+      ...staged,
+      ok: false,
+      reason: "Browser clipboard adapter is unavailable.",
+    };
+  }
+
+  try {
+    await globalThis.navigator.clipboard.writeText(payload);
+    browserClipboardPayloads.delete(previewId);
+
+    return {
+      ...staged,
+      reason: "copy_to_clipboard executed through the browser clipboard adapter.",
+    };
+  } catch {
+    browserClipboardPayloads.delete(previewId);
+
+    return {
+      ...staged,
+      ok: false,
+      reason: "Browser clipboard write failed.",
+    };
+  }
+}
+
+function hasBrowserClipboardWrite() {
+  return (
+    typeof globalThis.navigator !== "undefined" &&
+    typeof globalThis.navigator.clipboard?.writeText === "function"
+  );
 }
 
 function getExecutionIdempotencyKey(previewId: string) {

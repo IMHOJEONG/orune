@@ -198,12 +198,15 @@ Clipboard read and clipboard write have different boundaries.
 
 `copy_to_clipboard` now has a production adapter. A visible payload preview is required before policy allows the preview, and the serialized production execution request carries only sanitized payload metadata: kind, opaque handle, hash, and byte length. Raw payload text is held only in a native in-memory payload store keyed by the handle. Immediately before `pbcopy`, the runtime verifies handle, kind, hash, and UTF-8 byte length; mismatch or missing payload fails before the OS adapter is called.
 
+Browser development fallback follows the same payload boundary. It keeps the user-confirmed result payload in a module-local transient store keyed by preview id, calls `navigator.clipboard.writeText` only after the preview gate succeeds, and reports completion only after the browser clipboard write resolves. If the browser Clipboard API is unavailable or fails, the UI must show a failure reason instead of `Result copy completed`.
+
 Safe production criteria for clipboard write:
 
 - explicit user command and preview record
 - `clipboard.write` capability present at preview time
 - user-visible payload preview before execution
 - `payloadRef` metadata with handle/hash/length rather than raw text
+- browser fallback uses transient preview-id payload storage and must not put raw payload in the preview record
 - one-shot preview consumption and idempotency retry semantics
 - no automatic clipboard read as part of write execution
 - audit metadata limited to command, risk, preview id, phase, detail code, target ref, and payload hash/length
