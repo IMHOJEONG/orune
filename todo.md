@@ -107,7 +107,7 @@
   - [x] capability off 상태에서 preview policy 차단/표시 테스트를 추가한다.
   - [x] Capability UI가 권한 발급기가 아니라 policy 판정 표시기임을 문서화한다.
 - [ ] Capability UI integration polish
-  - [ ] 실제 DOM keydown/preview 생성 후 PermissionPanel 업데이트 통합 테스트를 추가한다.
+  - [x] 실제 DOM keydown/preview 생성 후 PermissionPanel 업데이트 통합 테스트를 추가한다.
   - [ ] blocked reason에서 missing capability 외 file scope/user-selection 차단을 더 구체적으로 표시한다.
   - [x] command type -> required capability 매핑을 shared/generated contract로 승격해 policy와 UI drift를 줄인다.
   - [x] Rust mirror가 generated `CommandPolicyContract`를 더 직접적으로 검증하도록 확장한다.

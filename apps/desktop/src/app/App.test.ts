@@ -1,5 +1,69 @@
-import { describe, expect, test } from "bun:test";
-import { createShortcutAuditEvent, isCommandPaletteShortcut } from "./App";
+import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { Window } from "happy-dom";
+import React, { act } from "react";
+import type { Root } from "react-dom/client";
+import { App, createShortcutAuditEvent, isCommandPaletteShortcut } from "./App";
+
+let windowRef: Window | undefined;
+let root: Root | undefined;
+let container: HTMLDivElement | undefined;
+let originalGlobalDescriptors: Array<
+  [name: string, descriptor: PropertyDescriptor | undefined]
+> = [];
+
+const domGlobalNames = [
+  "window",
+  "document",
+  "navigator",
+  "HTMLElement",
+  "HTMLButtonElement",
+  "HTMLTextAreaElement",
+  "Event",
+  "InputEvent",
+  "KeyboardEvent",
+  "MouseEvent",
+  "Node",
+  "IS_REACT_ACT_ENVIRONMENT",
+];
+
+beforeEach(() => {
+  windowRef = new Window({
+    url: "http://localhost",
+  });
+  container = windowRef.document.createElement("div") as HTMLDivElement;
+  windowRef.document.body.append(container);
+  originalGlobalDescriptors = domGlobalNames.map((name) => [
+    name,
+    Object.getOwnPropertyDescriptor(globalThis, name),
+  ]);
+
+  installDomGlobal("window", windowRef);
+  installDomGlobal("document", windowRef.document);
+  installDomGlobal("navigator", windowRef.navigator);
+  installDomGlobal("HTMLElement", windowRef.HTMLElement);
+  installDomGlobal("HTMLButtonElement", windowRef.HTMLButtonElement);
+  installDomGlobal("HTMLTextAreaElement", windowRef.HTMLTextAreaElement);
+  installDomGlobal("Event", windowRef.Event);
+  installDomGlobal("InputEvent", windowRef.InputEvent);
+  installDomGlobal("KeyboardEvent", windowRef.KeyboardEvent);
+  installDomGlobal("MouseEvent", windowRef.MouseEvent);
+  installDomGlobal("Node", windowRef.Node);
+  installDomGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+});
+
+afterEach(async () => {
+  if (root) {
+    await act(async () => {
+      root?.unmount();
+    });
+  }
+
+  root = undefined;
+  container = undefined;
+  windowRef = undefined;
+
+  restoreDomGlobals();
+});
 
 describe("App shortcut flow", () => {
   test("accepts the command palette shortcut", () => {
@@ -53,4 +117,165 @@ describe("App shortcut flow", () => {
     expect(JSON.stringify(event)).not.toContain("screenshot");
     expect(JSON.stringify(event)).not.toContain("selectedText");
   });
+
+  test("updates PermissionPanel from a shortcut-triggered preview without auto-attaching context", async () => {
+    await renderApp();
+
+    dispatchShortcut();
+
+    const textarea = getInstructionInput();
+    expect(windowRef?.document.activeElement).toBe(textarea);
+    expect(getBodyText()).toContain("Opened from global shortcut");
+    expect(getBodyText()).toContain("No active preview.");
+    expect(getBodyText()).not.toContain(
+      "Context capability attached before preview.",
+    );
+
+    await setTextareaValue(textarea, "Summarize clipboard");
+    await clickButton("Preview Act");
+    await waitForText("read_clipboard");
+
+    const bodyText = getBodyText();
+    expect(bodyText).toContain("Blocked by policy");
+    expect(bodyText).toContain("missing clipboard.read capability");
+    expect(bodyText).toContain("Capabilities");
+    expect(bodyText).toContain("View only");
+    expect(bodyText).toContain("Read clipboard");
+    expect(bodyText).toContain("Missing");
+    expect(bodyText).not.toContain("Clipboard:");
+    expect(bodyText).not.toContain("Selection:");
+    expect(bodyText).not.toContain("Screenshot: reference");
+    expect(findButton("Approve")).toBeUndefined();
+    expect(findButton("Execute Approved")).toBeUndefined();
+  });
 });
+
+async function renderApp() {
+  if (!container) {
+    throw new Error("DOM test container was not initialized.");
+  }
+
+  await act(async () => {
+    const { createRoot } = await import("react-dom/client");
+    root = createRoot(container);
+    root.render(React.createElement(App));
+  });
+}
+
+function dispatchShortcut() {
+  if (!windowRef) {
+    throw new Error("DOM window was not initialized.");
+  }
+
+  act(() => {
+    windowRef?.dispatchEvent(
+      new windowRef.KeyboardEvent("keydown", {
+        code: "Space",
+        metaKey: true,
+        shiftKey: true,
+        bubbles: true,
+        cancelable: true,
+      }),
+    );
+  });
+}
+
+function getInstructionInput() {
+  const textarea = windowRef?.document.querySelector<HTMLTextAreaElement>(
+    'textarea[aria-label="Command instruction"]',
+  );
+
+  if (!textarea) {
+    throw new Error("Command instruction textarea was not rendered.");
+  }
+
+  return textarea;
+}
+
+async function setTextareaValue(textarea: HTMLTextAreaElement, value: string) {
+  await act(async () => {
+    setNativeTextareaValue(textarea, value);
+    textarea.dispatchEvent(
+      new windowRef!.InputEvent("input", {
+        bubbles: true,
+        inputType: "insertText",
+        data: value,
+      }),
+    );
+    textarea.dispatchEvent(new windowRef!.Event("change", { bubbles: true }));
+  });
+}
+
+async function clickButton(label: string) {
+  const button = findButton(label);
+
+  if (!button) {
+    throw new Error(`Button not found: ${label}`);
+  }
+
+  await act(async () => {
+    button.click();
+    await flushAsync();
+  });
+}
+
+function setNativeTextareaValue(textarea: HTMLTextAreaElement, value: string) {
+  const valueSetter = Object.getOwnPropertyDescriptor(
+    windowRef?.HTMLTextAreaElement.prototype,
+    "value",
+  )?.set;
+
+  if (!valueSetter) {
+    textarea.value = value;
+    return;
+  }
+
+  valueSetter.call(textarea, value);
+}
+
+async function waitForText(text: string) {
+  for (let attempt = 0; attempt < 20; attempt += 1) {
+    await flushAsync();
+
+    if (getBodyText().includes(text)) {
+      return;
+    }
+  }
+
+  throw new Error(`Timed out waiting for text: ${text}`);
+}
+
+async function flushAsync() {
+  await Promise.resolve();
+  await windowRef?.happyDOM.waitUntilComplete();
+}
+
+function findButton(label: string) {
+  return Array.from(windowRef?.document.querySelectorAll("button") ?? []).find(
+    (button) => button.textContent?.trim() === label,
+  );
+}
+
+function getBodyText() {
+  return windowRef?.document.body.textContent ?? "";
+}
+
+function installDomGlobal(name: string, value: unknown) {
+  Object.defineProperty(globalThis, name, {
+    configurable: true,
+    value,
+  });
+}
+
+function restoreDomGlobals() {
+  for (const [name, descriptor] of originalGlobalDescriptors.reverse()) {
+    if (descriptor) {
+      Object.defineProperty(globalThis, name, descriptor);
+      continue;
+    }
+
+    delete (globalThis as Record<string, unknown>)[name];
+  }
+
+  originalGlobalDescriptors = [];
+}
