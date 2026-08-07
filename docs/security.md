@@ -181,6 +181,8 @@ Shortcut entry는 `shortcut.open` metadata만 기록합니다. Shortcut은 Comma
 
 장기 로그에는 민감한 원문 전체를 저장하지 않는 것을 기본으로 합니다. 필요한 경우 해시, provider 이름, risk level, execution status처럼 최소 metadata만 저장합니다. 파일 경로 저장 여부는 별도 설정과 retention 정책을 붙인 뒤 결정합니다.
 
+SQLite 기반 persistent local history는 [Local History](./local-history.md)를 따릅니다. 기본 schema는 `instruction`, prompt/response, preview reason text, clipboard/selected text, screenshot pixels, file path, file content, full context JSON을 저장하지 않습니다. Export도 native storage의 allowlist에 있는 sanitized metadata만 내보냅니다.
+
 ## Capability Display
 
 Desktop PermissionPanel은 현재 context와 preview를 읽는 표시 전용 UI입니다. shared `commandRequiredCapabilities`, 명시적으로 attach된 context capability, 최신 command preview를 기준으로 필요한 capability, attached/missing 상태, approval-required 상태를 보여줍니다.

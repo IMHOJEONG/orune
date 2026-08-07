@@ -54,21 +54,31 @@ PermissionPanel은 이제 shared capability contract, 최신 preview, 명시 att
 
 ### 3. SQLite Local History Schema
 
+Status: done for the schema contract stage.
+
 현재 audit log는 session-local in-memory다. persistent history는 별도 설계가 필요하다.
 
 해야 할 일:
 
-- schema 초안
-- retention 정책
-- 민감정보 저장 금지 기준
-- delete/export strategy
-- migration test strategy
+- schema 초안 완료
+- retention 정책 완료
+- 민감정보 저장 금지 기준 완료
+- delete/export strategy 완료
+- migration test strategy 완료
 
 완료 기준:
 
 - docs/architecture storage section 업데이트
 - docs/security audit log 업데이트
 - migration/test plan
+- native storage schema guard test
+
+배운 점:
+
+- Persistent history는 session audit log보다 더 좁은 저장면이어야 한다.
+- `preview.reason`, `ContextSnapshot`, file path, clipboard/selected text, screenshot pixels는 장기 저장 대상이 아니다.
+- 실제 SQLite runtime을 붙이기 전에도 migration SQL과 export allowlist를 테스트로 고정할 수 있다.
+- History delete는 privacy 관점에서 hard delete가 기본이다.
 
 ### 4. Production Execute Runtime
 

@@ -106,15 +106,15 @@
   - [x] PermissionPanel을 최신 preview 상태 표시 UI로 전환한다.
   - [x] capability off 상태에서 preview policy 차단/표시 테스트를 추가한다.
   - [x] Capability UI가 권한 발급기가 아니라 policy 판정 표시기임을 문서화한다.
-- [ ] Capability UI integration polish
+- [x] Capability UI integration polish
   - [x] 실제 DOM keydown/preview 생성 후 PermissionPanel 업데이트 통합 테스트를 추가한다.
   - [x] blocked reason에서 missing capability 외 file scope/user-selection 차단을 더 구체적으로 표시한다.
   - [x] command type -> required capability 매핑을 shared/generated contract로 승격해 policy와 UI drift를 줄인다.
   - [x] Rust mirror가 generated `CommandPolicyContract`를 더 직접적으로 검증하도록 확장한다.
-- [ ] SQLite 기반 local history schema 설계
-  - [ ] session audit log와 persistent history 경계를 정의한다.
-  - [ ] 민감정보 미저장, retention, export/delete 정책을 문서화한다.
-  - [ ] local history migration/test 전략을 잡는다.
+- [x] SQLite 기반 local history schema 설계
+  - [x] session audit log와 persistent history 경계를 정의한다.
+  - [x] 민감정보 미저장, retention, export/delete 정책을 문서화한다.
+  - [x] local history migration/test 전략을 잡는다.
 - [ ] 실제 execute command runtime 설계
   - [ ] previewId approval gate 이후 command runtime boundary를 정의한다.
   - [ ] dry-run executor와 production executor의 공통 contract를 분리한다.
