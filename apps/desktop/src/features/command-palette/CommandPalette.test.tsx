@@ -10,6 +10,7 @@ import {
   createSelectedTextPreviewContext,
   PreviewActions,
   readClipboardPreview,
+  readExplicitScreenshotReference,
   readExplicitSelectedTextPreview,
   readSelectedTextPreview,
 } from "./CommandPalette";
@@ -286,8 +287,70 @@ describe("CommandPalette screenshot context", () => {
     expect(context?.captureNotes?.[0]).toContain("pixels were not stored");
   });
 
+  test("creates sanitized screenshot metadata without pixel storage", () => {
+    const context = createScreenshotReferenceContext(true, {
+      captured: true,
+      hash: "ref:screenshot-test",
+      byteLength: 2048,
+    });
+
+    expect(context?.screenshotSelected).toBe(true);
+    expect(context?.screenshotCapture).toEqual({
+      captured: true,
+      hash: "ref:screenshot-test",
+      byteLength: 2048,
+    });
+    expect(context?.capabilities).toEqual(["screen.capture.user-selected"]);
+    expect(context?.captureNotes?.[0]).toContain("pixels were discarded");
+    expect(JSON.stringify(context)).not.toContain(".png");
+  });
+
   test("does not create screenshot context when the user did not select one", () => {
     expect(createScreenshotReferenceContext(false)).toBeUndefined();
+  });
+
+  test("falls back to a screenshot reference outside the native runtime", async () => {
+    await expect(readExplicitScreenshotReference()).resolves.toMatchObject({
+      screenshotSelected: true,
+      capabilities: ["screen.capture.user-selected"],
+    });
+  });
+
+  test("uses native screenshot capture metadata in the Tauri runtime", async () => {
+    await expect(
+      readExplicitScreenshotReference(
+        async () => ({
+          screenshotSelected: true,
+          screenshotCapture: {
+            captured: true,
+            hash: "ref:native-screenshot",
+            byteLength: 4096,
+          },
+          capabilities: ["screen.capture.user-selected"],
+        }),
+        () => true,
+      ),
+    ).resolves.toMatchObject({
+      screenshotSelected: true,
+      screenshotCapture: {
+        captured: true,
+        hash: "ref:native-screenshot",
+        byteLength: 4096,
+      },
+      capabilities: ["screen.capture.user-selected"],
+    });
+  });
+
+  test("returns no screenshot context when native capture is cancelled", async () => {
+    await expect(
+      readExplicitScreenshotReference(
+        async () => ({
+          screenshotSelected: false,
+          captureNotes: ["Screenshot context unavailable: screenshot-empty."],
+        }),
+        () => true,
+      ),
+    ).resolves.toBeUndefined();
   });
 
   test("merges screenshot context without adding write capabilities", () => {
@@ -296,9 +359,15 @@ describe("CommandPalette screenshot context", () => {
       "Quarterly revenue notes",
       "rough text",
       true,
+      {
+        captured: true,
+        hash: "ref:screenshot-test",
+        byteLength: 2048,
+      },
     );
 
     expect(context?.screenshotSelected).toBe(true);
+    expect(context?.screenshotCapture?.hash).toBe("ref:screenshot-test");
     expect(context?.capabilities).toEqual([
       "file.read",
       "clipboard.read",

@@ -243,8 +243,8 @@ export const commandAdapterContracts = {
   analyze_user_selected_screenshot: {
     adapterKind: "macos-screenshot",
     effectKind: "context-read",
-    supportState: "planned",
-    productionSupported: false,
+    supportState: "production",
+    productionSupported: true,
     fakeRuntimeSupported: false,
     requiresOneShotApproval: false,
     requiresUserSelectedTarget: true,

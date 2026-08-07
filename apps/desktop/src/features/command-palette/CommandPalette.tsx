@@ -40,6 +40,9 @@ export function CommandPalette({
     null,
   );
   const [screenshotSelected, setScreenshotSelected] = useState(false);
+  const [screenshotCapture, setScreenshotCapture] = useState<
+    CommandContextSnapshot["screenshotCapture"] | null
+  >(null);
   const [isDragActive, setIsDragActive] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const instructionRef = useRef<HTMLTextAreaElement>(null);
@@ -53,8 +56,15 @@ export function CommandPalette({
         clipboardPreview,
         selectedTextPreview,
         screenshotSelected,
+        screenshotCapture,
       ),
-    [droppedFiles, clipboardPreview, selectedTextPreview, screenshotSelected],
+    [
+      droppedFiles,
+      clipboardPreview,
+      selectedTextPreview,
+      screenshotSelected,
+      screenshotCapture,
+    ],
   );
   const placeholder = useMemo(
     () => exampleCommands[Math.floor(Math.random() * exampleCommands.length)],
@@ -187,9 +197,21 @@ export function CommandPalette({
     recordAuditEvent(createContextAuditEvent("selection preview"));
   }
 
-  function attachScreenshotReference() {
+  async function attachScreenshotReference() {
     setPreview(null);
-    setScreenshotSelected(true);
+
+    const context = await readExplicitScreenshotReference();
+
+    if (!context) {
+      setScreenshotSelected(false);
+      setScreenshotCapture(null);
+      setStatus("Screenshot context unavailable");
+      recordAuditEvent(createContextAuditEvent("screenshot reference", "failed"));
+      return;
+    }
+
+    setScreenshotSelected(Boolean(context.screenshotSelected));
+    setScreenshotCapture(context.screenshotCapture ?? null);
     setStatus("Screenshot reference attached");
     recordAuditEvent(createContextAuditEvent("screenshot reference"));
   }
@@ -269,6 +291,7 @@ export function CommandPalette({
               setClipboardPreview(null);
               setSelectedTextPreview(null);
               setScreenshotSelected(false);
+              setScreenshotCapture(null);
               setPreview(null);
               setStatus("Waiting for a Moment");
               recordAuditEvent({
@@ -328,12 +351,13 @@ export function createCommandContext(
   clipboardPreview: string | null,
   selectedTextPreview: string | null = null,
   screenshotSelected = false,
+  screenshotCapture: CommandContextSnapshot["screenshotCapture"] | null = null,
 ): CommandContextSnapshot | undefined {
   return mergeCommandContexts(
     createDroppedFileContext(selectedFiles),
     createClipboardPreviewContext(clipboardPreview),
     createSelectedTextPreviewContext(selectedTextPreview),
-    createScreenshotReferenceContext(screenshotSelected),
+    createScreenshotReferenceContext(screenshotSelected, screenshotCapture),
   );
 }
 
@@ -413,6 +437,7 @@ export async function readExplicitSelectedTextPreview(
 
 export function createScreenshotReferenceContext(
   screenshotSelected: boolean,
+  screenshotCapture: CommandContextSnapshot["screenshotCapture"] | null = null,
 ): CommandContextSnapshot | undefined {
   if (!screenshotSelected) {
     return undefined;
@@ -420,11 +445,36 @@ export function createScreenshotReferenceContext(
 
   return {
     screenshotSelected: true,
+    screenshotCapture: screenshotCapture ?? undefined,
     capabilities: ["screen.capture.user-selected"],
     captureNotes: [
-      "User-selected screenshot reference only; screenshot pixels were not stored.",
+      screenshotCapture?.captured
+        ? "User-selected screenshot captured; pixels were discarded after sanitized metadata was recorded."
+        : "User-selected screenshot reference only; screenshot pixels were not stored.",
     ],
   };
+}
+
+export async function readExplicitScreenshotReference(
+  nativeCapture: () => Promise<CommandContextSnapshot> = () =>
+    invokeOrune<CommandContextSnapshot>("capture_screenshot_reference"),
+  runtimeAvailable = isTauriRuntime,
+) {
+  if (!runtimeAvailable()) {
+    return createScreenshotReferenceContext(true);
+  }
+
+  try {
+    const response = await nativeCapture();
+
+    if (response.screenshotSelected && response.screenshotCapture?.captured) {
+      return createScreenshotReferenceContext(true, response.screenshotCapture);
+    }
+  } catch {
+    return undefined;
+  }
+
+  return undefined;
 }
 
 export function createContextAuditEvent(

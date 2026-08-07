@@ -153,12 +153,14 @@ describe("command preview generated schema", () => {
     expect(productionSupportedCommands).toEqual([
       "copy_to_clipboard",
       "summarize_selected_text",
+      "analyze_user_selected_screenshot",
       "send_notification",
     ]);
     expect(fakeCommands).toEqual(["rename_file", "create_file"]);
     expect(productionCommands).toEqual([
       "copy_to_clipboard",
       "summarize_selected_text",
+      "analyze_user_selected_screenshot",
       "send_notification",
     ]);
     expect(

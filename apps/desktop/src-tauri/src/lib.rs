@@ -19,6 +19,7 @@ pub fn run() {
             commands::get_app_status,
             commands::capture_context,
             commands::capture_selected_text,
+            commands::capture_screenshot_reference,
             commands::preview_command,
             commands::approve_command_preview,
             commands::execute_command,

@@ -8,9 +8,18 @@ pub struct ContextSnapshot {
     pub selected_files: Vec<String>,
     pub active_application: Option<String>,
     pub screenshot_selected: bool,
+    pub screenshot_capture: Option<ScreenshotCaptureMetadata>,
     pub capabilities: Vec<String>,
     pub allowed_file_scopes: Vec<String>,
     pub capture_notes: Vec<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ScreenshotCaptureMetadata {
+    pub captured: bool,
+    pub hash: Option<String>,
+    pub byte_length: Option<u64>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -57,6 +66,7 @@ impl ContextSnapshot {
             selected_files: Vec::new(),
             active_application: Some("Orune Desktop".into()),
             screenshot_selected: false,
+            screenshot_capture: None,
             capabilities: vec!["notification.send".into()],
             allowed_file_scopes: Vec::new(),
             capture_notes: vec![

@@ -1,5 +1,5 @@
 use crate::{
-    context::{capture_context_snapshot, ContextSnapshot},
+    context::{capture_context_snapshot, ContextSnapshot, ScreenshotCaptureMetadata},
     os,
     runtime::{
         self, CommandExecutionPayload, CommandExecutionPayloadRef, CommandExecutionRequest,
@@ -127,6 +127,38 @@ pub async fn capture_selected_text() -> ContextSnapshot {
     ContextSnapshot {
         capture_notes: vec![format!(
             "Selected text context unavailable: {}.",
+            result.detail_code
+        )],
+        ..ContextSnapshot::manual()
+    }
+}
+
+#[tauri::command]
+pub async fn capture_screenshot_reference() -> ContextSnapshot {
+    let result = os::capture_user_selected_screenshot_reference();
+
+    if result.actual_status == "captured" {
+        return ContextSnapshot {
+            screenshot_selected: true,
+            screenshot_capture: Some(ScreenshotCaptureMetadata {
+                captured: true,
+                hash: result.hash,
+                byte_length: result.byte_length,
+            }),
+            capabilities: vec![
+                "notification.send".into(),
+                "screen.capture.user-selected".into(),
+            ],
+            capture_notes: vec![
+                "User-selected screenshot was captured through the native adapter; pixels were discarded after sanitized metadata was recorded.".into(),
+            ],
+            ..ContextSnapshot::manual()
+        };
+    }
+
+    ContextSnapshot {
+        capture_notes: vec![format!(
+            "Screenshot context unavailable: {}.",
             result.detail_code
         )],
         ..ContextSnapshot::manual()
@@ -614,13 +646,20 @@ fn target_ref_for_record(
         }),
         "analyze_user_selected_screenshot" => Some(CommandExecutionTargetRef {
             kind: "screenshot",
-            hash: Some(runtime::stable_hash(
-                if record.context.screenshot_selected {
-                    "user-selected"
-                } else {
-                    "not-selected"
-                },
-            )),
+            hash: record
+                .context
+                .screenshot_capture
+                .as_ref()
+                .and_then(|capture| capture.hash.clone())
+                .or_else(|| {
+                    Some(runtime::stable_hash(
+                        if record.context.screenshot_selected {
+                            "user-selected"
+                        } else {
+                            "not-selected"
+                        },
+                    ))
+                }),
         }),
         "read_dragged_file" | "rename_file" | "create_file" => Some(CommandExecutionTargetRef {
             kind: "file",
@@ -770,11 +809,12 @@ fn format_preview_id(preview_id: &str) -> &str {
 mod tests {
     use super::{
         approve_preview_record, build_execution_request, build_preview, capture_context,
-        capture_selected_text, command_contract, create_preview_record, remove_payload_for_tests,
-        run_command_execution, stage_execution, NATIVE_COMMAND_POLICY_COMMANDS,
+        capture_screenshot_reference, capture_selected_text, command_contract,
+        create_preview_record, remove_payload_for_tests, run_command_execution, stage_execution,
+        NATIVE_COMMAND_POLICY_COMMANDS,
     };
     use crate::{
-        context::ContextSnapshot,
+        context::{ContextSnapshot, ScreenshotCaptureMetadata},
         runtime::{
             fake_adapter_call_count_for_tests, reset_runtime_for_tests, runtime_test_lock,
             stable_hash,
@@ -861,6 +901,30 @@ mod tests {
             .iter()
             .any(|note| note.contains("User-triggered selected text preview")));
         assert!(serialized.contains("Selected text from focused app"));
+    }
+
+    #[tokio::test]
+    async fn native_capture_screenshot_returns_sanitized_metadata_only() {
+        let context = capture_screenshot_reference().await;
+        let serialized = serde_json::to_string(&context).expect("context serializes");
+        let capture = context
+            .screenshot_capture
+            .as_ref()
+            .expect("screenshot metadata");
+
+        assert!(context.screenshot_selected);
+        assert!(context
+            .capabilities
+            .contains(&"screen.capture.user-selected".into()));
+        assert!(capture.captured);
+        assert_eq!(capture.hash.as_deref(), Some("ref:screenshot-test"));
+        assert_eq!(capture.byte_length, Some(2048));
+        assert!(context
+            .capture_notes
+            .iter()
+            .any(|note| note.contains("pixels were discarded")));
+        assert!(!serialized.contains(".png"));
+        assert!(!serialized.contains("screencapture"));
     }
 
     #[test]
@@ -1388,6 +1452,7 @@ mod tests {
         selected_files: Option<Vec<String>>,
         active_application: Option<String>,
         screenshot_selected: Option<bool>,
+        screenshot_capture: Option<ScreenshotCaptureMetadata>,
         capabilities: Option<Vec<String>>,
         allowed_file_scopes: Option<Vec<String>>,
         capture_notes: Option<Vec<String>>,
@@ -1410,6 +1475,7 @@ mod tests {
                 selected_files: context.selected_files.unwrap_or_default(),
                 active_application: context.active_application,
                 screenshot_selected: context.screenshot_selected.unwrap_or(false),
+                screenshot_capture: context.screenshot_capture,
                 capabilities: context.capabilities.unwrap_or_default(),
                 allowed_file_scopes: context.allowed_file_scopes.unwrap_or_default(),
                 capture_notes: context.capture_notes.unwrap_or_default(),

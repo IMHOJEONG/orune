@@ -1,10 +1,11 @@
 use serde::{Deserialize, Serialize};
 #[cfg(not(test))]
 use std::{
+    fs,
     io::Write,
     process::{Command, Stdio},
     thread,
-    time::Duration,
+    time::{Duration, SystemTime, UNIX_EPOCH},
 };
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -66,7 +67,7 @@ pub const OS_ADAPTER_COMMAND_DEFINITIONS: &[OsAdapterCommandDefinition] = &[
         target_ref_kind: "screenshot",
         required_capability: Some("screen.capture.user-selected"),
         runtime_phase: "context-capture",
-        implementation_status: "planned",
+        implementation_status: "production",
         requires_preview_gate: false,
         requires_approval_gate: false,
         requires_payload_preview: false,
@@ -241,8 +242,20 @@ pub struct OsContextCaptureResult {
     pub preview: Option<String>,
 }
 
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct OsScreenshotCaptureResult {
+    pub actual_status: &'static str,
+    pub detail_code: &'static str,
+    pub hash: Option<String>,
+    pub byte_length: Option<u64>,
+}
+
 pub fn capture_selected_text_preview() -> OsContextCaptureResult {
     capture_selected_text()
+}
+
+pub fn capture_user_selected_screenshot_reference() -> OsScreenshotCaptureResult {
+    capture_user_selected_screenshot()
 }
 
 pub fn run_real_production_adapter(
@@ -320,6 +333,78 @@ fn capture_selected_text() -> OsContextCaptureResult {
         actual_status: "captured",
         detail_code: "selected-text-captured",
         preview: Some("Selected text from focused app".into()),
+    }
+}
+
+#[cfg(not(test))]
+fn capture_user_selected_screenshot() -> OsScreenshotCaptureResult {
+    if !cfg!(target_os = "macos") {
+        return OsScreenshotCaptureResult {
+            actual_status: "failed",
+            detail_code: "screenshot-platform-unavailable",
+            hash: None,
+            byte_length: None,
+        };
+    }
+
+    let mut path = std::env::temp_dir();
+    let timestamp = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|duration| duration.as_nanos())
+        .unwrap_or_default();
+    path.push(format!("orune-screenshot-{timestamp}.png"));
+
+    let capture_status = Command::new("screencapture")
+        .arg("-i")
+        .arg("-x")
+        .arg(&path)
+        .status();
+
+    if !matches!(capture_status, Ok(status) if status.success()) {
+        let _ = fs::remove_file(&path);
+        return OsScreenshotCaptureResult {
+            actual_status: "failed",
+            detail_code: "screenshot-capture-failed",
+            hash: None,
+            byte_length: None,
+        };
+    }
+
+    let Ok(bytes) = fs::read(&path) else {
+        let _ = fs::remove_file(&path);
+        return OsScreenshotCaptureResult {
+            actual_status: "cancelled",
+            detail_code: "screenshot-empty-or-cancelled",
+            hash: None,
+            byte_length: None,
+        };
+    };
+    let _ = fs::remove_file(&path);
+
+    if bytes.is_empty() {
+        return OsScreenshotCaptureResult {
+            actual_status: "cancelled",
+            detail_code: "screenshot-empty-or-cancelled",
+            hash: None,
+            byte_length: None,
+        };
+    }
+
+    OsScreenshotCaptureResult {
+        actual_status: "captured",
+        detail_code: "screenshot-captured",
+        hash: Some(stable_bytes_hash(&bytes)),
+        byte_length: Some(bytes.len() as u64),
+    }
+}
+
+#[cfg(test)]
+fn capture_user_selected_screenshot() -> OsScreenshotCaptureResult {
+    OsScreenshotCaptureResult {
+        actual_status: "captured",
+        detail_code: "screenshot-captured",
+        hash: Some("ref:screenshot-test".into()),
+        byte_length: Some(2048),
     }
 }
 
@@ -440,6 +525,18 @@ fn truncate_context_preview(value: &str) -> String {
 }
 
 #[cfg(not(test))]
+fn stable_bytes_hash(bytes: &[u8]) -> String {
+    let mut hash = 0xcbf29ce484222325_u64;
+
+    for byte in bytes {
+        hash ^= u64::from(*byte);
+        hash = hash.wrapping_mul(0x100000001b3);
+    }
+
+    format!("ref:{hash:016x}")
+}
+
+#[cfg(not(test))]
 fn send_notification() -> OsAdapterExecutionResult {
     if !cfg!(target_os = "macos") {
         return OsAdapterExecutionResult {
@@ -476,8 +573,9 @@ fn send_notification() -> OsAdapterExecutionResult {
 #[cfg(test)]
 mod tests {
     use super::{
-        capture_selected_text_preview, is_fake_production_supported, is_real_production_supported,
-        production_adapter_definition, run_real_production_adapter, OS_ADAPTER_COMMAND_DEFINITIONS,
+        capture_selected_text_preview, capture_user_selected_screenshot_reference,
+        is_fake_production_supported, is_real_production_supported, production_adapter_definition,
+        run_real_production_adapter, OS_ADAPTER_COMMAND_DEFINITIONS,
     };
     use serde_json::Value;
 
@@ -526,6 +624,28 @@ mod tests {
             result.preview.as_deref(),
             Some("Selected text from focused app")
         );
+    }
+
+    #[test]
+    fn screenshot_context_capture_adapter_is_production_ready() {
+        let definition = OS_ADAPTER_COMMAND_DEFINITIONS
+            .iter()
+            .find(|definition| definition.command == "analyze_user_selected_screenshot")
+            .expect("screenshot adapter definition");
+        let result = capture_user_selected_screenshot_reference();
+
+        assert_eq!(definition.runtime_phase, "context-capture");
+        assert_eq!(definition.implementation_status, "production");
+        assert!(!is_fake_production_supported(
+            "analyze_user_selected_screenshot"
+        ));
+        assert!(!is_real_production_supported(
+            "analyze_user_selected_screenshot"
+        ));
+        assert_eq!(result.actual_status, "captured");
+        assert_eq!(result.detail_code, "screenshot-captured");
+        assert_eq!(result.hash.as_deref(), Some("ref:screenshot-test"));
+        assert_eq!(result.byte_length, Some(2048));
     }
 
     #[test]

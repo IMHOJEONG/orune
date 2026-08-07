@@ -108,6 +108,14 @@ const schema = {
       selectedFiles: stringArraySchema(),
       activeApplication: stringSchema(),
       screenshotSelected: booleanSchema(),
+      screenshotCapture: objectSchema(
+        {
+          captured: booleanSchema(),
+          hash: stringSchema(),
+          byteLength: { type: "integer", minimum: 0 },
+        },
+        ["captured"],
+      ),
       capabilities: arraySchema({ $ref: "#/$defs/CapabilityName" }),
       allowedFileScopes: stringArraySchema(),
       captureNotes: stringArraySchema(),

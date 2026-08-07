@@ -77,6 +77,11 @@ export type CommandContextSnapshot = {
   selectedFiles?: string[];
   activeApplication?: string;
   screenshotSelected?: boolean;
+  screenshotCapture?: {
+    captured: boolean;
+    hash?: string;
+    byteLength?: number;
+  };
   capabilities?: CapabilityName[];
   allowedFileScopes?: string[];
   captureNotes?: string[];
