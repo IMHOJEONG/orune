@@ -8,6 +8,7 @@ import {
   requestCommandPreview,
   type DesktopCommandPreview,
 } from "../../lib/command-preview";
+import { invokeOrune, isTauriRuntime } from "../../lib/tauri";
 
 const exampleCommands = [
   "Rewrite selected text clearly",
@@ -167,10 +168,12 @@ export function CommandPalette({
     recordAuditEvent(createContextAuditEvent("clipboard preview"));
   }
 
-  function attachSelectedTextPreview() {
+  async function attachSelectedTextPreview() {
     setPreview(null);
 
-    const nextPreview = readSelectedTextPreview(instructionRef.current);
+    const nextPreview = await readExplicitSelectedTextPreview(
+      instructionRef.current,
+    );
 
     if (!nextPreview) {
       setSelectedTextPreview(null);
@@ -384,6 +387,28 @@ export function createSelectedTextPreviewContext(
       "User-triggered selected text preview; source text was not automatically captured.",
     ],
   };
+}
+
+export async function readExplicitSelectedTextPreview(
+  source?: TextSelectionSource | null,
+  nativeCapture: () => Promise<CommandContextSnapshot> = () =>
+    invokeOrune<CommandContextSnapshot>("capture_selected_text"),
+  runtimeAvailable = isTauriRuntime,
+) {
+  if (runtimeAvailable()) {
+    try {
+      const response = await nativeCapture();
+      const selectedText = response.selectedText?.trim();
+
+      if (selectedText) {
+        return truncateContextPreview(selectedText);
+      }
+    } catch {
+      return readSelectedTextPreview(source);
+    }
+  }
+
+  return readSelectedTextPreview(source);
 }
 
 export function createScreenshotReferenceContext(

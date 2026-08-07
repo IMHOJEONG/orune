@@ -10,6 +10,7 @@ import {
   createSelectedTextPreviewContext,
   PreviewActions,
   readClipboardPreview,
+  readExplicitSelectedTextPreview,
   readSelectedTextPreview,
 } from "./CommandPalette";
 
@@ -232,6 +233,37 @@ describe("CommandPalette selected text context", () => {
     };
 
     expect(readSelectedTextPreview(source)).toBe("rough");
+  });
+
+  test("falls back to textarea selection outside the native runtime", async () => {
+    const source = {
+      value: "Rewrite this rough paragraph",
+      selectionStart: 13,
+      selectionEnd: 18,
+    };
+
+    await expect(readExplicitSelectedTextPreview(source)).resolves.toBe(
+      "rough",
+    );
+  });
+
+  test("uses native selected text capture in the Tauri runtime", async () => {
+    const source = {
+      value: "Do not use this fallback text",
+      selectionStart: 0,
+      selectionEnd: 6,
+    };
+
+    await expect(
+      readExplicitSelectedTextPreview(
+        source,
+        async () => ({
+          selectedText: "Native selected text",
+          capabilities: ["notification.send"],
+        }),
+        () => true,
+      ),
+    ).resolves.toBe("Native selected text");
   });
 
   test("returns empty selected text preview when nothing is selected", () => {

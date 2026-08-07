@@ -898,10 +898,10 @@
               "const": "context-read"
             },
             "supportState": {
-              "const": "planned"
+              "const": "production"
             },
             "productionSupported": {
-              "const": false
+              "const": true
             },
             "fakeRuntimeSupported": {
               "const": false

@@ -233,8 +233,8 @@ export const commandAdapterContracts = {
   summarize_selected_text: {
     adapterKind: "macos-selected-text",
     effectKind: "context-read",
-    supportState: "planned",
-    productionSupported: false,
+    supportState: "production",
+    productionSupported: true,
     fakeRuntimeSupported: false,
     requiresOneShotApproval: false,
     requiresUserSelectedTarget: true,

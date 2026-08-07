@@ -1,5 +1,6 @@
 use crate::{
     context::{capture_context_snapshot, ContextSnapshot},
+    os,
     runtime::{
         self, CommandExecutionPayload, CommandExecutionPayloadRef, CommandExecutionRequest,
         CommandExecutionResult, CommandExecutionTargetRef,
@@ -107,6 +108,29 @@ pub async fn preview_command(
 #[tauri::command]
 pub async fn capture_context() -> ContextSnapshot {
     capture_context_snapshot()
+}
+
+#[tauri::command]
+pub async fn capture_selected_text() -> ContextSnapshot {
+    let result = os::capture_selected_text_preview();
+
+    if let Some(preview) = result.preview {
+        return ContextSnapshot {
+            selected_text: Some(preview),
+            capture_notes: vec![
+                "User-triggered selected text preview from native adapter; source text was not stored in audit/history.".into(),
+            ],
+            ..ContextSnapshot::manual()
+        };
+    }
+
+    ContextSnapshot {
+        capture_notes: vec![format!(
+            "Selected text context unavailable: {}.",
+            result.detail_code
+        )],
+        ..ContextSnapshot::manual()
+    }
 }
 
 #[tauri::command]
@@ -745,9 +769,9 @@ fn format_preview_id(preview_id: &str) -> &str {
 #[cfg(test)]
 mod tests {
     use super::{
-        approve_preview_record, build_execution_request, build_preview, command_contract,
-        create_preview_record, remove_payload_for_tests, run_command_execution, stage_execution,
-        NATIVE_COMMAND_POLICY_COMMANDS,
+        approve_preview_record, build_execution_request, build_preview, capture_context,
+        capture_selected_text, command_contract, create_preview_record, remove_payload_for_tests,
+        run_command_execution, stage_execution, NATIVE_COMMAND_POLICY_COMMANDS,
     };
     use crate::{
         context::ContextSnapshot,
@@ -809,6 +833,34 @@ mod tests {
                 "{command}"
             );
         }
+    }
+
+    #[tokio::test]
+    async fn native_capture_context_does_not_auto_capture_selected_text() {
+        let context = capture_context().await;
+
+        assert!(context.selected_text.is_none());
+        assert!(context
+            .capture_notes
+            .iter()
+            .any(|note| note.contains("no clipboard, screen, or file content")));
+    }
+
+    #[tokio::test]
+    async fn native_capture_selected_text_returns_explicit_preview_only() {
+        let context = capture_selected_text().await;
+        let serialized = serde_json::to_string(&context).expect("context serializes");
+
+        assert_eq!(
+            context.selected_text.as_deref(),
+            Some("Selected text from focused app")
+        );
+        assert_eq!(context.capabilities, vec!["notification.send"]);
+        assert!(context
+            .capture_notes
+            .iter()
+            .any(|note| note.contains("User-triggered selected text preview")));
+        assert!(serialized.contains("Selected text from focused app"));
     }
 
     #[test]

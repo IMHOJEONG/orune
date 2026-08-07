@@ -3,6 +3,8 @@ use serde::{Deserialize, Serialize};
 use std::{
     io::Write,
     process::{Command, Stdio},
+    thread,
+    time::Duration,
 };
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -50,7 +52,7 @@ pub const OS_ADAPTER_COMMAND_DEFINITIONS: &[OsAdapterCommandDefinition] = &[
         target_ref_kind: "none",
         required_capability: None,
         runtime_phase: "context-capture",
-        implementation_status: "planned",
+        implementation_status: "production",
         requires_preview_gate: false,
         requires_approval_gate: false,
         requires_payload_preview: false,
@@ -232,6 +234,17 @@ pub struct OsAdapterExecutionResult {
     pub detail_code: &'static str,
 }
 
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct OsContextCaptureResult {
+    pub actual_status: &'static str,
+    pub detail_code: &'static str,
+    pub preview: Option<String>,
+}
+
+pub fn capture_selected_text_preview() -> OsContextCaptureResult {
+    capture_selected_text()
+}
+
 pub fn run_real_production_adapter(
     command: &str,
     payload: Option<&str>,
@@ -243,6 +256,70 @@ pub fn run_real_production_adapter(
             actual_status: "adapter-unavailable",
             detail_code: "adapter-unavailable",
         },
+    }
+}
+
+#[cfg(not(test))]
+fn capture_selected_text() -> OsContextCaptureResult {
+    if !cfg!(target_os = "macos") {
+        return OsContextCaptureResult {
+            actual_status: "failed",
+            detail_code: "selected-text-platform-unavailable",
+            preview: None,
+        };
+    }
+
+    let previous_clipboard = match read_clipboard_text() {
+        Ok(value) => value,
+        Err(_) => {
+            return OsContextCaptureResult {
+                actual_status: "failed",
+                detail_code: "selected-text-clipboard-snapshot-failed",
+                preview: None,
+            };
+        }
+    };
+    let copy_status = Command::new("osascript")
+        .arg("-e")
+        .arg(r#"tell application "System Events" to keystroke "c" using command down"#)
+        .status();
+
+    if !matches!(copy_status, Ok(status) if status.success()) {
+        restore_clipboard(&previous_clipboard);
+        return OsContextCaptureResult {
+            actual_status: "failed",
+            detail_code: "selected-text-copy-failed",
+            preview: None,
+        };
+    }
+
+    thread::sleep(Duration::from_millis(120));
+
+    let selected_text = read_clipboard_text().unwrap_or_default();
+    restore_clipboard(&previous_clipboard);
+    let preview = truncate_context_preview(&selected_text);
+
+    if preview.is_empty() {
+        return OsContextCaptureResult {
+            actual_status: "failed",
+            detail_code: "selected-text-empty",
+            preview: None,
+        };
+    }
+
+    OsContextCaptureResult {
+        actual_status: "captured",
+        detail_code: "selected-text-captured",
+        preview: Some(preview),
+    }
+}
+
+#[cfg(test)]
+fn capture_selected_text() -> OsContextCaptureResult {
+    OsContextCaptureResult {
+        actual_status: "captured",
+        detail_code: "selected-text-captured",
+        preview: Some("Selected text from focused app".into()),
     }
 }
 
@@ -316,6 +393,53 @@ fn copy_to_clipboard(payload: Option<&str>) -> OsAdapterExecutionResult {
 }
 
 #[cfg(not(test))]
+fn read_clipboard_text() -> Result<String, String> {
+    let output = Command::new("pbpaste")
+        .output()
+        .map_err(|_| "clipboard-read-failed".to_string())?;
+
+    if !output.status.success() {
+        return Err("clipboard-read-failed".into());
+    }
+
+    Ok(String::from_utf8_lossy(&output.stdout).into_owned())
+}
+
+#[cfg(not(test))]
+fn restore_clipboard(value: &str) {
+    let _ = write_clipboard_text(value);
+}
+
+#[cfg(not(test))]
+fn write_clipboard_text(value: &str) -> Result<(), String> {
+    let mut child = Command::new("pbcopy")
+        .stdin(Stdio::piped())
+        .spawn()
+        .map_err(|_| "clipboard-write-failed".to_string())?;
+    let Some(mut stdin) = child.stdin.take() else {
+        return Err("clipboard-write-failed".into());
+    };
+
+    stdin
+        .write_all(value.as_bytes())
+        .map_err(|_| "clipboard-write-failed".to_string())?;
+    drop(stdin);
+
+    match child.wait() {
+        Ok(status) if status.success() => Ok(()),
+        _ => Err("clipboard-write-failed".into()),
+    }
+}
+
+#[cfg(not(test))]
+fn truncate_context_preview(value: &str) -> String {
+    const MAX_LENGTH: usize = 160;
+    let normalized = value.split_whitespace().collect::<Vec<_>>().join(" ");
+
+    normalized.chars().take(MAX_LENGTH).collect()
+}
+
+#[cfg(not(test))]
 fn send_notification() -> OsAdapterExecutionResult {
     if !cfg!(target_os = "macos") {
         return OsAdapterExecutionResult {
@@ -352,8 +476,8 @@ fn send_notification() -> OsAdapterExecutionResult {
 #[cfg(test)]
 mod tests {
     use super::{
-        is_fake_production_supported, is_real_production_supported, production_adapter_definition,
-        run_real_production_adapter, OS_ADAPTER_COMMAND_DEFINITIONS,
+        capture_selected_text_preview, is_fake_production_supported, is_real_production_supported,
+        production_adapter_definition, run_real_production_adapter, OS_ADAPTER_COMMAND_DEFINITIONS,
     };
     use serde_json::Value;
 
@@ -382,6 +506,26 @@ mod tests {
                 "{command} is context capture, not a fake production effect"
             );
         }
+    }
+
+    #[test]
+    fn selected_text_context_capture_adapter_is_production_ready() {
+        let definition = OS_ADAPTER_COMMAND_DEFINITIONS
+            .iter()
+            .find(|definition| definition.command == "summarize_selected_text")
+            .expect("selected text adapter definition");
+        let result = capture_selected_text_preview();
+
+        assert_eq!(definition.runtime_phase, "context-capture");
+        assert_eq!(definition.implementation_status, "production");
+        assert!(!is_fake_production_supported("summarize_selected_text"));
+        assert!(!is_real_production_supported("summarize_selected_text"));
+        assert_eq!(result.actual_status, "captured");
+        assert_eq!(result.detail_code, "selected-text-captured");
+        assert_eq!(
+            result.preview.as_deref(),
+            Some("Selected text from focused app")
+        );
     }
 
     #[test]
