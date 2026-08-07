@@ -55,6 +55,28 @@
   border-color: #8a3b44;
 }
 
+.blocked-reason {
+  display: grid;
+  gap: 4px;
+  padding: 10px;
+  border: 1px solid #3a272b;
+  border-radius: 6px;
+  background: #160f11;
+}
+
+.blocked-reason span {
+  color: #ffbdc4;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.blocked-reason p {
+  margin: 0;
+  color: #c8d8da;
+  font-size: 12px;
+  line-height: 1.45;
+}
+
 .capability-list {
   display: grid;
   gap: 8px;

@@ -15,6 +15,19 @@ type CapabilityRow = {
   detail: string;
 };
 
+type BlockedReasonKind =
+  | "missing-capability"
+  | "file-scope"
+  | "user-selection"
+  | "safety-policy"
+  | "unknown";
+
+type BlockedReasonDetail = {
+  kind: BlockedReasonKind;
+  label: string;
+  detail: string;
+};
+
 type PermissionPanelProps = {
   preview?: DesktopCommandPreview | null;
   context?: CommandContextSnapshot;
@@ -35,6 +48,7 @@ export function PermissionPanel({
   context,
 }: PermissionPanelProps) {
   const rows = getCapabilityRows(preview, context);
+  const blockedReason = getBlockedReasonDetail(preview);
 
   return (
     <section className="panel permission-panel">
@@ -55,6 +69,16 @@ export function PermissionPanel({
       ) : (
         <p className="muted">No active preview.</p>
       )}
+
+      {blockedReason ? (
+        <div
+          className={`blocked-reason blocked-reason-${blockedReason.kind}`}
+          aria-label="Blocked reason"
+        >
+          <span>{blockedReason.label}</span>
+          <p>{blockedReason.detail}</p>
+        </div>
+      ) : null}
 
       <ul className="capability-list">
         {rows.map((row) => (
@@ -103,6 +127,61 @@ export function getRequiredCapabilities(
   preview?: DesktopCommandPreview | null,
 ): CapabilityName[] {
   return preview ? [...commandRequiredCapabilities[preview.command]] : [];
+}
+
+export function getBlockedReasonDetail(
+  preview?: DesktopCommandPreview | null,
+): BlockedReasonDetail | null {
+  if (!preview || preview.allowed) {
+    return null;
+  }
+
+  const reason = preview.reason.toLowerCase();
+  const missingCapability = getMissingCapabilityFromReason(preview.reason);
+
+  if (missingCapability) {
+    return {
+      kind: "missing-capability",
+      label: "Missing capability",
+      detail: `${formatCapabilityLabel(missingCapability)} must be explicitly attached before this preview can continue.`,
+    };
+  }
+
+  if (
+    reason.includes("outside allowed file scopes") ||
+    reason.includes("missing file target")
+  ) {
+    return {
+      kind: "file-scope",
+      label: "File scope blocked",
+      detail:
+        "The target must come from an explicitly attached file reference inside the allowed scope.",
+    };
+  }
+
+  if (reason.includes("screenshot was not user-selected")) {
+    return {
+      kind: "user-selection",
+      label: "User selection required",
+      detail:
+        "Screenshot analysis requires an explicit user-selected screenshot reference.",
+    };
+  }
+
+  if (preview.risk === "blocked") {
+    return {
+      kind: "safety-policy",
+      label: "Safety policy blocked",
+      detail:
+        "This command is outside the current executable Orune policy surface.",
+    };
+  }
+
+  return {
+    kind: "unknown",
+    label: "Policy blocked",
+    detail: "This preview did not satisfy the current policy requirements.",
+  };
 }
 
 function getCapabilityState(
@@ -159,6 +238,25 @@ function getCapabilityDetail(
   }
 
   return "Attached";
+}
+
+function getMissingCapabilityFromReason(reason: string): CapabilityName | null {
+  const match = reason.match(/missing ([a-z.-]+) capability/i);
+  const candidate = match?.[1];
+
+  if (!candidate || !isCapabilityName(candidate)) {
+    return null;
+  }
+
+  return candidate;
+}
+
+function isCapabilityName(value: string): value is CapabilityName {
+  return capabilityNames.includes(value as CapabilityName);
+}
+
+function formatCapabilityLabel(capability: CapabilityName) {
+  return capabilityLabels[capability];
 }
 
 function getSummaryState(preview: DesktopCommandPreview): CapabilityState {

@@ -138,6 +138,8 @@ describe("App shortcut flow", () => {
     const bodyText = getBodyText();
     expect(bodyText).toContain("Blocked by policy");
     expect(bodyText).toContain("missing clipboard.read capability");
+    expect(bodyText).toContain("Missing capability");
+    expect(bodyText).toContain("Read clipboard must be explicitly attached");
     expect(bodyText).toContain("Capabilities");
     expect(bodyText).toContain("View only");
     expect(bodyText).toContain("Read clipboard");

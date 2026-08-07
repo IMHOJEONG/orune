@@ -108,7 +108,7 @@
   - [x] Capability UI가 권한 발급기가 아니라 policy 판정 표시기임을 문서화한다.
 - [ ] Capability UI integration polish
   - [x] 실제 DOM keydown/preview 생성 후 PermissionPanel 업데이트 통합 테스트를 추가한다.
-  - [ ] blocked reason에서 missing capability 외 file scope/user-selection 차단을 더 구체적으로 표시한다.
+  - [x] blocked reason에서 missing capability 외 file scope/user-selection 차단을 더 구체적으로 표시한다.
   - [x] command type -> required capability 매핑을 shared/generated contract로 승격해 policy와 UI drift를 줄인다.
   - [x] Rust mirror가 generated `CommandPolicyContract`를 더 직접적으로 검증하도록 확장한다.
 - [ ] SQLite 기반 local history schema 설계
@@ -129,6 +129,7 @@
 - native preview registry를 장기적으로 TS contract와 generated schema로 어떻게 동기화할지?
 - approval token은 previewId와 같은 값이어야 하는지, 별도 capability-like token이어야 하는지?
 - command-preview의 source of truth를 TypeScript로 유지할지, Rust/TypeScript 공통 schema로 생성할지?
+- blocked reason detail을 문자열 parsing에서 generated `blockedReasonCode` contract로 승격할지?
 - native context capture는 shortcut trigger 직후에 할지, preview 버튼 클릭 시점에 할지?
 - external-write capability를 `external.write` 하나로 둘지, Slack/email/GitHub 등 세부 scope로 나눌지?
 
