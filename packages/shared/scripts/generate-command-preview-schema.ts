@@ -111,6 +111,7 @@ const schema = {
     CommandContextSnapshot: objectSchema({
       selectedText: stringSchema(),
       clipboardPreview: stringSchema(),
+      clipboardPayloadPreview: stringSchema(),
       selectedFiles: stringArraySchema(),
       activeApplication: stringSchema(),
       screenshotSelected: booleanSchema(),

@@ -274,6 +274,29 @@
   white-space: pre-wrap;
 }
 
+.result-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: flex-end;
+}
+
+.result-action {
+  min-height: 32px;
+  padding: 0 12px;
+  border: 1px solid #2d4447;
+  border-radius: 6px;
+  color: #051012;
+  background: #46d9c6;
+  cursor: pointer;
+}
+
+.result-action:disabled {
+  color: #88a2a5;
+  background: #172426;
+  cursor: not-allowed;
+}
+
 .secondary-action {
   min-height: 34px;
   padding: 0 12px;

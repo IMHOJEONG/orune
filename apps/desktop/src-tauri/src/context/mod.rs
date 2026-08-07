@@ -5,6 +5,7 @@ use serde::{Deserialize, Serialize};
 pub struct ContextSnapshot {
     pub selected_text: Option<String>,
     pub clipboard_preview: Option<String>,
+    pub clipboard_payload_preview: Option<String>,
     pub selected_files: Vec<String>,
     pub active_application: Option<String>,
     pub screenshot_selected: bool,
@@ -72,6 +73,7 @@ impl ContextSnapshot {
         Self {
             selected_text: None,
             clipboard_preview: None,
+            clipboard_payload_preview: None,
             selected_files: Vec::new(),
             active_application: Some("Orune Desktop".into()),
             screenshot_selected: false,

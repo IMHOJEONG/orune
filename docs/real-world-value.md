@@ -25,6 +25,7 @@ Orune의 현실 사용 가치는 단순히 더 많은 command를 붙이는 데�
 - 결과는 command palette의 ephemeral UI state로만 유지한다.
 - `CommandContextSnapshot`, shared preview record, harness trace, persistent history에는 raw result를 넣지 않는다.
 - audit에는 result length, source kind, preview id 같은 metadata만 기록한다.
+- Copy action은 source context를 재사용하지 않고 별도 `clipboardPayloadPreview`로만 실행 payload를 만든다.
 
 ## Recommended Order
 
@@ -38,7 +39,13 @@ Orune의 현실 사용 가치는 단순히 더 많은 command를 붙이는 데�
 
    결과 옆에 사용자가 자연스럽게 기대하는 action을 붙입니다.
 
-   초기 action은 `Copy`와 `Notify`만 열고, `Create file`, `Send externally`는 policy와 approval 흐름이 충분히 검증된 뒤 열어야 합니다.
+   초기 action은 `Copy`와 `Notify`만 엽니다.
+
+   `Copy`는 두 단계입니다. 먼저 사용자가 이 result에 대해 `clipboard.write`를 허용하고, 그 다음 `clipboardPayloadPreview`가 있는 copy preview를 생성해 runtime adapter로 실행합니다.
+
+   `Notify`는 result text를 OS notification으로 보내지 않고, result lifecycle 완료만 알립니다.
+
+   `Create file`, `Send externally`는 policy와 approval 흐름이 충분히 검증된 뒤 열어야 합니다.
 
 3. `Clipboard write capability grant UI`
 
@@ -77,6 +84,8 @@ Result surface는 source context가 아닙니다.
 - persistent local history raw column
 
 결과를 copy, file write, external write에 연결하려면 반드시 별도의 사용자 action이 필요합니다.
+
+`clipboardPayloadPreview`는 source context가 아니라 사용자가 확인한 execution payload preview입니다. 이 필드는 copy 실행에만 사용하며, Inspector와 audit에는 raw payload를 노출하지 않습니다.
 
 ```text
 Result generated

@@ -8,6 +8,9 @@ import {
   createDroppedFileContext,
   createScreenshotReferenceContext,
   createSelectedTextPreviewContext,
+  createResultActionInspectorContext,
+  createResultClipboardPayloadContext,
+  createResultNotificationContext,
   createTextResultAuditEvent,
   createTextTransformResult,
   PreviewActions,
@@ -488,6 +491,35 @@ describe("CommandPalette text transform results", () => {
     expect(event.detail).toContain("text result generated from instruction");
     expect(event.detail).not.toContain(result!.body);
     expect(event.detail).not.toContain("sensitive private sentence");
+  });
+
+  test("creates clipboard payload context without reusing source context fields", () => {
+    const context = createResultClipboardPayloadContext("final result body");
+
+    expect(context.clipboardPayloadPreview).toBe("final result body");
+    expect(context.capabilities).toEqual(["clipboard.write"]);
+    expect(context.selectedText).toBeUndefined();
+    expect(context.clipboardPreview).toBeUndefined();
+    expect(JSON.stringify(context.captureNotes)).toContain(
+      "generated result is not source context",
+    );
+  });
+
+  test("creates result notification context without generated text", () => {
+    const context = createResultNotificationContext();
+
+    expect(context.capabilities).toEqual(["notification.send"]);
+    expect(JSON.stringify(context)).not.toContain("final result body");
+    expect(JSON.stringify(context)).not.toContain("clipboardPayloadPreview");
+  });
+
+  test("creates result action inspector context without payload preview", () => {
+    const context = createResultActionInspectorContext();
+
+    expect(context.capabilities).toEqual(["clipboard.write"]);
+    expect(context.clipboardPayloadPreview).toBeUndefined();
+    expect(context.selectedText).toBeUndefined();
+    expect(context.clipboardPreview).toBeUndefined();
   });
 });
 

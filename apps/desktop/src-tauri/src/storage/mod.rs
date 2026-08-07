@@ -32,6 +32,7 @@ pub const LOCAL_HISTORY_FORBIDDEN_COLUMNS: &[&str] = &[
     "detail",
     "clipboard_text",
     "clipboard_preview",
+    "clipboard_payload_preview",
     "selected_text",
     "screenshot_pixels",
     "file_path",

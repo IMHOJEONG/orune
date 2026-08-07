@@ -54,6 +54,10 @@ export function CommandPalette({
     CommandContextSnapshot["screenshotCapture"] | null
   >(null);
   const [textResult, setTextResult] = useState<TextTransformResult | null>(null);
+  const [resultActionContext, setResultActionContext] = useState<
+    CommandContextSnapshot | undefined
+  >(undefined);
+  const [clipboardWriteGranted, setClipboardWriteGranted] = useState(false);
   const [isDragActive, setIsDragActive] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const instructionRef = useRef<HTMLTextAreaElement>(null);
@@ -64,11 +68,11 @@ export function CommandPalette({
     () =>
       createCommandContext(
         droppedFiles,
-        clipboardPreview,
-        selectedTextPreview,
-        screenshotSelected,
-        screenshotCapture,
-      ),
+      clipboardPreview,
+      selectedTextPreview,
+      screenshotSelected,
+      screenshotCapture,
+    ),
     [
       droppedFiles,
       clipboardPreview,
@@ -76,6 +80,10 @@ export function CommandPalette({
       screenshotSelected,
       screenshotCapture,
     ],
+  );
+  const inspectorContext = useMemo(
+    () => mergeCommandContexts(commandContext, resultActionContext),
+    [commandContext, resultActionContext],
   );
   const placeholder = useMemo(
     () => exampleCommands[Math.floor(Math.random() * exampleCommands.length)],
@@ -92,8 +100,8 @@ export function CommandPalette({
   }, [shortcutSignal]);
 
   useEffect(() => {
-    onPreviewStateChange?.({ preview, context: commandContext });
-  }, [commandContext, onPreviewStateChange, preview]);
+    onPreviewStateChange?.({ preview, context: inspectorContext });
+  }, [inspectorContext, onPreviewStateChange, preview]);
 
   async function previewCommand() {
     if (!canRun) return;
@@ -101,6 +109,8 @@ export function CommandPalette({
     setIsLoading(true);
     setPreview(null);
     setTextResult(null);
+    setResultActionContext(undefined);
+    setClipboardWriteGranted(false);
     setStatus("Creating command preview");
 
     try {
@@ -185,9 +195,136 @@ export function CommandPalette({
     });
   }
 
+  async function copyTextResult() {
+    if (!textResult) {
+      return;
+    }
+
+    if (!clipboardWriteGranted) {
+      setClipboardWriteGranted(true);
+      setResultActionContext(createResultActionInspectorContext());
+      setStatus("Clipboard write granted for this result");
+      recordAuditEvent({
+        name: "command.approve",
+        status: "approved",
+        command: "copy_to_clipboard",
+        risk: "clipboard-write",
+        previewId: textResult.previewId,
+        detail: "clipboard.write granted for result copy",
+      });
+      return;
+    }
+
+    setIsLoading(true);
+    setStatus("Creating result copy preview");
+
+    const copyContext = createResultClipboardPayloadContext(textResult.body);
+    setResultActionContext(createResultActionInspectorContext());
+
+    try {
+      const copyPreview = await requestCommandPreview(
+        "Copy result to clipboard",
+        copyContext,
+      );
+      setPreview(copyPreview);
+      recordPreviewAuditEvent(copyPreview);
+
+      const copyResult = await executeCommandPreview(
+        copyPreview.previewId,
+        "Copy result to clipboard",
+      );
+
+      if (copyResult.preview) {
+        setPreview(copyResult.preview);
+      }
+
+      setStatus(copyResult.ok ? "Result copy completed" : copyResult.reason);
+      recordAuditEvent({
+        name: "command.execute",
+        status: copyResult.ok ? "staged" : "failed",
+        command: copyResult.preview?.command ?? copyPreview.command,
+        risk: copyResult.preview?.risk ?? copyPreview.risk,
+        previewId: copyPreview.previewId,
+        detail: copyResult.ok ? "result copy executed" : "result copy rejected",
+      });
+    } catch (error) {
+      setStatus("Result copy failed");
+      recordAuditEvent({
+        name: "command.execute",
+        status: "failed",
+        command: "copy_to_clipboard",
+        risk: "clipboard-write",
+        previewId: textResult.previewId,
+        detail:
+          error instanceof Error ? error.message : "result copy failed",
+      });
+    } finally {
+      setIsLoading(false);
+    }
+  }
+
+  async function notifyTextResult() {
+    if (!textResult) {
+      return;
+    }
+
+    setIsLoading(true);
+    setStatus("Creating result notification preview");
+
+    const notifyContext = createResultNotificationContext();
+    setResultActionContext(notifyContext);
+
+    try {
+      const notifyPreview = await requestCommandPreview(
+        "Notify me when the result is ready",
+        notifyContext,
+      );
+      setPreview(notifyPreview);
+      recordPreviewAuditEvent(notifyPreview);
+
+      const notifyResult = await executeCommandPreview(
+        notifyPreview.previewId,
+        "Notify me when the result is ready",
+      );
+
+      if (notifyResult.preview) {
+        setPreview(notifyResult.preview);
+      }
+
+      setStatus(
+        notifyResult.ok ? "Result notification sent" : notifyResult.reason,
+      );
+      recordAuditEvent({
+        name: "command.execute",
+        status: notifyResult.ok ? "staged" : "failed",
+        command: notifyResult.preview?.command ?? notifyPreview.command,
+        risk: notifyResult.preview?.risk ?? notifyPreview.risk,
+        previewId: notifyPreview.previewId,
+        detail: notifyResult.ok
+          ? "result notification executed"
+          : "result notification rejected",
+      });
+    } catch (error) {
+      setStatus("Result notification failed");
+      recordAuditEvent({
+        name: "command.execute",
+        status: "failed",
+        command: "send_notification",
+        risk: "read-free",
+        previewId: textResult.previewId,
+        detail:
+          error instanceof Error ? error.message : "result notification failed",
+      });
+    } finally {
+      setIsLoading(false);
+    }
+  }
+
   async function attachClipboardPreview() {
     setPreview(null);
     setTextResult(null);
+    setResultActionContext(undefined);
+    setClipboardWriteGranted(false);
 
     const nextPreview = await readClipboardPreview();
 
@@ -206,6 +343,8 @@ export function CommandPalette({
   async function attachSelectedTextPreview() {
     setPreview(null);
     setTextResult(null);
+    setResultActionContext(undefined);
+    setClipboardWriteGranted(false);
 
     const nextPreview = await readExplicitSelectedTextPreview(
       instructionRef.current,
@@ -226,6 +365,8 @@ export function CommandPalette({
   async function attachScreenshotReference() {
     setPreview(null);
     setTextResult(null);
+    setResultActionContext(undefined);
+    setClipboardWriteGranted(false);
 
     const context = await readExplicitScreenshotReference();
 
@@ -287,6 +428,8 @@ export function CommandPalette({
           setInstruction(event.target.value);
           setPreview(null);
           setTextResult(null);
+          setResultActionContext(undefined);
+          setClipboardWriteGranted(false);
           setStatus("Waiting for a Moment");
         }}
       />
@@ -322,6 +465,8 @@ export function CommandPalette({
               setScreenshotCapture(null);
               setPreview(null);
               setTextResult(null);
+              setResultActionContext(undefined);
+              setClipboardWriteGranted(false);
               setStatus("Waiting for a Moment");
               recordAuditEvent({
                 name: "context.clear",
@@ -345,7 +490,15 @@ export function CommandPalette({
         />
       ) : null}
 
-      {textResult ? <TextResultSurface result={textResult} /> : null}
+      {textResult ? (
+        <TextResultSurface
+          result={textResult}
+          clipboardWriteGranted={clipboardWriteGranted}
+          isBusy={isLoading}
+          onCopy={copyTextResult}
+          onNotify={notifyTextResult}
+        />
+      ) : null}
 
       <div className="command-actions">
         <button
@@ -562,6 +715,36 @@ export function createTextResultAuditEvent(result: TextTransformResult) {
   };
 }
 
+export function createResultClipboardPayloadContext(
+  resultBody: string,
+): CommandContextSnapshot {
+  return {
+    clipboardPayloadPreview: resultBody,
+    capabilities: ["clipboard.write"],
+    captureNotes: [
+      "User-confirmed result payload preview for clipboard write; generated result is not source context.",
+    ],
+  };
+}
+
+export function createResultNotificationContext(): CommandContextSnapshot {
+  return {
+    capabilities: ["notification.send"],
+    captureNotes: [
+      "User-triggered result lifecycle notification; generated result text was not passed to the OS notification adapter.",
+    ],
+  };
+}
+
+export function createResultActionInspectorContext(): CommandContextSnapshot {
+  return {
+    capabilities: ["clipboard.write"],
+    captureNotes: [
+      "Result action capability metadata only; generated result payload is not exposed to the inspector.",
+    ],
+  };
+}
+
 function mergeCommandContexts(
   ...contexts: Array<CommandContextSnapshot | undefined>
 ): CommandContextSnapshot | undefined {
@@ -576,6 +759,8 @@ function mergeCommandContexts(
       ...merged,
       ...context,
       selectedFiles: context.selectedFiles ?? merged.selectedFiles,
+      clipboardPayloadPreview:
+        context.clipboardPayloadPreview ?? merged.clipboardPayloadPreview,
       capabilities: mergeUnique(merged.capabilities, context.capabilities),
       allowedFileScopes: mergeUnique(
         merged.allowedFileScopes,
@@ -709,9 +894,19 @@ function formatFileReference(path: string) {
 
 type TextResultSurfaceProps = {
   result: TextTransformResult;
+  clipboardWriteGranted: boolean;
+  isBusy: boolean;
+  onCopy: () => void;
+  onNotify: () => void;
 };
 
-function TextResultSurface({ result }: TextResultSurfaceProps) {
+function TextResultSurface({
+  result,
+  clipboardWriteGranted,
+  isBusy,
+  onCopy,
+  onNotify,
+}: TextResultSurfaceProps) {
   return (
     <section className="result-panel" aria-label="Text transform result">
       <div className="result-heading">
@@ -719,6 +914,24 @@ function TextResultSurface({ result }: TextResultSurfaceProps) {
         <span className="result-meta">{formatResultMeta(result)}</span>
       </div>
       <p className="result-body">{result.body}</p>
+      <div className="result-actions" aria-label="Result actions">
+        <button
+          type="button"
+          className="result-action"
+          onClick={onCopy}
+          disabled={isBusy}
+        >
+          {clipboardWriteGranted ? "Copy Result" : "Grant Copy"}
+        </button>
+        <button
+          type="button"
+          className="result-action"
+          onClick={onNotify}
+          disabled={isBusy}
+        >
+          Notify
+        </button>
+      </div>
     </section>
   );
 }

@@ -427,15 +427,10 @@ fn validate_clipboard_write_payload(context: &ContextSnapshot) -> Option<String>
     }
 
     if context
-        .selected_text
+        .clipboard_payload_preview
         .as_ref()
         .map(|value| value.trim().is_empty())
         .unwrap_or(true)
-        && context
-            .clipboard_preview
-            .as_ref()
-            .map(|value| value.trim().is_empty())
-            .unwrap_or(true)
     {
         return Some("missing clipboard payload preview".into());
     }
@@ -767,8 +762,9 @@ fn target_ref_for_record(
             kind: "clipboard",
             hash: record
                 .context
-                .clipboard_preview
+                .clipboard_payload_preview
                 .as_ref()
+                .or(record.context.clipboard_preview.as_ref())
                 .map(|value| runtime::stable_hash(value)),
         }),
         "analyze_user_selected_screenshot" => Some(CommandExecutionTargetRef {
@@ -813,9 +809,8 @@ fn payload_ref_for_record(
     match record.command {
         "copy_to_clipboard" => record
             .context
-            .selected_text
+            .clipboard_payload_preview
             .as_ref()
-            .or(record.context.clipboard_preview.as_ref())
             .map(|payload| CommandExecutionPayloadRef {
                 kind: "clipboard-text",
                 handle: Some(payload_handle_for_record(record)),
@@ -845,12 +840,7 @@ fn store_execution_payload_for_record(
         return Ok(());
     }
 
-    let Some(payload) = record
-        .context
-        .selected_text
-        .as_ref()
-        .or(record.context.clipboard_preview.as_ref())
-    else {
+    let Some(payload) = record.context.clipboard_payload_preview.as_ref() else {
         return Ok(());
     };
 
@@ -1374,7 +1364,7 @@ mod tests {
         let _guard = runtime_test_lock();
         reset_runtime_for_tests();
         let context = ContextSnapshot {
-            selected_text: Some("final private summary".into()),
+            clipboard_payload_preview: Some("final private summary".into()),
             capabilities: vec!["clipboard.write".into()],
             ..ContextSnapshot::manual()
         };
@@ -1412,7 +1402,7 @@ mod tests {
         let _guard = runtime_test_lock();
         reset_runtime_for_tests();
         let context = ContextSnapshot {
-            selected_text: Some("ephemeral private summary".into()),
+            clipboard_payload_preview: Some("ephemeral private summary".into()),
             capabilities: vec!["clipboard.write".into()],
             ..ContextSnapshot::manual()
         };
@@ -1474,7 +1464,7 @@ mod tests {
     #[test]
     fn production_execution_request_uses_sanitized_payload_reference() {
         let context = ContextSnapshot {
-            selected_text: Some("final private summary".into()),
+            clipboard_payload_preview: Some("final private summary".into()),
             capabilities: vec!["clipboard.write".into()],
             ..ContextSnapshot::manual()
         };
@@ -1508,6 +1498,20 @@ mod tests {
 
         assert_eq!(preview.command, "copy_to_clipboard");
         assert_eq!(preview.risk, "clipboard-write");
+        assert!(!preview.allowed);
+        assert!(preview.reason.contains("missing clipboard payload preview"));
+    }
+
+    #[test]
+    fn native_selected_text_does_not_satisfy_clipboard_write_payload() {
+        let context = ContextSnapshot {
+            selected_text: Some("source text should not be payload".into()),
+            capabilities: vec!["clipboard.write".into()],
+            ..ContextSnapshot::manual()
+        };
+        let preview = build_preview("Copy result to clipboard".into(), &context);
+
+        assert_eq!(preview.command, "copy_to_clipboard");
         assert!(!preview.allowed);
         assert!(preview.reason.contains("missing clipboard payload preview"));
     }
@@ -1633,6 +1637,7 @@ mod tests {
     struct FixtureContext {
         selected_text: Option<String>,
         clipboard_preview: Option<String>,
+        clipboard_payload_preview: Option<String>,
         selected_files: Option<Vec<String>>,
         active_application: Option<String>,
         screenshot_selected: Option<bool>,
@@ -1657,6 +1662,7 @@ mod tests {
             Self {
                 selected_text: context.selected_text,
                 clipboard_preview: context.clipboard_preview,
+                clipboard_payload_preview: context.clipboard_payload_preview,
                 selected_files: context.selected_files.unwrap_or_default(),
                 active_application: context.active_application,
                 screenshot_selected: context.screenshot_selected.unwrap_or(false),
@@ -1693,7 +1699,7 @@ mod tests {
                 ..ContextSnapshot::manual()
             },
             "copy_to_clipboard" => ContextSnapshot {
-                selected_text: Some("final summary".into()),
+                clipboard_payload_preview: Some("final summary".into()),
                 capabilities: vec!["clipboard.write".into()],
                 ..ContextSnapshot::manual()
             },

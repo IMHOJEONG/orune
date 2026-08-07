@@ -83,6 +83,7 @@ export type CapabilityName = (typeof capabilityNames)[number];
 export type CommandContextSnapshot = {
   selectedText?: string;
   clipboardPreview?: string;
+  clipboardPayloadPreview?: string;
   selectedFiles?: string[];
   activeApplication?: string;
   screenshotSelected?: boolean;

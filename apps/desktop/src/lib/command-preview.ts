@@ -252,6 +252,8 @@ function mergePreviewContexts(
     ...base,
     ...override,
     selectedFiles: override?.selectedFiles ?? base?.selectedFiles,
+    clipboardPayloadPreview:
+      override?.clipboardPayloadPreview ?? base?.clipboardPayloadPreview,
     capabilities: mergeUnique(base?.capabilities, override?.capabilities),
     allowedFileScopes: mergeUnique(
       base?.allowedFileScopes,
@@ -276,6 +278,7 @@ function isPreviewContext(value: unknown): value is CommandContextSnapshot {
   return (
     isOptionalString(candidate.selectedText) &&
     isOptionalString(candidate.clipboardPreview) &&
+    isOptionalString(candidate.clipboardPayloadPreview) &&
     isOptionalString(candidate.activeApplication) &&
     isOptionalBoolean(candidate.screenshotSelected) &&
     isOptionalStringArray(candidate.selectedFiles) &&

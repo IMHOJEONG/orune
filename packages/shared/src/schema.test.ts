@@ -66,6 +66,10 @@ describe("command preview generated schema", () => {
         ?.externalScopes?.items?.$ref,
     ).toBe("#/$defs/ExternalWriteScope");
     expect(
+      commandPreviewSchema.$defs.CommandContextSnapshot.properties
+        ?.clipboardPayloadPreview?.type,
+    ).toBe("string");
+    expect(
       Object.keys(
         commandPreviewSchema.$defs.CommandPolicyContract.properties ?? {},
       ),

@@ -126,8 +126,7 @@ function validateClipboardWritePayload(proposal: CommandProposal) {
   }
 
   if (
-    !proposal.context.selectedText?.trim() &&
-    !proposal.context.clipboardPreview?.trim()
+    !proposal.context.clipboardPayloadPreview?.trim()
   ) {
     return "missing clipboard payload preview";
   }

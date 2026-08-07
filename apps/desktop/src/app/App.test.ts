@@ -189,7 +189,33 @@ describe("App shortcut flow", () => {
     expect(bodyText).toContain("Execution Complete");
     expect(bodyText).toContain("Rough draft text.");
     expect(bodyText).toContain("Instruction");
+    expect(bodyText).toContain("Grant Copy");
+    expect(bodyText).toContain("Notify");
     expect(bodyText).not.toContain("Missing capability");
+  });
+
+  test("copies a generated text result only after clipboard write grant", async () => {
+    await renderApp();
+
+    const textarea = getInstructionInput();
+
+    await setTextareaValue(textarea, "Rewrite: rough draft text");
+    await clickButton("Preview Act");
+    await waitForText("transform_text");
+    await clickButton("Run Preview");
+    await waitForText("Grant Copy");
+
+    await clickButton("Grant Copy");
+    await waitForText("Copy Result");
+    expect(getBodyText()).toContain("Clipboard write granted for this result");
+
+    await clickButton("Copy Result");
+    await waitForText("Result copy completed");
+
+    const bodyText = getBodyText();
+    expect(bodyText).toContain("copy_to_clipboard");
+    expect(bodyText).toContain("Execution Complete");
+    expect(bodyText).not.toContain("missing clipboard payload preview");
   });
 });
 

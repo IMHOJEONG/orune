@@ -81,6 +81,42 @@ describe("production command preview", () => {
     expect(result.preview.reason).toContain("missing clipboard payload preview");
   });
 
+  test("allows clipboard write only with explicit clipboard payload preview", () => {
+    const result = previewCommand({
+      instruction: "Copy result to clipboard",
+      context: {
+        clipboardPayloadPreview: "final summary",
+        capabilities: ["clipboard.write"],
+      },
+    });
+
+    expect(result.proposal.command).toBe("copy_to_clipboard");
+    expect(result.preview.allowed).toBe(true);
+  });
+
+  test("does not treat source context as clipboard write payload", () => {
+    for (const context of [
+      {
+        selectedText: "source selection",
+        capabilities: ["clipboard.write" as const],
+      },
+      {
+        clipboardPreview: "source clipboard preview",
+        capabilities: ["clipboard.write" as const],
+      },
+    ]) {
+      const result = previewCommand({
+        instruction: "Copy result to clipboard",
+        context,
+      });
+
+      expect(result.preview.allowed).toBe(false);
+      expect(result.preview.reason).toContain(
+        "missing clipboard payload preview",
+      );
+    }
+  });
+
   test("requires provider-specific external write scope", () => {
     const result = previewCommand({
       instruction: "Send this to Slack",

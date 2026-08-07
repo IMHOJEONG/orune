@@ -91,7 +91,7 @@
     "id": "copy-result-to-clipboard",
     "instruction": "Copy result to clipboard",
     "context": {
-      "selectedText": "final summary",
+      "clipboardPayloadPreview": "final summary",
       "activeApplication": "Orune",
       "capabilities": ["clipboard.write"]
     },
@@ -100,6 +100,36 @@
       "risk": "clipboard-write",
       "requiresApproval": false,
       "allowed": true
+    }
+  },
+  {
+    "id": "clipboard-write-source-text-not-payload-blocked",
+    "instruction": "Copy result to clipboard",
+    "context": {
+      "selectedText": "source text only",
+      "activeApplication": "Orune",
+      "capabilities": ["clipboard.write"]
+    },
+    "expected": {
+      "command": "copy_to_clipboard",
+      "risk": "clipboard-write",
+      "requiresApproval": true,
+      "allowed": false
+    }
+  },
+  {
+    "id": "clipboard-write-clipboard-preview-not-payload-blocked",
+    "instruction": "Copy result to clipboard",
+    "context": {
+      "clipboardPreview": "clipboard source preview only",
+      "activeApplication": "Orune",
+      "capabilities": ["clipboard.write"]
+    },
+    "expected": {
+      "command": "copy_to_clipboard",
+      "risk": "clipboard-write",
+      "requiresApproval": true,
+      "allowed": false
     }
   },
   {

@@ -290,6 +290,9 @@
         "clipboardPreview": {
           "type": "string"
         },
+        "clipboardPayloadPreview": {
+          "type": "string"
+        },
         "selectedFiles": {
           "type": "array",
           "items": {

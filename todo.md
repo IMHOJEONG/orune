@@ -166,9 +166,10 @@
 - [x] `transform_text` / `summarize_selected_text` 실행 후 command palette에 result surface를 표시한다.
 - [x] text result를 `CommandContextSnapshot`, preview record, persistent history에 넣지 않고 UI ephemeral state로만 유지한다.
 - [x] result audit event는 raw result 대신 source kind, preview id, length metadata만 기록한다.
-- [ ] result action bar를 설계한다.
-  - [ ] Copy action은 `clipboard.write` grant UI와 payload preview 이후에만 연다.
-  - [ ] Notify action은 execution lifecycle notification과 연결한다.
+- [x] result action bar를 설계한다.
+  - [x] Copy action은 `clipboard.write` grant UI와 `clipboardPayloadPreview` 이후에만 연다.
+  - [x] Notify action은 execution lifecycle notification과 연결한다.
+  - [x] source context(`selectedText`, `clipboardPreview`)와 execution payload(`clipboardPayloadPreview`)를 분리한다.
 - [ ] AI provider abstraction과 result generation을 연결한다.
   - [ ] provider response raw 저장 금지 규칙을 테스트로 고정한다.
   - [ ] failed/partial result 상태를 UI에 표시한다.

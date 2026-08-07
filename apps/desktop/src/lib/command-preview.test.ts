@@ -50,6 +50,18 @@ describe("desktop command preview adapter", () => {
     expect(preview.reason).toContain("missing clipboard.write capability");
   });
 
+  test("allows clipboard write from explicit result payload context in browser fallback", async () => {
+    const preview = await requestCommandPreview("Copy result to clipboard", {
+      clipboardPayloadPreview: "Final generated summary",
+      capabilities: ["clipboard.write"],
+      captureNotes: ["User-confirmed result payload preview."],
+    });
+
+    expect(preview.command).toBe("copy_to_clipboard");
+    expect(preview.risk).toBe("clipboard-write");
+    expect(preview.allowed).toBe(true);
+  });
+
   test("does not grant write capabilities from selected text context in browser fallback", async () => {
     const clipboardWritePreview = await requestCommandPreview(
       "Copy result to clipboard",
