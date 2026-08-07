@@ -114,7 +114,7 @@ Status: done for the fake adapter contract stage.
 
 ### 5. OS Adapters
 
-Status: command definition catalog done, actual OS effects not wired.
+Status: command definition catalog done, notification real adapter wired.
 
 actual macOS adapter는 위험 표면이 크다. adapter별로 최소 기능부터 작게 붙인다.
 
@@ -136,3 +136,5 @@ actual macOS adapter는 위험 표면이 크다. adapter별로 최소 기능부�
 - context-capture adapter는 production runtime effect로 취급하지 않는다.
 - `commandPolicyContracts`와 `commandAdapterContracts`는 역할이 다르다. 전자는 gate 요구사항이고, 후자는 실제 adapter 지원 상태다.
 - fake runtime allowlist는 real OS adapter allowlist가 아니다. 이름과 테스트가 이 차이를 드러내야 한다.
+- 첫 real adapter는 notification이다. raw instruction/context를 쓰지 않고 고정 completion notification만 보낸다.
+- 설치 테스트는 `.orune/install/Orune.app` 로컬 복사를 기본으로 하고, `/Applications` 설치는 명시 옵션으로만 수행한다.

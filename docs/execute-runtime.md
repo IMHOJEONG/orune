@@ -106,7 +106,7 @@ Current `execute_command` means "stage execution after registry validation." It 
 The internal boundary is split into:
 
 - `stage_execution`: validates preview registry gates and marks a preview as ready
-- `run_command_execution`: consumes a staged/approved preview through the fake runtime adapter
+- `run_command_execution`: consumes a staged/approved preview through a production adapter; commands without a real adapter may still use an explicit fake adapter while the contract is being proven
 
 The production path is one-shot. Once a preview is consumed by `run_command_execution`, the same `previewId` cannot trigger another adapter effect with a different idempotency key. Retrying with the same idempotency key returns the prior sanitized result and does not call the adapter again. Reusing an idempotency key for a different preview is rejected before the adapter runs.
 
@@ -179,10 +179,12 @@ Current definition status:
 - `copy_to_clipboard`: fake `macos-clipboard` runtime adapter
 - `rename_file`: fake `macos-file` runtime adapter
 - `create_file`: fake `macos-file` runtime adapter
-- `send_notification`: fake `macos-notification` runtime adapter
+- `send_notification`: production `macos-notification` runtime adapter
 - `send_external_message`: unavailable `provider-external` runtime adapter
 
 `send_external_message` stays `adapter-unavailable` until provider-specific scope, destination, payload preview, and revocation rules exist.
+
+`send_notification` is the first real OS effect. It sends a fixed Orune completion notification and does not pass raw instruction text, selected text, clipboard text, file path, screenshot pixels, context JSON, or preview reason text to the OS adapter.
 
 ## Failure Policy
 

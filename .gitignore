@@ -15,6 +15,7 @@ apps/desktop/src-tauri/target/
 .env
 .env.*
 !.env.example
+.orune/
 
 # OS / editor
 .DS_Store

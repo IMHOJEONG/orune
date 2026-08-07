@@ -16,6 +16,39 @@ bun run harness
 
 The harness must pass before any release.
 
+## Local Desktop Install Test
+
+Use this flow before a public release when you want to test the installed macOS app bundle locally.
+
+```bash
+bun run desktop:build:app
+bun run desktop:install:local
+bun run desktop:open:local
+```
+
+This copies the built app to:
+
+```text
+.orune/install/Orune.app
+```
+
+For an Applications install on macOS:
+
+```bash
+bun run desktop:install:applications
+open /Applications/Orune.app
+```
+
+The local install path is ignored by git. `/Applications` installation may require macOS permission depending on the machine.
+
+After opening the installed app, run a manual smoke test:
+
+- open Command Palette
+- preview `Notify me when the summary is ready`
+- execute the approved/ready command path
+- confirm a macOS notification appears
+- confirm History/Audit shows sanitized command metadata only
+
 ## Bump Version
 
 Use a SemVer version without the `v` prefix:

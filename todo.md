@@ -132,10 +132,11 @@
   - [x] adapter catalog를 `planned`, `fake`, `unavailable` 상태로 분리한다.
   - [x] context-capture adapter와 runtime-adapter effect를 분리한다.
   - [x] external-write는 provider-specific scope 전까지 unavailable로 둔다.
+  - [x] notification adapter 구현
+  - [x] 설치 테스트용 local app bundle 복사 스크립트를 추가한다.
   - [ ] actual macOS selected text adapter 구현
   - [ ] actual screenshot pixel capture adapter 구현
   - [ ] clipboard full adapter 구현
-  - [ ] notification adapter 구현
   - [ ] external-write adapter 정책/스코프 설계
 - [ ] 하위 에이전트 검토 결과 후속 정리
   - [x] generated schema P1 지적은 현재 생성물/check/test가 반영된 상태임을 확인한다.
