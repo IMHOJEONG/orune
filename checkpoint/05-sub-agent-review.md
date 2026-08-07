@@ -16,9 +16,9 @@
 ```text
 active reviewers: 0
 assigned reviewers: 0
-imported review prompts: 4
-scope: OS adapter command definition, clipboard adapter safety, and current diff policy review, read-only
-latest result: clipboard diff reviewers timed out and were closed; local check/harness/build/install passed
+imported review prompts: 5
+scope: OS adapter command definition, clipboard adapter safety, current diff policy review, and dynamic clipboard payload safety, read-only
+latest result: dynamic clipboard payload review completed; ephemeral store, payloadRef verification, byte-length mismatch, idempotency, and missing-payload tests were applied
 ```
 
 원칙:

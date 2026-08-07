@@ -140,11 +140,12 @@
     - [x] `read_clipboard`는 production runtime effect가 아니라 explicit context-capture로 둔다.
     - [x] shared/native adapter contract에 payload preview requirement를 반영한다.
     - [x] production request/audit에 raw text 없는 payload hash/length metadata를 반영한다.
+    - [x] native ephemeral payload store와 handle/hash/byte length 검증을 추가한다.
   - [ ] actual macOS selected text adapter 구현
   - [ ] actual screenshot pixel capture adapter 구현
   - [x] clipboard payload preview contract 구현
   - [x] clipboard write real adapter 구현
-  - [ ] dynamic clipboard payload write contract 구현
+  - [x] dynamic clipboard payload write contract 구현
   - [ ] external-write adapter 정책/스코프 설계
 - [ ] 하위 에이전트 검토 결과 후속 정리
   - [x] generated schema P1 지적은 현재 생성물/check/test가 반영된 상태임을 확인한다.

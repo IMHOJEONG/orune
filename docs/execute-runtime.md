@@ -20,17 +20,17 @@ preview_command
 
 `execute_command` is still staging only.
 
-The native runtime also has a fake production path:
+The native runtime also has a production execution path:
 
 ```text
 preview registry gate
 -> run_command_execution(previewId, instruction, idempotencyKey)
 -> sanitized execution request
--> fake production adapter
+-> real or fake command adapter
 -> sanitized execution result + audit metadata
 ```
 
-The fake adapter does not touch the OS. It exists to prove approval-gate ordering, one-shot preview consumption, idempotency-key retry behavior, adapter allowlisting, and sanitized failure metadata before real adapters are wired.
+Real adapters are wired one command at a time. The remaining fake adapters do not touch the OS; they prove approval-gate ordering, one-shot preview consumption, idempotency-key retry behavior, adapter allowlisting, and sanitized failure metadata before their real adapters are wired.
 
 ## Shared Result Contract
 
@@ -194,14 +194,14 @@ Clipboard read and clipboard write have different boundaries.
 
 `read_clipboard` remains a planned context-capture adapter. The desktop UI may attach a short clipboard preview only from an explicit user action. Runtime adapters must not silently recapture clipboard content after preview, approval, or execution.
 
-`copy_to_clipboard` now has a production adapter, but it is intentionally conservative. A visible payload preview is required before policy allows the preview, and the production execution request carries only sanitized payload metadata: kind, hash, and byte length. The first real adapter writes a fixed bounded Orune completion payload through the macOS clipboard primitive. Dynamic user/model payload writes remain a later slice because raw clipboard payload text must not be stored in audit/history by default.
+`copy_to_clipboard` now has a production adapter. A visible payload preview is required before policy allows the preview, and the serialized production execution request carries only sanitized payload metadata: kind, opaque handle, hash, and byte length. Raw payload text is held only in a native in-memory payload store keyed by the handle. Immediately before `pbcopy`, the runtime verifies handle, kind, hash, and UTF-8 byte length; mismatch or missing payload fails before the OS adapter is called.
 
 Safe production criteria for clipboard write:
 
 - explicit user command and preview record
 - `clipboard.write` capability present at preview time
 - user-visible payload preview before execution
-- `payloadRef` metadata with hash/length rather than raw text
+- `payloadRef` metadata with handle/hash/length rather than raw text
 - one-shot preview consumption and idempotency retry semantics
 - no automatic clipboard read as part of write execution
 - audit metadata limited to command, risk, preview id, phase, detail code, target ref, and payload hash/length

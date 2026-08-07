@@ -114,7 +114,7 @@ Status: done for the fake adapter contract stage.
 
 ### 5. OS Adapters
 
-Status: command definition catalog done, notification real adapter wired, clipboard payload metadata and conservative clipboard write adapter wired.
+Status: command definition catalog done, notification real adapter wired, dynamic clipboard payload write wired through an ephemeral native payload store.
 
 actual macOS adapter는 위험 표면이 크다. adapter별로 최소 기능부터 작게 붙인다.
 
@@ -136,8 +136,8 @@ actual macOS adapter는 위험 표면이 크다. adapter별로 최소 기능부�
 - context-capture adapter는 production runtime effect로 취급하지 않는다.
 - `commandPolicyContracts`와 `commandAdapterContracts`는 역할이 다르다. 전자는 gate 요구사항이고, 후자는 실제 adapter 지원 상태다.
 - fake runtime allowlist는 real OS adapter allowlist가 아니다. 이름과 테스트가 이 차이를 드러내야 한다.
-- 첫 real adapters는 notification과 clipboard write다. 둘 다 raw instruction/context/model output을 OS adapter에 넘기지 않고 bounded completion primitive만 수행한다.
+- 첫 real adapters는 notification과 clipboard write다. Notification은 고정 completion primitive만 수행하고, clipboard write는 verified transient payload만 OS adapter로 전달한다.
 - 설치 테스트는 `.orune/install/Orune.app` 로컬 복사를 기본으로 하고, `/Applications` 설치는 명시 옵션으로만 수행한다.
 - clipboard write는 payload preview가 없으면 policy에서 차단한다.
 - clipboard read는 context-capture adapter이며 production runtime effect가 아니다. 사용자의 명시 attach 액션 없이 자동 재캡처하지 않는다.
-- 현재 clipboard write adapter는 payload hash/length metadata, idempotency, raw payload 비저장 audit 정책을 지키면서 고정 completion text만 쓴다. Dynamic payload write는 별도 contract 확장이 필요하다.
+- clipboard write의 raw payload는 serialized execution request, audit, history, harness log에 넣지 않는다. Native in-memory payload store에서 opaque handle로 resolve하고, runtime이 handle/hash/UTF-8 byte length를 검증한 뒤 adapter를 호출한다.
