@@ -1,0 +1,90 @@
+# Real-world Value Roadmap
+
+Orune의 현실 사용 가치는 단순히 더 많은 command를 붙이는 데서 커지지 않습니다.
+
+핵심은 다음 흐름을 사용자가 매일 반복할 수 있게 만드는 것입니다.
+
+```text
+명시적으로 맥락을 붙인다
+-> preview와 policy를 확인한다
+-> 결과를 얻는다
+-> 사용자가 검토한다
+-> 복사, 저장, 알림, 외부 전송 중 하나를 선택한다
+-> audit에는 민감한 원문 대신 metadata만 남긴다
+```
+
+## Current Focus
+
+가장 먼저 집중할 작업은 `AI text transform result surface`입니다.
+
+현재 Orune은 command classification, capability check, approval gate, audit 흐름을 확인하기 좋습니다. 하지만 사용자가 실제로 얻는 산출물이 약하면 앱은 안전성 콘솔에 머물 수 있습니다.
+
+따라서 첫 번째 제품 가치는 다음과 같습니다.
+
+- 선택 텍스트, 클립보드 preview, 직접 입력 instruction을 기반으로 결과 초안을 보여준다.
+- 결과는 command palette의 ephemeral UI state로만 유지한다.
+- `CommandContextSnapshot`, shared preview record, harness trace, persistent history에는 raw result를 넣지 않는다.
+- audit에는 result length, source kind, preview id 같은 metadata만 기록한다.
+
+## Recommended Order
+
+1. `AI text transform result surface`
+
+   `Rewrite selected text clearly`, `Summarize clipboard`, `Make this more polite` 같은 command가 실행된 뒤 결과 영역을 보여줍니다.
+
+   이 단계의 목표는 provider 품질보다 제품 loop를 먼저 닫는 것입니다.
+
+2. `Result action bar`
+
+   결과 옆에 사용자가 자연스럽게 기대하는 action을 붙입니다.
+
+   초기 action은 `Copy`와 `Notify`만 열고, `Create file`, `Send externally`는 policy와 approval 흐름이 충분히 검증된 뒤 열어야 합니다.
+
+3. `Clipboard write capability grant UI`
+
+   결과를 클립보드에 쓰는 기능은 유용하지만, 사용자의 기존 클립보드를 덮어쓰는 실제 OS effect입니다.
+
+   따라서 `clipboard.write` 권한, payload preview, confirmation state가 분리되어야 합니다.
+
+4. `Local history persistence UI`
+
+   세션 audit을 넘어 나중에 다시 볼 수 있는 history가 필요합니다.
+
+   단, history는 command, risk, status, capability, timestamp 중심이어야 하며 raw selection, clipboard, screenshot pixels, file content, model result 전문은 기본 저장하지 않습니다.
+
+5. `Notification lifecycle`
+
+   Notification은 독립 기능이 아니라 실행 생명주기를 알려주는 채널로 봅니다.
+
+   예: 결과 생성 완료, 승인 대기, 실행 실패, 장시간 작업 완료.
+
+6. `First provider integration`
+
+   Slack, email, GitHub 같은 외부 전송은 매력적이지만 가장 보수적으로 열어야 합니다.
+
+   Provider integration은 external-write revoke/delete/export policy, destination selector, payload preview, adapter failure/retry policy가 정리된 뒤 시작합니다.
+
+## Safety Boundary
+
+Result surface는 source context가 아닙니다.
+
+따라서 result를 다음 위치에 넣지 않습니다.
+
+- `CommandContextSnapshot.selectedText`
+- `CommandContextSnapshot.clipboardPreview`
+- `CommandPreviewRecord`
+- harness planner/policy trace input
+- persistent local history raw column
+
+결과를 copy, file write, external write에 연결하려면 반드시 별도의 사용자 action이 필요합니다.
+
+```text
+Result generated
+-> User chooses Copy
+-> Payload preview is shown
+-> clipboard.write is checked
+-> Execution happens through runtime adapter
+-> Sanitized audit is recorded
+```
+
+이 경계를 지키면 Orune은 유용해지면서도 “결과가 생겼다는 이유만으로 쓰기 권한이 열린다”는 위험을 피할 수 있습니다.

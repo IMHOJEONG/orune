@@ -32,6 +32,7 @@
 - [x] desktop UI structured preview card 추가
 - [x] desktop UI previewId mock 및 approval mock flow 추가
 - [x] global shortcut entry flow 초안 추가
+- [x] AI text transform result surface 초안 추가
 - [x] 하네스 엔지니어링 문서 정리
 - [x] 멀티 에이전트 문서 정리
 - [x] development workflow 문서 추가
@@ -159,6 +160,22 @@
   - [x] clipboard read adapter 검토에서 shared contract가 context-capture production과 runtime production을 혼동할 수 있다는 지적을 반영해 `runtimePhase`를 generated contract에 추가한다.
   - [x] `docs/harness.md`, `docs/harness-first-adoption.md`, `docs/multi-agent.md`의 dry-run Executor wording을 현재 구현과 맞춘다.
 
+### P4
+
+- [x] 현실 사용 가치 우선순위를 [docs/real-world-value.md](./docs/real-world-value.md)에 문서화한다.
+- [x] `transform_text` / `summarize_selected_text` 실행 후 command palette에 result surface를 표시한다.
+- [x] text result를 `CommandContextSnapshot`, preview record, persistent history에 넣지 않고 UI ephemeral state로만 유지한다.
+- [x] result audit event는 raw result 대신 source kind, preview id, length metadata만 기록한다.
+- [ ] result action bar를 설계한다.
+  - [ ] Copy action은 `clipboard.write` grant UI와 payload preview 이후에만 연다.
+  - [ ] Notify action은 execution lifecycle notification과 연결한다.
+- [ ] AI provider abstraction과 result generation을 연결한다.
+  - [ ] provider response raw 저장 금지 규칙을 테스트로 고정한다.
+  - [ ] failed/partial result 상태를 UI에 표시한다.
+- [ ] local history persistence UI에서 result 저장 정책을 명시적으로 선택하게 한다.
+  - [ ] 기본값은 raw result 미저장이다.
+  - [ ] export/delete allowlist에 result 전문이 포함되지 않는지 검증한다.
+
 ## Open Questions
 
 - native preview registry를 장기적으로 TS contract와 generated schema로 어떻게 동기화할지?
@@ -166,6 +183,7 @@
 - command-preview의 source of truth를 TypeScript로 유지할지, Rust/TypeScript 공통 schema로 생성할지?
 - blocked reason detail을 문자열 parsing에서 generated `blockedReasonCode` contract로 승격할지?
 - native context capture는 shortcut trigger 직후에 할지, preview 버튼 클릭 시점에 할지?
+
 ## Decisions
 
 - external-write capability는 `external.write` coarse gate를 유지하되, 실제 preview allow 여부는 provider/action/destinationHash 기반 `externalScopes`로 세분화한다. Provider adapter와 revoke 정책이 붙기 전까지 production runtime은 `adapter-unavailable`을 유지한다.
