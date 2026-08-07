@@ -114,13 +114,12 @@ Status: done for the fake adapter contract stage.
 
 ### 5. OS Adapters
 
-Status: command definition catalog done, notification real adapter wired, dynamic clipboard payload write wired through an ephemeral native payload store, and selected text context capture wired as an explicit native action.
+Status: command definition catalog done, notification real adapter wired, dynamic clipboard payload write wired through an ephemeral native payload store, and selected text/screenshot context capture wired as explicit native actions.
 
 actual macOS adapter는 위험 표면이 크다. adapter별로 최소 기능부터 작게 붙인다.
 
 후보:
 
-- screenshot pixel capture adapter
 - clipboard read adapter
 - notification adapter
 - external-write adapter
@@ -142,3 +141,5 @@ actual macOS adapter는 위험 표면이 크다. adapter별로 최소 기능부�
 - clipboard write의 raw payload는 serialized execution request, audit, history, harness log에 넣지 않는다. Native in-memory payload store에서 opaque handle로 resolve하고, runtime이 handle/hash/UTF-8 byte length를 검증한 뒤 adapter를 호출한다.
 - selected text capture는 production context-capture adapter지만 runtime effect adapter가 아니다. `capture_context`와 shortcut open은 자동 캡처하지 않고, `Selection` 액션만 native `capture_selected_text`를 호출한다.
 - macOS selected text adapter는 clipboard snapshot -> explicit copy keystroke -> short preview -> clipboard restore 순서로 동작한다. 실패하면 빈 context와 capture note로 degrade한다.
+- screenshot capture는 production context-capture adapter지만 runtime effect adapter가 아니다. `capture_context`와 shortcut open은 자동 캡처하지 않고, `Screenshot` 액션만 native `capture_screenshot_reference`를 호출한다.
+- macOS screenshot adapter는 `screencapture -i -x`로 사용자 선택 영역을 임시 파일에 캡처하고, hash/byteLength만 남긴 뒤 pixels와 temp path를 삭제한다.

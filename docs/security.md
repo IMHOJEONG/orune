@@ -107,11 +107,13 @@ Adapter contract는 policy contract와 분리합니다.
 - `commandPolicyContracts`: command가 어떤 risk/capability/approval gate를 요구하는지 설명합니다.
 - `commandAdapterContracts`: 그 command를 실제 OS/provider adapter가 지원하는지 설명합니다.
 
-따라서 policy상 allowed인 command도 adapter가 `planned` 또는 `unavailable`이면 production runtime에서 실행되지 않습니다. 현재 real OS runtime adapter는 `send_notification`과 `copy_to_clipboard`만 production 지원 상태이고, `summarize_selected_text`는 production context-capture adapter입니다. file rename/create는 OS effect 없이 contract 테스트용 fake runtime에 남아 있습니다.
+따라서 policy상 allowed인 command도 adapter가 `planned` 또는 `unavailable`이면 production runtime에서 실행되지 않습니다. 현재 real OS runtime adapter는 `send_notification`과 `copy_to_clipboard`만 production 지원 상태이고, `summarize_selected_text`와 `analyze_user_selected_screenshot`은 production context-capture adapter입니다. file rename/create는 OS effect 없이 contract 테스트용 fake runtime에 남아 있습니다.
 
 Clipboard write는 payload preview가 없으면 policy에서 차단됩니다. `copy_to_clipboard` production request/audit는 raw payload text를 저장하지 않고 `payloadRef.kind`, opaque `payloadRef.handle`, `payloadRef.hash`, `payloadRef.byteLength`만 전달합니다. Raw payload text는 native in-memory payload store에만 있고, runtime이 handle/hash/byte length를 검증한 뒤에만 macOS clipboard adapter로 전달합니다. Clipboard read는 계속 명시적인 사용자 attach 액션으로만 짧은 preview를 붙이며, runtime execution 중 자동 재캡처하지 않습니다.
 
 Selected text capture도 context-capture adapter입니다. 기본 `capture_context`나 shortcut open에서 자동 실행하지 않고, 사용자가 `Selection` 액션을 누른 경우에만 native `capture_selected_text`가 짧은 preview를 붙입니다. macOS 구현은 기존 clipboard를 snapshot/restore하므로 clipboard write runtime과 분리되어 있고, audit/history/execution request에는 raw selected text를 저장하지 않습니다.
+
+Screenshot capture도 context-capture adapter입니다. 기본 `capture_context`나 shortcut open에서 자동 실행하지 않고, 사용자가 `Screenshot` 액션을 누른 경우에만 native `capture_screenshot_reference`가 OS의 user-selected capture flow를 호출합니다. 임시 screenshot pixels는 hash/byte length 계산 후 삭제하고, context/audit/history/execution request에는 `screenshotCapture.captured/hash/byteLength` 같은 sanitized metadata만 남깁니다.
 
 `send_external_message`는 `external.write` capability와 approval gate가 있어도 provider-specific destination scope, payload preview, revoke 정책이 생기기 전까지 `adapter-unavailable`입니다.
 
@@ -129,18 +131,18 @@ Orune은 지속 관찰이 아니라 Just-in-time Context를 기본으로 합니�
 - 사용자가 직접 선택한 화면 영역
 - 현재 활성 앱 이름과 창 제목
 
-현재 P2 구현은 native context contract와 명시 selected text capture adapter를 제공합니다. 기본 `capture_context`는 자동 clipboard/screen/selected text/file 읽기를 하지 않고, capability와 사용자 선택 여부가 명시된 snapshot만 preview policy에 반영합니다.
+현재 P2 구현은 native context contract와 명시 selected text/screenshot capture adapter를 제공합니다. 기본 `capture_context`는 자동 clipboard/screen/selected text/file 읽기를 하지 않고, capability와 사용자 선택 여부가 명시된 snapshot만 preview policy에 반영합니다.
 
 Context snapshot 원칙:
 
 - 선택 텍스트와 클립보드는 원문 전체가 아니라 짧은 preview만 사용합니다.
 - 드래그 파일은 path reference와 allowed scope로만 검증합니다.
-- screenshot은 `screenshotSelected`가 true인 사용자 선택 reference만 허용합니다.
+- screenshot은 `screenshotSelected`가 true인 사용자 선택 reference만 허용하고, 실제 pixels 대신 sanitized capture metadata만 유지합니다.
 - capture 실패나 미구현 adapter는 blocked가 아니라 빈 context + capture note로 degrade합니다.
 - Desktop selected text context는 사용자 버튼 액션으로만 짧은 preview를 붙이고 write capability를 부여하지 않습니다.
 - Desktop dropped file context는 파일 내용 읽기 없이 단일 file reference만 preview policy에 전달합니다.
 - Desktop clipboard context는 사용자 버튼 액션으로만 짧은 preview를 붙이고 `clipboard.read`만 부여합니다.
-- Desktop screenshot context는 사용자 버튼 액션으로만 user-selected reference를 붙이고 screenshot pixels를 저장하지 않습니다.
+- Desktop screenshot context는 사용자 버튼 액션으로만 user-selected metadata를 붙이고 screenshot pixels와 temp path를 저장하지 않습니다.
 - Desktop PermissionPanel은 preview/context에서 파생한 capability 상태를 표시만 합니다. `Missing` 표시가 capability 요청이나 자동 context capture로 이어지면 안 됩니다.
 
 초기 제외:

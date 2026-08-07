@@ -176,7 +176,7 @@ Native adapter definitions live in `apps/desktop/src-tauri/src/os/mod.rs`.
 Current definition status:
 
 - `summarize_selected_text`: production `macos-selected-text` context capture
-- `analyze_user_selected_screenshot`: planned `macos-screenshot` context capture
+- `analyze_user_selected_screenshot`: production `macos-screenshot` context capture
 - `read_clipboard`: planned `macos-clipboard` context capture
 - `copy_to_clipboard`: production `macos-clipboard` runtime adapter
 - `rename_file`: fake `macos-file` runtime adapter
@@ -220,6 +220,21 @@ Safe production criteria for selected text capture:
 - no `clipboard.write`, file, screenshot, or external capability grant
 - runtime execution allowlist still excludes `summarize_selected_text`
 - audit/history/execution request do not store raw selected text
+
+## Screenshot Adapter Decision
+
+`analyze_user_selected_screenshot` now has a production context-capture adapter, not a production runtime adapter.
+
+The desktop UI calls native `capture_screenshot_reference` only from the explicit `Screenshot` action. The default `capture_context` command, shortcut open, preview render, approval, and execution paths do not capture screenshots. On macOS the adapter invokes `screencapture -i -x` so the user selects the capture area through the OS. The temporary image is read only to compute sanitized metadata, then deleted.
+
+Safe production criteria for screenshot capture:
+
+- explicit user action before capture
+- user-selected OS capture flow
+- `screenshotSelected=true` only after successful capture
+- sanitized `screenshotCapture.captured/hash/byteLength` metadata only
+- no screenshot pixels or temp path in context, audit, history, harness log, or execution request
+- runtime execution allowlist still excludes `analyze_user_selected_screenshot`
 
 ## Failure Policy
 
@@ -267,6 +282,5 @@ Implement real OS adapters against the definition catalog one at a time.
 
 The next real adapters should be attached one at a time:
 
-- user-selected screenshot reference/pixel adapter
 - clipboard read adapter
 - external-write adapter only after provider-specific policy exists
