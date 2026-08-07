@@ -4,6 +4,10 @@ import {
   subscribeAuditLog,
   type AuditLogEvent,
 } from "../../lib/audit-log";
+import {
+  defaultLocalHistoryPolicy,
+  getActiveResultStorageOption,
+} from "../../lib/local-history-policy";
 
 export function HistoryPanel() {
   const events = useSyncExternalStore(
@@ -32,6 +36,62 @@ export function HistoryPanel() {
       ) : (
         <p className="muted">No audit events yet.</p>
       )}
+      <LocalHistoryPolicyPanel />
+    </section>
+  );
+}
+
+function LocalHistoryPolicyPanel() {
+  const activeOption = getActiveResultStorageOption(defaultLocalHistoryPolicy);
+
+  return (
+    <section className="local-history-policy" aria-label="Local history policy">
+      <div className="policy-heading">
+        <h3>Local History</h3>
+        <span>{defaultLocalHistoryPolicy.persistenceState}</span>
+      </div>
+      <fieldset>
+        <legend>Result storage</legend>
+        {defaultLocalHistoryPolicy.resultStorageOptions.map((option) => (
+          <label
+            key={option.id}
+            className={`policy-option ${option.enabled ? "" : "is-disabled"}`}
+          >
+            <input
+              type="radio"
+              name="result-storage-policy"
+              value={option.id}
+              checked={
+                option.id === defaultLocalHistoryPolicy.activeResultStorageMode
+              }
+              disabled={!option.enabled}
+              readOnly
+            />
+            <span>
+              <strong>{option.label}</strong>
+              <small>{option.description}</small>
+            </span>
+          </label>
+        ))}
+      </fieldset>
+      <dl className="policy-facts">
+        <div>
+          <dt>Active</dt>
+          <dd>{activeOption?.label ?? "Metadata only"}</dd>
+        </div>
+        <div>
+          <dt>Retention</dt>
+          <dd>{defaultLocalHistoryPolicy.retentionDays} days</dd>
+        </div>
+        <div>
+          <dt>Export</dt>
+          <dd>Sanitized allowlist</dd>
+        </div>
+        <div>
+          <dt>Delete</dt>
+          <dd>Hard delete</dd>
+        </div>
+      </dl>
     </section>
   );
 }
