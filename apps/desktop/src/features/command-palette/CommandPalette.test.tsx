@@ -4,6 +4,7 @@ import type { DesktopCommandPreview } from "../../lib/command-preview";
 import {
   createClipboardPreviewContext,
   createCommandContext,
+  createContextAuditEvent,
   createDroppedFileContext,
   createScreenshotReferenceContext,
   createSelectedTextPreviewContext,
@@ -271,6 +272,28 @@ describe("CommandPalette screenshot context", () => {
       "clipboard.read",
       "screen.capture.user-selected",
     ]);
+  });
+});
+
+describe("CommandPalette audit events", () => {
+  test("creates context attach audit metadata without source content", () => {
+    const event = createContextAuditEvent("clipboard preview");
+
+    expect(event).toEqual({
+      name: "context.attach",
+      status: "attached",
+      detail: "clipboard preview",
+    });
+  });
+
+  test("creates context failure audit metadata", () => {
+    const event = createContextAuditEvent("selection preview", "failed");
+
+    expect(event).toEqual({
+      name: "context.attach",
+      status: "failed",
+      detail: "selection preview",
+    });
   });
 });
 

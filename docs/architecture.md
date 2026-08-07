@@ -203,6 +203,8 @@ CommandPreview
 
 이 단계는 아직 실제 OS 실행이 아니라 execution staging과 audit event 반환입니다. Native `execute_command`는 `previewId`와 instruction을 함께 받아, 사용자가 본 preview record와 실행 요청이 같은지 검증합니다.
 
+Desktop History/Audit panel은 현재 session-local in-memory audit log를 구독합니다. `CommandPalette`는 context attach, preview, blocked preview, approval, execution staging 이벤트를 기록하고, panel은 최신 이벤트를 표시합니다. 이 로그는 원문 context를 저장하지 않고 command, risk, previewId, status 같은 metadata만 유지합니다. SQLite 기반 영속 history는 P3에서 별도 schema와 retention 정책으로 확장합니다.
+
 ### Policy Engine
 
 권한, 위험도, 사용자 승인 필요 여부를 판단합니다.

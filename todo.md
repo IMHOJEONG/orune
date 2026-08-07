@@ -93,7 +93,7 @@
   - [x] generated schema
   - [x] shared fixtures
   - [x] Rust native mirror contract
-- [ ] History/Audit panel을 preview, approval, blocked event와 연결한다.
+- [x] History/Audit panel을 preview, approval, blocked event와 연결한다.
 - [ ] shortcut flow를 하네스/보안 모델 문서와 더 촘촘히 연결한다.
 
 ### P3

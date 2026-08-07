@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { CommandContextSnapshot } from "@orune/shared";
+import { recordAuditEvent, recordPreviewAuditEvent } from "../../lib/audit-log";
 import {
   approveCommandPreview,
   createBlockedCommandPreview,
@@ -68,6 +69,7 @@ export function CommandPalette({ shortcutSignal }: CommandPaletteProps) {
       );
       setPreview(nextPreview);
       setStatus(getPreviewStatus(nextPreview));
+      recordPreviewAuditEvent(nextPreview);
     } catch (error) {
       setStatus("Preview failed");
       setPreview(
@@ -76,6 +78,11 @@ export function CommandPalette({ shortcutSignal }: CommandPaletteProps) {
           error instanceof Error ? error.message : "Unknown preview error.",
         ),
       );
+      recordAuditEvent({
+        name: "command.preview",
+        status: "failed",
+        detail: "preview failed",
+      });
     } finally {
       setIsLoading(false);
     }
@@ -93,6 +100,14 @@ export function CommandPalette({ shortcutSignal }: CommandPaletteProps) {
     }
 
     setStatus(result.reason);
+    recordAuditEvent({
+      name: "command.approve",
+      status: result.ok ? "approved" : "failed",
+      command: result.preview?.command,
+      risk: result.preview?.risk,
+      previewId: preview.previewId,
+      detail: result.ok ? "approved" : "approval rejected",
+    });
   }
 
   async function stageApprovedExecution() {
@@ -107,6 +122,14 @@ export function CommandPalette({ shortcutSignal }: CommandPaletteProps) {
     }
 
     setStatus(result.reason);
+    recordAuditEvent({
+      name: "command.execute",
+      status: result.ok ? "staged" : "failed",
+      command: result.preview?.command,
+      risk: result.preview?.risk,
+      previewId: preview.previewId,
+      detail: result.ok ? "execution staged" : "execution rejected",
+    });
   }
 
   async function attachClipboardPreview() {
@@ -117,11 +140,13 @@ export function CommandPalette({ shortcutSignal }: CommandPaletteProps) {
     if (!nextPreview) {
       setClipboardPreview(null);
       setStatus("Clipboard context unavailable");
+      recordAuditEvent(createContextAuditEvent("clipboard preview", "failed"));
       return;
     }
 
     setClipboardPreview(nextPreview);
     setStatus("Clipboard context attached");
+    recordAuditEvent(createContextAuditEvent("clipboard preview"));
   }
 
   function attachSelectedTextPreview() {
@@ -132,17 +157,20 @@ export function CommandPalette({ shortcutSignal }: CommandPaletteProps) {
     if (!nextPreview) {
       setSelectedTextPreview(null);
       setStatus("Selection context unavailable");
+      recordAuditEvent(createContextAuditEvent("selection preview", "failed"));
       return;
     }
 
     setSelectedTextPreview(nextPreview);
     setStatus("Selection context attached");
+    recordAuditEvent(createContextAuditEvent("selection preview"));
   }
 
   function attachScreenshotReference() {
     setPreview(null);
     setScreenshotSelected(true);
     setStatus("Screenshot reference attached");
+    recordAuditEvent(createContextAuditEvent("screenshot reference"));
   }
 
   return (
@@ -171,6 +199,7 @@ export function CommandPalette({ shortcutSignal }: CommandPaletteProps) {
         setDroppedFiles(nextFiles);
         setPreview(null);
         setStatus(`${nextFiles.length} file context attached`);
+        recordAuditEvent(createContextAuditEvent("file reference"));
       }}
     >
       <div className="command-header">
@@ -221,6 +250,11 @@ export function CommandPalette({ shortcutSignal }: CommandPaletteProps) {
               setScreenshotSelected(false);
               setPreview(null);
               setStatus("Waiting for a Moment");
+              recordAuditEvent({
+                name: "context.clear",
+                status: "cleared",
+                detail: "attached context cleared",
+              });
             }}
             aria-label="Clear attached context"
           >
@@ -347,6 +381,17 @@ export function createScreenshotReferenceContext(
     captureNotes: [
       "User-selected screenshot reference only; screenshot pixels were not stored.",
     ],
+  };
+}
+
+export function createContextAuditEvent(
+  detail: string,
+  status: "attached" | "failed" = "attached",
+) {
+  return {
+    name: "context.attach" as const,
+    status,
+    detail,
   };
 }
 

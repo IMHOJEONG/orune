@@ -15,3 +15,57 @@
   color: #d9e7e8;
   font-size: 13px;
 }
+
+.audit-list {
+  display: grid;
+  gap: 8px;
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+
+.audit-item {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 10px;
+  min-height: 44px;
+  padding: 8px 0;
+  border-top: 1px solid #1c2a2d;
+}
+
+.audit-item:first-child {
+  border-top: 0;
+}
+
+.audit-name,
+.audit-detail {
+  display: block;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.audit-name {
+  color: #f4fbfb;
+  font-size: 13px;
+  font-weight: 650;
+}
+
+.audit-detail,
+.audit-item time {
+  color: #88a2a5;
+  font-size: 12px;
+}
+
+.audit-blocked .audit-detail,
+.audit-failed .audit-detail {
+  color: #f2c86d;
+}
+
+.audit-approved .audit-detail,
+.audit-staged .audit-detail,
+.audit-previewed .audit-detail {
+  color: #7edccf;
+}
