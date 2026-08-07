@@ -1,8 +1,8 @@
 use crate::{
     context::{capture_context_snapshot, ContextSnapshot},
     runtime::{
-        self, CommandExecutionPayloadRef, CommandExecutionRequest, CommandExecutionResult,
-        CommandExecutionTargetRef,
+        self, CommandExecutionPayload, CommandExecutionPayloadRef, CommandExecutionRequest,
+        CommandExecutionResult, CommandExecutionTargetRef,
     },
     storage::AuditEvent,
 };
@@ -20,6 +20,7 @@ const PREVIEW_TTL_SECONDS: i64 = 5 * 60;
 
 static PREVIEW_REGISTRY: OnceLock<Mutex<HashMap<String, StructuredCommandPreviewRecord>>> =
     OnceLock::new();
+static PAYLOAD_STORE: OnceLock<Mutex<HashMap<String, CommandExecutionPayload>>> = OnceLock::new();
 static PREVIEW_COUNTER: AtomicU64 = AtomicU64::new(1);
 
 #[cfg(test)]
@@ -131,7 +132,22 @@ pub async fn run_command_execution(
     idempotency_key: String,
 ) -> Result<CommandExecutionResult, String> {
     let record = stage_execution(preview_id, instruction, OffsetDateTime::now_utc())?;
-    runtime::run_production_execution(build_execution_request(record, idempotency_key))
+    let payload_handle = if record.command == "copy_to_clipboard" {
+        Some(payload_handle_for_record(&record))
+    } else {
+        None
+    };
+    let payload = execution_payload_for_record(&record);
+    let result = runtime::run_production_execution_with_payload(
+        build_execution_request(record, idempotency_key),
+        payload,
+    );
+
+    if let Some(payload_handle) = payload_handle {
+        remove_payload_handle(&payload_handle);
+    }
+
+    result
 }
 
 fn build_preview(instruction: String, context: &ContextSnapshot) -> StructuredCommandPreview {
@@ -454,6 +470,8 @@ fn create_preview_record(
         reason: preview.reason,
     };
 
+    store_execution_payload_for_record(&record)?;
+
     preview_registry()?
         .lock()
         .map_err(|_| "Native preview registry lock was poisoned.".to_string())?
@@ -610,6 +628,7 @@ fn payload_ref_for_record(
             .or(record.context.clipboard_preview.as_ref())
             .map(|payload| CommandExecutionPayloadRef {
                 kind: "clipboard-text",
+                handle: Some(payload_handle_for_record(record)),
                 hash: Some(runtime::stable_hash(payload)),
                 byte_length: Some(payload.len()),
             }),
@@ -617,9 +636,69 @@ fn payload_ref_for_record(
     }
 }
 
+fn execution_payload_for_record(
+    record: &StructuredCommandPreviewRecord,
+) -> Option<CommandExecutionPayload> {
+    match record.command {
+        "copy_to_clipboard" => payload_store()
+            .ok()
+            .and_then(|store| store.lock().ok())
+            .and_then(|store| store.get(&payload_handle_for_record(record)).cloned()),
+        _ => None,
+    }
+}
+
+fn store_execution_payload_for_record(
+    record: &StructuredCommandPreviewRecord,
+) -> Result<(), String> {
+    if !record.allowed || record.command != "copy_to_clipboard" {
+        return Ok(());
+    }
+
+    let Some(payload) = record
+        .context
+        .selected_text
+        .as_ref()
+        .or(record.context.clipboard_preview.as_ref())
+    else {
+        return Ok(());
+    };
+
+    payload_store()?
+        .lock()
+        .map_err(|_| "Native payload store lock was poisoned.".to_string())?
+        .insert(
+            payload_handle_for_record(record),
+            CommandExecutionPayload {
+                kind: "clipboard-text",
+                handle: payload_handle_for_record(record),
+                text: payload.clone(),
+            },
+        );
+
+    Ok(())
+}
+
 fn preview_registry(
 ) -> Result<&'static Mutex<HashMap<String, StructuredCommandPreviewRecord>>, String> {
     Ok(PREVIEW_REGISTRY.get_or_init(|| Mutex::new(HashMap::new())))
+}
+
+fn payload_store() -> Result<&'static Mutex<HashMap<String, CommandExecutionPayload>>, String> {
+    Ok(PAYLOAD_STORE.get_or_init(|| Mutex::new(HashMap::new())))
+}
+
+fn remove_payload_handle(handle: &str) {
+    if let Ok(store) = payload_store() {
+        if let Ok(mut store) = store.lock() {
+            store.remove(handle);
+        }
+    }
+}
+
+#[cfg(test)]
+fn remove_payload_for_tests(record: &StructuredCommandPreviewRecord) {
+    remove_payload_handle(&payload_handle_for_record(record));
 }
 
 fn initial_execution_status(preview: &StructuredCommandPreview) -> &'static str {
@@ -649,6 +728,10 @@ fn create_preview_id(now: OffsetDateTime) -> String {
     format!("preview-{}-{counter}", now.unix_timestamp_nanos())
 }
 
+fn payload_handle_for_record(record: &StructuredCommandPreviewRecord) -> String {
+    format!("payload:{}", record.preview_id)
+}
+
 fn format_timestamp(value: OffsetDateTime) -> String {
     value
         .format(&Rfc3339)
@@ -663,7 +746,7 @@ fn format_preview_id(preview_id: &str) -> &str {
 mod tests {
     use super::{
         approve_preview_record, build_execution_request, build_preview, command_contract,
-        create_preview_record, run_command_execution, stage_execution,
+        create_preview_record, remove_payload_for_tests, run_command_execution, stage_execution,
         NATIVE_COMMAND_POLICY_COMMANDS,
     };
     use crate::{
@@ -1063,6 +1146,38 @@ mod tests {
         assert_eq!(fake_adapter_call_count_for_tests(), 0);
     }
 
+    #[tokio::test]
+    async fn production_clipboard_write_blocks_when_payload_store_is_missing() {
+        let _guard = runtime_test_lock();
+        reset_runtime_for_tests();
+        let context = ContextSnapshot {
+            selected_text: Some("ephemeral private summary".into()),
+            capabilities: vec!["clipboard.write".into()],
+            ..ContextSnapshot::manual()
+        };
+        let record = create_preview_record(
+            build_preview("Copy result to clipboard".into(), &context),
+            context,
+            OffsetDateTime::now_utc(),
+        )
+        .expect("preview record");
+        remove_payload_for_tests(&record);
+
+        let result = run_command_execution(
+            record.preview_id,
+            "Copy result to clipboard".into(),
+            "clipboard-missing-payload-key".into(),
+        )
+        .await
+        .expect("clipboard execution result");
+        let serialized = serde_json::to_string(&result).expect("result serializes");
+
+        assert_eq!(result.actual_status, "failed");
+        assert_eq!(result.audit.detail_code, "payload-missing");
+        assert!(!serialized.contains("ephemeral private summary"));
+        assert_eq!(fake_adapter_call_count_for_tests(), 0);
+    }
+
     #[test]
     fn production_execution_request_uses_sanitized_target_reference() {
         let context = ContextSnapshot {
@@ -1113,6 +1228,10 @@ mod tests {
         let payload_ref = request.payload_ref.as_ref().expect("payload ref");
 
         assert_eq!(payload_ref.kind, "clipboard-text");
+        assert_eq!(
+            payload_ref.handle.as_deref(),
+            Some(format!("payload:{}", request.preview_id).as_str())
+        );
         assert_eq!(payload_ref.byte_length, Some("final private summary".len()));
         assert!(payload_ref.hash.is_some());
         assert!(!serialized.contains("final private summary"));

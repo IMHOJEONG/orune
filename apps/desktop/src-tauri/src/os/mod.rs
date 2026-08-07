@@ -5,9 +5,6 @@ use std::{
     process::{Command, Stdio},
 };
 
-#[cfg(not(test))]
-const CLIPBOARD_COMPLETION_TEXT: &str = "Orune command completed.";
-
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct PlatformInfo {
     pub family: &'static str,
@@ -235,9 +232,12 @@ pub struct OsAdapterExecutionResult {
     pub detail_code: &'static str,
 }
 
-pub fn run_real_production_adapter(command: &str) -> OsAdapterExecutionResult {
+pub fn run_real_production_adapter(
+    command: &str,
+    payload: Option<&str>,
+) -> OsAdapterExecutionResult {
     match command {
-        "copy_to_clipboard" => copy_to_clipboard(),
+        "copy_to_clipboard" => copy_to_clipboard(payload),
         "send_notification" => send_notification(),
         _ => OsAdapterExecutionResult {
             actual_status: "adapter-unavailable",
@@ -247,13 +247,20 @@ pub fn run_real_production_adapter(command: &str) -> OsAdapterExecutionResult {
 }
 
 #[cfg(not(test))]
-fn copy_to_clipboard() -> OsAdapterExecutionResult {
+fn copy_to_clipboard(payload: Option<&str>) -> OsAdapterExecutionResult {
     if !cfg!(target_os = "macos") {
         return OsAdapterExecutionResult {
             actual_status: "failed",
             detail_code: "clipboard-platform-unavailable",
         };
     }
+
+    let Some(payload) = payload else {
+        return OsAdapterExecutionResult {
+            actual_status: "failed",
+            detail_code: "clipboard-payload-missing",
+        };
+    };
 
     let child = Command::new("pbcopy").stdin(Stdio::piped()).spawn();
     let mut child = match child {
@@ -273,10 +280,7 @@ fn copy_to_clipboard() -> OsAdapterExecutionResult {
         };
     };
 
-    if stdin
-        .write_all(CLIPBOARD_COMPLETION_TEXT.as_bytes())
-        .is_err()
-    {
+    if stdin.write_all(payload.as_bytes()).is_err() {
         return OsAdapterExecutionResult {
             actual_status: "failed",
             detail_code: "clipboard-write-failed",
@@ -298,10 +302,16 @@ fn copy_to_clipboard() -> OsAdapterExecutionResult {
 }
 
 #[cfg(test)]
-fn copy_to_clipboard() -> OsAdapterExecutionResult {
-    OsAdapterExecutionResult {
-        actual_status: "executed",
-        detail_code: "clipboard-written",
+fn copy_to_clipboard(payload: Option<&str>) -> OsAdapterExecutionResult {
+    match payload {
+        Some(_) => OsAdapterExecutionResult {
+            actual_status: "executed",
+            detail_code: "clipboard-written",
+        },
+        None => OsAdapterExecutionResult {
+            actual_status: "failed",
+            detail_code: "clipboard-payload-missing",
+        },
     }
 }
 
@@ -407,13 +417,22 @@ mod tests {
 
     #[test]
     fn real_adapters_use_bounded_test_effects() {
-        let clipboard_result = run_real_production_adapter("copy_to_clipboard");
-        let result = run_real_production_adapter("send_notification");
+        let clipboard_result =
+            run_real_production_adapter("copy_to_clipboard", Some("final summary"));
+        let result = run_real_production_adapter("send_notification", None);
 
         assert_eq!(clipboard_result.actual_status, "executed");
         assert_eq!(clipboard_result.detail_code, "clipboard-written");
         assert_eq!(result.actual_status, "executed");
         assert_eq!(result.detail_code, "notification-sent");
+    }
+
+    #[test]
+    fn clipboard_real_adapter_requires_transient_payload() {
+        let result = run_real_production_adapter("copy_to_clipboard", None);
+
+        assert_eq!(result.actual_status, "failed");
+        assert_eq!(result.detail_code, "clipboard-payload-missing");
     }
 
     #[test]

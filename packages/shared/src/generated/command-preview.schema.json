@@ -370,6 +370,9 @@
         "kind": {
           "$ref": "#/$defs/CommandExecutionPayloadRefKind"
         },
+        "handle": {
+          "type": "string"
+        },
         "hash": {
           "type": "string"
         },

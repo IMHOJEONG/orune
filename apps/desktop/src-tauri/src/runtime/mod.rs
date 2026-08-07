@@ -22,8 +22,16 @@ pub struct CommandExecutionTargetRef {
 #[serde(rename_all = "camelCase")]
 pub struct CommandExecutionPayloadRef {
     pub kind: &'static str,
+    pub handle: Option<String>,
     pub hash: Option<String>,
     pub byte_length: Option<usize>,
+}
+
+#[derive(Debug, Clone)]
+pub struct CommandExecutionPayload {
+    pub kind: &'static str,
+    pub handle: String,
+    pub text: String,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -88,12 +96,20 @@ struct ExecutionRuntimeState {
 pub fn run_production_execution(
     request: CommandExecutionRequest,
 ) -> Result<CommandExecutionResult, String> {
-    run_production_execution_with_adapter(request, run_real_production_adapter)
+    run_production_execution_with_payload(request, None)
+}
+
+pub fn run_production_execution_with_payload(
+    request: CommandExecutionRequest,
+    payload: Option<CommandExecutionPayload>,
+) -> Result<CommandExecutionResult, String> {
+    run_production_execution_with_adapter(request, payload, run_real_production_adapter)
 }
 
 fn run_production_execution_with_adapter(
     request: CommandExecutionRequest,
-    mut real_adapter: impl FnMut(&str) -> OsAdapterExecutionResult,
+    payload: Option<CommandExecutionPayload>,
+    mut real_adapter: impl FnMut(&str, Option<&str>) -> OsAdapterExecutionResult,
 ) -> Result<CommandExecutionResult, String> {
     if request.mode != "production" {
         return Err("Production runtime only accepts production execution requests.".into());
@@ -128,12 +144,19 @@ fn run_production_execution_with_adapter(
     }
 
     let result = if is_real_production_supported(request.command) {
-        let adapter_result = real_adapter(request.command);
-        build_result(
-            &request,
-            adapter_result.actual_status,
-            adapter_result.detail_code,
-        )
+        if let Some(detail_code) = validate_payload_for_real_adapter(&request, payload.as_ref()) {
+            build_result(&request, "failed", detail_code)
+        } else {
+            let adapter_result = real_adapter(
+                request.command,
+                payload.as_ref().map(|payload| payload.text.as_str()),
+            );
+            build_result(
+                &request,
+                adapter_result.actual_status,
+                adapter_result.detail_code,
+            )
+        }
     } else if is_fake_production_supported(request.command) {
         state.fake_adapter_calls += 1;
 
@@ -159,6 +182,40 @@ fn run_production_execution_with_adapter(
         .insert(request.idempotency_key, request.preview_id);
 
     Ok(result)
+}
+
+fn validate_payload_for_real_adapter(
+    request: &CommandExecutionRequest,
+    payload: Option<&CommandExecutionPayload>,
+) -> Option<&'static str> {
+    if request.command != "copy_to_clipboard" {
+        return None;
+    }
+
+    let Some(payload_ref) = request.payload_ref.as_ref() else {
+        return Some("payload-ref-missing");
+    };
+    let Some(payload) = payload else {
+        return Some("payload-missing");
+    };
+
+    if payload_ref.kind != "clipboard-text" || payload.kind != "clipboard-text" {
+        return Some("payload-kind-mismatch");
+    }
+
+    if payload_ref.handle.as_deref() != Some(payload.handle.as_str()) {
+        return Some("payload-handle-mismatch");
+    }
+
+    if payload_ref.hash.as_deref() != Some(stable_hash(&payload.text).as_str()) {
+        return Some("payload-hash-mismatch");
+    }
+
+    if payload_ref.byte_length != Some(payload.text.len()) {
+        return Some("payload-length-mismatch");
+    }
+
+    None
 }
 
 pub fn stable_hash(value: &str) -> String {
@@ -287,8 +344,8 @@ mod tests {
     use super::{
         fail_next_fake_adapter_for_tests, fake_adapter_call_count_for_tests,
         reset_runtime_for_tests, run_production_execution, run_production_execution_with_adapter,
-        runtime_test_lock, stable_hash, CommandExecutionPayloadRef, CommandExecutionRequest,
-        CommandExecutionTargetRef,
+        runtime_test_lock, stable_hash, CommandExecutionPayload, CommandExecutionPayloadRef,
+        CommandExecutionRequest, CommandExecutionTargetRef,
     };
     use crate::os::OsAdapterExecutionResult;
 
@@ -402,9 +459,11 @@ mod tests {
                 "read-free",
                 "notification-key",
             ),
-            |command| {
+            None,
+            |command, payload| {
                 calls += 1;
                 assert_eq!(command, "send_notification");
+                assert!(payload.is_none());
                 OsAdapterExecutionResult {
                     actual_status: "executed",
                     detail_code: "notification-sent",
@@ -429,6 +488,7 @@ mod tests {
             CommandExecutionRequest {
                 payload_ref: Some(CommandExecutionPayloadRef {
                     kind: "clipboard-text",
+                    handle: Some("payload-preview-clipboard".into()),
                     hash: Some(stable_hash("final private summary")),
                     byte_length: Some("final private summary".len()),
                 }),
@@ -439,9 +499,15 @@ mod tests {
                     "clipboard-key",
                 )
             },
-            |command| {
+            Some(CommandExecutionPayload {
+                kind: "clipboard-text",
+                handle: "payload-preview-clipboard".into(),
+                text: "final private summary".into(),
+            }),
+            |command, payload| {
                 calls += 1;
                 assert_eq!(command, "copy_to_clipboard");
+                assert_eq!(payload, Some("final private summary"));
                 OsAdapterExecutionResult {
                     actual_status: "executed",
                     detail_code: "clipboard-written",
@@ -463,6 +529,146 @@ mod tests {
             result.audit.payload_ref_byte_length,
             Some("final private summary".len())
         );
+    }
+
+    #[test]
+    fn clipboard_write_rejects_payload_ref_mismatch_before_adapter() {
+        let _guard = runtime_test_lock();
+        reset_runtime_for_tests();
+        let mut calls = 0;
+
+        let result = run_production_execution_with_adapter(
+            CommandExecutionRequest {
+                payload_ref: Some(CommandExecutionPayloadRef {
+                    kind: "clipboard-text",
+                    handle: Some("payload-preview-clipboard-mismatch".into()),
+                    hash: Some(stable_hash("final private summary")),
+                    byte_length: Some("final private summary".len()),
+                }),
+                ..request_for(
+                    "preview-clipboard-mismatch",
+                    "copy_to_clipboard",
+                    "clipboard-write",
+                    "clipboard-mismatch-key",
+                )
+            },
+            Some(CommandExecutionPayload {
+                kind: "clipboard-text",
+                handle: "payload-preview-clipboard-mismatch".into(),
+                text: "different summary".into(),
+            }),
+            |_command, _payload| {
+                calls += 1;
+                OsAdapterExecutionResult {
+                    actual_status: "executed",
+                    detail_code: "clipboard-written",
+                }
+            },
+        )
+        .expect("clipboard execution result");
+        let serialized = serde_json::to_string(&result).expect("serialized result");
+
+        assert_eq!(calls, 0);
+        assert_eq!(fake_adapter_call_count_for_tests(), 0);
+        assert_eq!(result.actual_status, "failed");
+        assert_eq!(result.audit.detail_code, "payload-hash-mismatch");
+        assert!(!serialized.contains("final private summary"));
+        assert!(!serialized.contains("different summary"));
+    }
+
+    #[test]
+    fn clipboard_write_rejects_payload_byte_length_mismatch_before_adapter() {
+        let _guard = runtime_test_lock();
+        reset_runtime_for_tests();
+        let mut calls = 0;
+        let payload = "요약";
+
+        let result = run_production_execution_with_adapter(
+            CommandExecutionRequest {
+                payload_ref: Some(CommandExecutionPayloadRef {
+                    kind: "clipboard-text",
+                    handle: Some("payload-multibyte".into()),
+                    hash: Some(stable_hash(payload)),
+                    byte_length: Some(2),
+                }),
+                ..request_for(
+                    "preview-clipboard-length-mismatch",
+                    "copy_to_clipboard",
+                    "clipboard-write",
+                    "clipboard-length-key",
+                )
+            },
+            Some(CommandExecutionPayload {
+                kind: "clipboard-text",
+                handle: "payload-multibyte".into(),
+                text: payload.into(),
+            }),
+            |_command, _payload| {
+                calls += 1;
+                OsAdapterExecutionResult {
+                    actual_status: "executed",
+                    detail_code: "clipboard-written",
+                }
+            },
+        )
+        .expect("clipboard execution result");
+        let serialized = serde_json::to_string(&result).expect("serialized result");
+
+        assert_eq!(calls, 0);
+        assert_eq!(result.actual_status, "failed");
+        assert_eq!(result.audit.detail_code, "payload-length-mismatch");
+        assert_eq!(result.audit.payload_ref_byte_length, Some(2));
+        assert!(!serialized.contains(payload));
+    }
+
+    #[test]
+    fn clipboard_write_retry_does_not_repeat_real_adapter_effect() {
+        let _guard = runtime_test_lock();
+        reset_runtime_for_tests();
+        let request = CommandExecutionRequest {
+            payload_ref: Some(CommandExecutionPayloadRef {
+                kind: "clipboard-text",
+                handle: Some("payload-retry".into()),
+                hash: Some(stable_hash("retry summary")),
+                byte_length: Some("retry summary".len()),
+            }),
+            ..request_for(
+                "preview-clipboard-retry",
+                "copy_to_clipboard",
+                "clipboard-write",
+                "clipboard-retry-key",
+            )
+        };
+        let payload = CommandExecutionPayload {
+            kind: "clipboard-text",
+            handle: "payload-retry".into(),
+            text: "retry summary".into(),
+        };
+        let mut calls = 0;
+
+        let first = run_production_execution_with_adapter(
+            request.clone(),
+            Some(payload.clone()),
+            |_command, _payload| {
+                calls += 1;
+                OsAdapterExecutionResult {
+                    actual_status: "executed",
+                    detail_code: "clipboard-written",
+                }
+            },
+        )
+        .expect("first clipboard execution");
+        let second = run_production_execution_with_adapter(request, None, |_command, _payload| {
+            calls += 1;
+            OsAdapterExecutionResult {
+                actual_status: "executed",
+                detail_code: "clipboard-written",
+            }
+        })
+        .expect("idempotent retry");
+
+        assert_eq!(first, second);
+        assert_eq!(calls, 1);
     }
 
     #[test]

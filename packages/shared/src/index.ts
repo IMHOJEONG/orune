@@ -127,6 +127,7 @@ export type CommandExecutionTargetRef = {
 
 export type CommandExecutionPayloadRef = {
   kind: CommandExecutionPayloadRefKind;
+  handle?: string;
   hash?: string;
   byteLength?: number;
 };

@@ -141,6 +141,7 @@ const schema = {
     CommandExecutionPayloadRef: objectSchema(
       {
         kind: { $ref: "#/$defs/CommandExecutionPayloadRefKind" },
+        handle: stringSchema(),
         hash: stringSchema(),
         byteLength: { type: "integer", minimum: 0 },
       },
