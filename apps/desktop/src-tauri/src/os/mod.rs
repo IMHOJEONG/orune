@@ -1,6 +1,12 @@
 use serde::{Deserialize, Serialize};
 #[cfg(not(test))]
-use std::process::Command;
+use std::{
+    io::Write,
+    process::{Command, Stdio},
+};
+
+#[cfg(not(test))]
+const CLIPBOARD_COMPLETION_TEXT: &str = "Orune command completed.";
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct PlatformInfo {
@@ -20,6 +26,7 @@ pub struct OsAdapterCommandDefinition {
     pub implementation_status: &'static str,
     pub requires_preview_gate: bool,
     pub requires_approval_gate: bool,
+    pub requires_payload_preview: bool,
     pub stores_raw_context: bool,
 }
 
@@ -35,6 +42,7 @@ pub const OS_ADAPTER_COMMAND_DEFINITIONS: &[OsAdapterCommandDefinition] = &[
         implementation_status: "unavailable",
         requires_preview_gate: false,
         requires_approval_gate: false,
+        requires_payload_preview: false,
         stores_raw_context: false,
     },
     OsAdapterCommandDefinition {
@@ -48,6 +56,7 @@ pub const OS_ADAPTER_COMMAND_DEFINITIONS: &[OsAdapterCommandDefinition] = &[
         implementation_status: "planned",
         requires_preview_gate: false,
         requires_approval_gate: false,
+        requires_payload_preview: false,
         stores_raw_context: false,
     },
     OsAdapterCommandDefinition {
@@ -61,6 +70,7 @@ pub const OS_ADAPTER_COMMAND_DEFINITIONS: &[OsAdapterCommandDefinition] = &[
         implementation_status: "planned",
         requires_preview_gate: false,
         requires_approval_gate: false,
+        requires_payload_preview: false,
         stores_raw_context: false,
     },
     OsAdapterCommandDefinition {
@@ -74,6 +84,7 @@ pub const OS_ADAPTER_COMMAND_DEFINITIONS: &[OsAdapterCommandDefinition] = &[
         implementation_status: "planned",
         requires_preview_gate: false,
         requires_approval_gate: false,
+        requires_payload_preview: false,
         stores_raw_context: false,
     },
     OsAdapterCommandDefinition {
@@ -87,6 +98,7 @@ pub const OS_ADAPTER_COMMAND_DEFINITIONS: &[OsAdapterCommandDefinition] = &[
         implementation_status: "planned",
         requires_preview_gate: false,
         requires_approval_gate: false,
+        requires_payload_preview: false,
         stores_raw_context: false,
     },
     OsAdapterCommandDefinition {
@@ -97,9 +109,10 @@ pub const OS_ADAPTER_COMMAND_DEFINITIONS: &[OsAdapterCommandDefinition] = &[
         target_ref_kind: "clipboard",
         required_capability: Some("clipboard.write"),
         runtime_phase: "runtime-adapter",
-        implementation_status: "fake",
+        implementation_status: "production",
         requires_preview_gate: true,
         requires_approval_gate: false,
+        requires_payload_preview: true,
         stores_raw_context: false,
     },
     OsAdapterCommandDefinition {
@@ -113,6 +126,7 @@ pub const OS_ADAPTER_COMMAND_DEFINITIONS: &[OsAdapterCommandDefinition] = &[
         implementation_status: "fake",
         requires_preview_gate: true,
         requires_approval_gate: true,
+        requires_payload_preview: false,
         stores_raw_context: false,
     },
     OsAdapterCommandDefinition {
@@ -126,6 +140,7 @@ pub const OS_ADAPTER_COMMAND_DEFINITIONS: &[OsAdapterCommandDefinition] = &[
         implementation_status: "fake",
         requires_preview_gate: true,
         requires_approval_gate: true,
+        requires_payload_preview: false,
         stores_raw_context: false,
     },
     OsAdapterCommandDefinition {
@@ -139,6 +154,7 @@ pub const OS_ADAPTER_COMMAND_DEFINITIONS: &[OsAdapterCommandDefinition] = &[
         implementation_status: "production",
         requires_preview_gate: true,
         requires_approval_gate: false,
+        requires_payload_preview: false,
         stores_raw_context: false,
     },
     OsAdapterCommandDefinition {
@@ -152,6 +168,7 @@ pub const OS_ADAPTER_COMMAND_DEFINITIONS: &[OsAdapterCommandDefinition] = &[
         implementation_status: "unavailable",
         requires_preview_gate: true,
         requires_approval_gate: true,
+        requires_payload_preview: true,
         stores_raw_context: false,
     },
     OsAdapterCommandDefinition {
@@ -165,6 +182,7 @@ pub const OS_ADAPTER_COMMAND_DEFINITIONS: &[OsAdapterCommandDefinition] = &[
         implementation_status: "unavailable",
         requires_preview_gate: false,
         requires_approval_gate: true,
+        requires_payload_preview: false,
         stores_raw_context: false,
     },
     OsAdapterCommandDefinition {
@@ -178,6 +196,7 @@ pub const OS_ADAPTER_COMMAND_DEFINITIONS: &[OsAdapterCommandDefinition] = &[
         implementation_status: "unavailable",
         requires_preview_gate: false,
         requires_approval_gate: true,
+        requires_payload_preview: false,
         stores_raw_context: false,
     },
 ];
@@ -218,11 +237,71 @@ pub struct OsAdapterExecutionResult {
 
 pub fn run_real_production_adapter(command: &str) -> OsAdapterExecutionResult {
     match command {
+        "copy_to_clipboard" => copy_to_clipboard(),
         "send_notification" => send_notification(),
         _ => OsAdapterExecutionResult {
             actual_status: "adapter-unavailable",
             detail_code: "adapter-unavailable",
         },
+    }
+}
+
+#[cfg(not(test))]
+fn copy_to_clipboard() -> OsAdapterExecutionResult {
+    if !cfg!(target_os = "macos") {
+        return OsAdapterExecutionResult {
+            actual_status: "failed",
+            detail_code: "clipboard-platform-unavailable",
+        };
+    }
+
+    let child = Command::new("pbcopy").stdin(Stdio::piped()).spawn();
+    let mut child = match child {
+        Ok(child) => child,
+        Err(_) => {
+            return OsAdapterExecutionResult {
+                actual_status: "failed",
+                detail_code: "clipboard-write-failed",
+            };
+        }
+    };
+
+    let Some(mut stdin) = child.stdin.take() else {
+        return OsAdapterExecutionResult {
+            actual_status: "failed",
+            detail_code: "clipboard-write-failed",
+        };
+    };
+
+    if stdin
+        .write_all(CLIPBOARD_COMPLETION_TEXT.as_bytes())
+        .is_err()
+    {
+        return OsAdapterExecutionResult {
+            actual_status: "failed",
+            detail_code: "clipboard-write-failed",
+        };
+    }
+
+    drop(stdin);
+
+    match child.wait() {
+        Ok(status) if status.success() => OsAdapterExecutionResult {
+            actual_status: "executed",
+            detail_code: "clipboard-written",
+        },
+        _ => OsAdapterExecutionResult {
+            actual_status: "failed",
+            detail_code: "clipboard-write-failed",
+        },
+    }
+}
+
+#[cfg(test)]
+fn copy_to_clipboard() -> OsAdapterExecutionResult {
+    OsAdapterExecutionResult {
+        actual_status: "executed",
+        detail_code: "clipboard-written",
     }
 }
 
@@ -297,7 +376,7 @@ mod tests {
 
     #[test]
     fn fake_production_allowlist_is_explicit_and_narrow() {
-        assert!(is_fake_production_supported("copy_to_clipboard"));
+        assert!(!is_fake_production_supported("copy_to_clipboard"));
         assert!(is_fake_production_supported("rename_file"));
         assert!(is_fake_production_supported("create_file"));
         assert!(!is_fake_production_supported("send_notification"));
@@ -307,18 +386,32 @@ mod tests {
     }
 
     #[test]
-    fn notification_is_the_only_real_production_adapter() {
+    fn real_production_allowlist_is_explicit_and_narrow() {
+        assert!(is_real_production_supported("copy_to_clipboard"));
         assert!(is_real_production_supported("send_notification"));
-        assert!(!is_real_production_supported("copy_to_clipboard"));
         assert!(!is_real_production_supported("rename_file"));
         assert!(!is_real_production_supported("create_file"));
         assert!(!is_real_production_supported("send_external_message"));
     }
 
     #[test]
-    fn notification_real_adapter_uses_bounded_test_effect() {
+    fn clipboard_runtime_adapter_keeps_payload_preview_gate_in_production() {
+        let definition =
+            production_adapter_definition("copy_to_clipboard").expect("clipboard definition");
+
+        assert_eq!(definition.implementation_status, "production");
+        assert_eq!(definition.effect_kind, "clipboard-write");
+        assert!(definition.requires_payload_preview);
+        assert!(is_real_production_supported("copy_to_clipboard"));
+    }
+
+    #[test]
+    fn real_adapters_use_bounded_test_effects() {
+        let clipboard_result = run_real_production_adapter("copy_to_clipboard");
         let result = run_real_production_adapter("send_notification");
 
+        assert_eq!(clipboard_result.actual_status, "executed");
+        assert_eq!(clipboard_result.detail_code, "clipboard-written");
         assert_eq!(result.actual_status, "executed");
         assert_eq!(result.detail_code, "notification-sent");
     }
@@ -361,6 +454,12 @@ mod tests {
             assert_eq!(
                 shared["supportState"]["const"].as_str(),
                 Some(definition.implementation_status),
+                "{}",
+                definition.id
+            );
+            assert_eq!(
+                shared["requiresPayloadPreview"]["const"].as_bool(),
+                Some(definition.requires_payload_preview),
                 "{}",
                 definition.id
             );

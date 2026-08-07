@@ -20,6 +20,14 @@ pub struct CommandExecutionTargetRef {
 
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
+pub struct CommandExecutionPayloadRef {
+    pub kind: &'static str,
+    pub hash: Option<String>,
+    pub byte_length: Option<usize>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct CommandExecutionRequest {
     pub mode: &'static str,
     pub preview_id: String,
@@ -29,6 +37,7 @@ pub struct CommandExecutionRequest {
     pub idempotency_key: String,
     pub approval_token: Option<String>,
     pub target_ref: Option<CommandExecutionTargetRef>,
+    pub payload_ref: Option<CommandExecutionPayloadRef>,
 }
 
 #[derive(Debug, Clone, Serialize, PartialEq, Eq)]
@@ -43,6 +52,9 @@ pub struct RuntimeAuditMetadata {
     pub detail_code: &'static str,
     pub target_ref_kind: &'static str,
     pub target_ref_hash: Option<String>,
+    pub payload_ref_kind: &'static str,
+    pub payload_ref_hash: Option<String>,
+    pub payload_ref_byte_length: Option<usize>,
 }
 
 #[derive(Debug, Clone, Serialize, PartialEq, Eq)]
@@ -179,6 +191,19 @@ fn build_result(
         .target_ref
         .as_ref()
         .and_then(|target_ref| target_ref.hash.clone());
+    let payload_ref_kind = request
+        .payload_ref
+        .as_ref()
+        .map(|payload_ref| payload_ref.kind)
+        .unwrap_or("none");
+    let payload_ref_hash = request
+        .payload_ref
+        .as_ref()
+        .and_then(|payload_ref| payload_ref.hash.clone());
+    let payload_ref_byte_length = request
+        .payload_ref
+        .as_ref()
+        .and_then(|payload_ref| payload_ref.byte_length);
 
     CommandExecutionResult {
         mode: "production",
@@ -199,6 +224,9 @@ fn build_result(
             detail_code,
             target_ref_kind,
             target_ref_hash,
+            payload_ref_kind,
+            payload_ref_hash,
+            payload_ref_byte_length,
         },
     }
 }
@@ -259,7 +287,8 @@ mod tests {
     use super::{
         fail_next_fake_adapter_for_tests, fake_adapter_call_count_for_tests,
         reset_runtime_for_tests, run_production_execution, run_production_execution_with_adapter,
-        runtime_test_lock, stable_hash, CommandExecutionRequest, CommandExecutionTargetRef,
+        runtime_test_lock, stable_hash, CommandExecutionPayloadRef, CommandExecutionRequest,
+        CommandExecutionTargetRef,
     };
     use crate::os::OsAdapterExecutionResult;
 
@@ -391,6 +420,52 @@ mod tests {
     }
 
     #[test]
+    fn clipboard_write_uses_real_adapter_runner_with_payload_ref() {
+        let _guard = runtime_test_lock();
+        reset_runtime_for_tests();
+        let mut calls = 0;
+
+        let result = run_production_execution_with_adapter(
+            CommandExecutionRequest {
+                payload_ref: Some(CommandExecutionPayloadRef {
+                    kind: "clipboard-text",
+                    hash: Some(stable_hash("final private summary")),
+                    byte_length: Some("final private summary".len()),
+                }),
+                ..request_for(
+                    "preview-clipboard",
+                    "copy_to_clipboard",
+                    "clipboard-write",
+                    "clipboard-key",
+                )
+            },
+            |command| {
+                calls += 1;
+                assert_eq!(command, "copy_to_clipboard");
+                OsAdapterExecutionResult {
+                    actual_status: "executed",
+                    detail_code: "clipboard-written",
+                }
+            },
+        )
+        .expect("clipboard execution");
+
+        assert_eq!(calls, 1);
+        assert_eq!(fake_adapter_call_count_for_tests(), 0);
+        assert_eq!(result.actual_status, "executed");
+        assert_eq!(result.audit.detail_code, "clipboard-written");
+        assert_eq!(result.audit.payload_ref_kind, "clipboard-text");
+        assert_eq!(
+            result.audit.payload_ref_hash,
+            Some(stable_hash("final private summary"))
+        );
+        assert_eq!(
+            result.audit.payload_ref_byte_length,
+            Some("final private summary".len())
+        );
+    }
+
+    #[test]
     fn adapter_failure_audit_metadata_is_sanitized() {
         let _guard = runtime_test_lock();
         reset_runtime_for_tests();
@@ -430,6 +505,7 @@ mod tests {
                 kind: "file",
                 hash: Some(stable_hash("~/Downloads/private-notes.pdf")),
             }),
+            payload_ref: None,
         }
     }
 }

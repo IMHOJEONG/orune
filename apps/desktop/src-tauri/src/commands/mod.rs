@@ -1,6 +1,9 @@
 use crate::{
     context::{capture_context_snapshot, ContextSnapshot},
-    runtime::{self, CommandExecutionRequest, CommandExecutionResult, CommandExecutionTargetRef},
+    runtime::{
+        self, CommandExecutionPayloadRef, CommandExecutionRequest, CommandExecutionResult,
+        CommandExecutionTargetRef,
+    },
     storage::AuditEvent,
 };
 use serde::Serialize;
@@ -305,11 +308,35 @@ fn get_policy_failure(command: &str, risk: &str, context: &ContextSnapshot) -> O
 
             get_missing_required_capability(command, context)
         }
+        "copy_to_clipboard" => validate_clipboard_write_payload(context),
         "read_dragged_file" | "rename_file" | "create_file" => {
             validate_file_scope(command, context)
         }
         _ => get_missing_required_capability(command, context),
     }
+}
+
+fn validate_clipboard_write_payload(context: &ContextSnapshot) -> Option<String> {
+    if let Some(capability_failure) = get_missing_required_capability("copy_to_clipboard", context)
+    {
+        return Some(capability_failure);
+    }
+
+    if context
+        .selected_text
+        .as_ref()
+        .map(|value| value.trim().is_empty())
+        .unwrap_or(true)
+        && context
+            .clipboard_preview
+            .as_ref()
+            .map(|value| value.trim().is_empty())
+            .unwrap_or(true)
+    {
+        return Some("missing clipboard payload preview".into());
+    }
+
+    None
 }
 
 fn get_missing_required_capability(command: &str, context: &ContextSnapshot) -> Option<String> {
@@ -516,6 +543,7 @@ fn build_execution_request(
         .as_ref()
         .map(|approved_at| runtime::stable_hash(approved_at));
     let target_ref = target_ref_for_record(&record);
+    let payload_ref = payload_ref_for_record(&record);
 
     CommandExecutionRequest {
         mode: "production",
@@ -526,6 +554,7 @@ fn build_execution_request(
         idempotency_key,
         approval_token,
         target_ref,
+        payload_ref,
     }
 }
 
@@ -567,6 +596,24 @@ fn target_ref_for_record(
             kind: "none",
             hash: None,
         }),
+    }
+}
+
+fn payload_ref_for_record(
+    record: &StructuredCommandPreviewRecord,
+) -> Option<CommandExecutionPayloadRef> {
+    match record.command {
+        "copy_to_clipboard" => record
+            .context
+            .selected_text
+            .as_ref()
+            .or(record.context.clipboard_preview.as_ref())
+            .map(|payload| CommandExecutionPayloadRef {
+                kind: "clipboard-text",
+                hash: Some(runtime::stable_hash(payload)),
+                byte_length: Some(payload.len()),
+            }),
+        _ => None,
     }
 }
 
@@ -621,7 +668,10 @@ mod tests {
     };
     use crate::{
         context::ContextSnapshot,
-        runtime::{fake_adapter_call_count_for_tests, reset_runtime_for_tests, runtime_test_lock},
+        runtime::{
+            fake_adapter_call_count_for_tests, reset_runtime_for_tests, runtime_test_lock,
+            stable_hash,
+        },
     };
     use serde::Deserialize;
     use serde_json::Value;
@@ -975,6 +1025,44 @@ mod tests {
         assert_eq!(fake_adapter_call_count_for_tests(), 0);
     }
 
+    #[tokio::test]
+    async fn production_clipboard_write_uses_real_adapter_and_payload_ref() {
+        let _guard = runtime_test_lock();
+        reset_runtime_for_tests();
+        let context = ContextSnapshot {
+            selected_text: Some("final private summary".into()),
+            capabilities: vec!["clipboard.write".into()],
+            ..ContextSnapshot::manual()
+        };
+        let record = create_preview_record(
+            build_preview("Copy result to clipboard".into(), &context),
+            context,
+            OffsetDateTime::now_utc(),
+        )
+        .expect("preview record");
+
+        let result = run_command_execution(
+            record.preview_id,
+            "Copy result to clipboard".into(),
+            "clipboard-real-key".into(),
+        )
+        .await
+        .expect("clipboard execution");
+
+        assert_eq!(result.actual_status, "executed");
+        assert_eq!(result.audit.detail_code, "clipboard-written");
+        assert_eq!(result.audit.payload_ref_kind, "clipboard-text");
+        assert_eq!(
+            result.audit.payload_ref_hash,
+            Some(stable_hash("final private summary"))
+        );
+        assert_eq!(
+            result.audit.payload_ref_byte_length,
+            Some("final private summary".len())
+        );
+        assert_eq!(fake_adapter_call_count_for_tests(), 0);
+    }
+
     #[test]
     fn production_execution_request_uses_sanitized_target_reference() {
         let context = ContextSnapshot {
@@ -1005,6 +1093,43 @@ mod tests {
         assert!(!serialized.contains("Rename private-notes.pdf"));
         assert!(!serialized.contains("~/Downloads/private-notes.pdf"));
         assert!(!serialized.contains("reason"));
+    }
+
+    #[test]
+    fn production_execution_request_uses_sanitized_payload_reference() {
+        let context = ContextSnapshot {
+            selected_text: Some("final private summary".into()),
+            capabilities: vec!["clipboard.write".into()],
+            ..ContextSnapshot::manual()
+        };
+        let record = create_preview_record(
+            build_preview("Copy result to clipboard".into(), &context),
+            context,
+            fixed_time(0),
+        )
+        .expect("preview record");
+        let request = build_execution_request(record, "payload-key".into());
+        let serialized = serde_json::to_string(&request).expect("request serializes");
+        let payload_ref = request.payload_ref.as_ref().expect("payload ref");
+
+        assert_eq!(payload_ref.kind, "clipboard-text");
+        assert_eq!(payload_ref.byte_length, Some("final private summary".len()));
+        assert!(payload_ref.hash.is_some());
+        assert!(!serialized.contains("final private summary"));
+    }
+
+    #[test]
+    fn native_context_without_payload_preview_blocks_clipboard_write() {
+        let context = ContextSnapshot {
+            capabilities: vec!["clipboard.write".into()],
+            ..ContextSnapshot::manual()
+        };
+        let preview = build_preview("Copy result to clipboard".into(), &context);
+
+        assert_eq!(preview.command, "copy_to_clipboard");
+        assert_eq!(preview.risk, "clipboard-write");
+        assert!(!preview.allowed);
+        assert!(preview.reason.contains("missing clipboard payload preview"));
     }
 
     #[test]
@@ -1145,6 +1270,7 @@ mod tests {
                 ..ContextSnapshot::manual()
             },
             "copy_to_clipboard" => ContextSnapshot {
+                selected_text: Some("final summary".into()),
                 capabilities: vec!["clipboard.write".into()],
                 ..ContextSnapshot::manual()
             },
