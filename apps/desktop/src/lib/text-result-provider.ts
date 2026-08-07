@@ -15,6 +15,14 @@ export type TextResultGenerationStatus =
 
 export type TextResultSourceKind = "selection" | "clipboard" | "instruction";
 
+type LocalDraftIntent =
+  | "polite-reply"
+  | "slack-short"
+  | "customer-reply"
+  | "action-items"
+  | "summary"
+  | "rewrite";
+
 export type TextTransformResult = {
   id: string;
   previewId: string;
@@ -128,20 +136,18 @@ export function createTextTransformResult(
   }
 
   const source = getTextResultSource(input.instruction, input.context);
+  const intent = getLocalDraftIntent(input.instruction, input.command);
   const body =
-    input.command === "summarize_selected_text"
+    intent === "summary"
       ? summarizeTextDraft(source.text)
-      : transformTextDraft(input.instruction, source.text);
+      : transformTextDraft(intent, source.text);
   const now = input.now ?? new Date();
 
   return {
     id: `result-${input.previewId}`,
     previewId: input.previewId,
     command: input.command,
-    title:
-      input.command === "summarize_selected_text"
-        ? "Summary draft"
-        : "Transform draft",
+    title: getLocalDraftTitle(intent),
     body,
     sourceKind: source.kind,
     providerKind,
@@ -177,29 +183,96 @@ function getTextResultSource(
   };
 }
 
-function transformTextDraft(instruction: string, sourceText: string) {
+function transformTextDraft(intent: LocalDraftIntent, sourceText: string) {
   const normalized = normalizeText(sourceText);
-  const lower = instruction.toLowerCase();
 
   if (!normalized) {
     return "Attach Selection or Clipboard to generate a richer text result.";
   }
 
-  if (lower.includes("bullet") || lower.includes("action item")) {
-    return normalized
-      .split(/[.!?]\s+/)
-      .map((sentence) => normalizeSentence(sentence))
-      .filter(Boolean)
-      .slice(0, 5)
-      .map((sentence) => `- ${sentence}`)
-      .join("\n");
+  if (intent === "polite-reply") {
+    return politeReplyDraft(normalized);
   }
 
-  if (lower.includes("summarize") || lower.includes("summary")) {
-    return summarizeTextDraft(normalized);
+  if (intent === "slack-short") {
+    return slackShortDraft(normalized);
+  }
+
+  if (intent === "customer-reply") {
+    return customerReplyDraft(normalized);
+  }
+
+  if (intent === "action-items") {
+    return actionItemsDraft(normalized);
   }
 
   return rewriteTextDraft(normalized);
+}
+
+function getLocalDraftIntent(
+  instruction: string,
+  command: CommandType,
+): LocalDraftIntent {
+  const lower = instruction.toLowerCase();
+
+  if (command === "summarize_selected_text") {
+    return "summary";
+  }
+
+  if (
+    lower.includes("polite") ||
+    lower.includes("soften") ||
+    lower.includes("friendly")
+  ) {
+    return "polite-reply";
+  }
+
+  if (
+    lower.includes("slack") ||
+    lower.includes("shorten") ||
+    lower.includes("short")
+  ) {
+    return "slack-short";
+  }
+
+  if (
+    lower.includes("customer") ||
+    lower.includes("client") ||
+    lower.includes("reply")
+  ) {
+    return "customer-reply";
+  }
+
+  if (
+    lower.includes("bullet") ||
+    lower.includes("action item") ||
+    lower.includes("action items")
+  ) {
+    return "action-items";
+  }
+
+  if (lower.includes("summarize") || lower.includes("summary")) {
+    return "summary";
+  }
+
+  return "rewrite";
+}
+
+function getLocalDraftTitle(intent: LocalDraftIntent) {
+  switch (intent) {
+    case "polite-reply":
+      return "Polite reply draft";
+    case "slack-short":
+      return "Slack-ready draft";
+    case "customer-reply":
+      return "Customer reply draft";
+    case "action-items":
+      return "Action items draft";
+    case "summary":
+      return "Summary draft";
+    default:
+      return "Transform draft";
+  }
 }
 
 function summarizeTextDraft(sourceText: string) {
@@ -228,6 +301,59 @@ function summarizeTextDraft(sourceText: string) {
   ].join("\n");
 }
 
+function politeReplyDraft(sourceText: string) {
+  const sentence = normalizeSentence(sourceText);
+  const softened = removeRoughEdges(sentence)
+    .replace(/\bnow\b/gi, "when you have a chance")
+    .replace(/\basap\b/gi, "when possible")
+    .replace(/\bneed\b/gi, "would appreciate");
+
+  return [
+    "Hi,",
+    "",
+    `Could you please help with this? ${softened}`,
+    "",
+    "Thank you.",
+  ].join("\n");
+}
+
+function slackShortDraft(sourceText: string) {
+  const sentences = splitSentences(sourceText);
+  const headline = sentences[0] ?? normalizeSentence(sourceText);
+  const detail = sentences[1];
+
+  return [
+    `Update: ${stripTrailingPunctuation(headline)}.`,
+    detail
+      ? `Next: ${stripTrailingPunctuation(detail)}.`
+      : "Next: I will follow up with the concrete next step.",
+  ].join("\n");
+}
+
+function customerReplyDraft(sourceText: string) {
+  const sentence = normalizeSentence(sourceText);
+
+  return [
+    "Hi,",
+    "",
+    `Thanks for reaching out. ${sentence}`,
+    "",
+    "I will keep this moving and share the next update as soon as it is ready.",
+  ].join("\n");
+}
+
+function actionItemsDraft(sourceText: string) {
+  const sentences = splitActionItems(sourceText);
+
+  return sentences
+    .slice(0, 5)
+    .map(
+      (sentence, index) =>
+        `${index + 1}. ${stripTrailingPunctuation(sentence)}.`,
+    )
+    .join("\n");
+}
+
 function rewriteTextDraft(sourceText: string) {
   const sentence = normalizeSentence(sourceText);
   const rewritten = applyLocalRewriteRules(sentence);
@@ -237,6 +363,32 @@ function rewriteTextDraft(sourceText: string) {
   }
 
   return `Clear rewrite: ${sentence}`;
+}
+
+function splitSentences(sourceText: string) {
+  return normalizeText(sourceText)
+    .split(/[.!?]\s+/)
+    .map((sentence) => normalizeSentence(sentence))
+    .filter(Boolean);
+}
+
+function splitActionItems(sourceText: string) {
+  return normalizeText(sourceText)
+    .split(/(?:[.!?]\s+|,\s+)/)
+    .map((sentence) => normalizeSentence(sentence))
+    .filter(Boolean);
+}
+
+function removeRoughEdges(value: string) {
+  return value
+    .replace(/\bjust\b\s*/gi, "")
+    .replace(/\bkind of\b\s*/gi, "")
+    .replace(/\bmaybe\b\s*/gi, "")
+    .replace(/\bplease\s+please\b/gi, "please");
+}
+
+function stripTrailingPunctuation(value: string) {
+  return normalizeText(value).replace(/[.!?]+$/g, "");
 }
 
 function applyLocalRewriteRules(value: string) {

@@ -39,6 +39,78 @@ describe("text result provider", () => {
     expect(Object.keys(result ?? {})).not.toContain("modelResponse");
   });
 
+  test("creates a polite reply draft for ready-to-send copy", () => {
+    const result = createTextTransformResult({
+      previewId: "preview-polite",
+      command: "transform_text",
+      instruction: "Make polite: send the report now",
+      now: new Date("2026-08-07T00:00:00Z"),
+    });
+
+    expect(result?.title).toBe("Polite reply draft");
+    expect(result?.body).toContain("Hi,");
+    expect(result?.body).toContain("Could you please help with this?");
+    expect(result?.body).toContain("when you have a chance");
+    expect(result?.body).toContain("Thank you.");
+  });
+
+  test("creates a concise Slack-ready draft", () => {
+    const result = createTextTransformResult({
+      previewId: "preview-slack",
+      command: "transform_text",
+      instruction:
+        "Shorten for Slack: the launch review moved to Friday. design notes are still open",
+      now: new Date("2026-08-07T00:00:00Z"),
+    });
+
+    expect(result?.title).toBe("Slack-ready draft");
+    expect(result?.body).toBe(
+      "Update: The launch review moved to Friday.\nNext: Design notes are still open.",
+    );
+  });
+
+  test("creates a customer reply draft", () => {
+    const result = createTextTransformResult({
+      previewId: "preview-customer",
+      command: "transform_text",
+      instruction: "Customer reply: the delivery is delayed",
+      now: new Date("2026-08-07T00:00:00Z"),
+    });
+
+    expect(result?.title).toBe("Customer reply draft");
+    expect(result?.body).toContain("Thanks for reaching out.");
+    expect(result?.body).toContain("The delivery is delayed.");
+    expect(result?.body).toContain("share the next update");
+  });
+
+  test("creates numbered action items from the action preset", () => {
+    const result = createTextTransformResult({
+      previewId: "preview-actions",
+      command: "transform_text",
+      instruction: "Action items: confirm owner. send notes. schedule review.",
+      now: new Date("2026-08-07T00:00:00Z"),
+    });
+
+    expect(result?.title).toBe("Action items draft");
+    expect(result?.body).toBe(
+      "1. Confirm owner.\n2. Send notes.\n3. Schedule review.",
+    );
+  });
+
+  test("splits comma-separated action items from the visible example", () => {
+    const result = createTextTransformResult({
+      previewId: "preview-actions-commas",
+      command: "transform_text",
+      instruction: "Action items: confirm owner, send notes, schedule review",
+      now: new Date("2026-08-07T00:00:00Z"),
+    });
+
+    expect(result?.title).toBe("Action items draft");
+    expect(result?.body).toBe(
+      "1. Confirm owner.\n2. Send notes.\n3. Schedule review.",
+    );
+  });
+
   test("does not treat non-text commands as result commands", () => {
     expect(isTextResultCommand("transform_text")).toBe(true);
     expect(isTextResultCommand("summarize_selected_text")).toBe(true);

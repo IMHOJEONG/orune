@@ -37,9 +37,12 @@ Paste or select text, get a safer draft, see what stayed local, then copy it out
 
 현재 Orune은 command classification, capability check, approval gate, audit 흐름을 확인하기 좋습니다. 하지만 사용자가 실제로 얻는 산출물이 약하면 앱은 안전성 콘솔에 머물 수 있습니다.
 
+현재 `local-draft`는 실제 AI model response가 아니라 deterministic local provider입니다. 그래서 공개 제품 가치 검증에서는 “AI 품질”이라고 주장하면 안 됩니다. 앱 UI도 `Local rule draft. Not model output.`처럼 표시해서, 사용자가 preset 결과를 실제 모델 응답으로 오해하지 않게 합니다. 대신 이 단계의 역할은 polite reply, Slack short draft, customer reply, action items처럼 사용자가 매일 기대하는 결과 형태와 copy/runtime loop를 먼저 검증하는 것입니다.
+
 따라서 첫 번째 제품 가치는 다음과 같습니다.
 
 - 선택 텍스트, 클립보드 preview, 직접 입력 instruction을 기반으로 결과 초안을 보여준다.
+- `Polite`, `Slack`, `Customer`, `Actions` preset으로 첫 사용자가 바로 시도할 수 있는 작업을 제공한다.
 - 결과는 command palette의 ephemeral UI state로만 유지한다.
 - `CommandContextSnapshot`, shared preview record, harness trace, persistent history에는 raw result를 넣지 않는다.
 - audit에는 result length, source kind, preview id 같은 metadata만 기록한다.
@@ -51,7 +54,7 @@ Paste or select text, get a safer draft, see what stayed local, then copy it out
 
    `Rewrite selected text clearly`, `Summarize clipboard`, `Make this more polite` 같은 command가 실행된 뒤 결과 영역을 보여줍니다.
 
-   이 단계의 목표는 provider 품질보다 제품 loop를 먼저 닫는 것입니다. 현재는 무료/오프라인 `local-draft` provider를 사용하고, 실제 무료 모델 후보는 도입 직전에 다시 검토합니다.
+   이 단계의 목표는 provider 품질보다 제품 loop를 먼저 닫는 것입니다. 현재는 무료/오프라인 `local-draft` provider를 사용해 preset별 결과 형태를 검증하고, 실제 무료 모델 후보는 도입 직전에 다시 검토합니다.
 
 2. `Result action bar`
 

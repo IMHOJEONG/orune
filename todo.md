@@ -35,6 +35,8 @@
 - [x] AI text transform result surface 초안 추가
 - [x] text result trust strip 추가: source/history/network/copy 상태를 result 옆에서 확인
 - [x] browser fallback result copy가 실제 Clipboard API 성공 후에만 completed 되도록 수정
+- [x] 제품 가치 preset 추가: polite reply, Slack draft, customer reply, action items local draft
+- [x] local-draft 결과가 실제 모델 응답이 아님을 result UI와 문서에 명시
 - [x] 하네스 엔지니어링 문서 정리
 - [x] 멀티 에이전트 문서 정리
 - [x] development workflow 문서 추가

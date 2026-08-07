@@ -194,6 +194,7 @@ describe("App shortcut flow", () => {
 
     const bodyText = getBodyText();
     expect(bodyText).toContain("Execution Complete");
+    expect(bodyText).toContain("Local rule draft. Not model output.");
     expect(bodyText).toContain("Polished final draft copy.");
     expect(bodyText).toContain("Instruction");
     expect(bodyText).toContain("Instruction only");
@@ -206,6 +207,44 @@ describe("App shortcut flow", () => {
     expect(bodyText).toContain("Grant Copy");
     expect(bodyText).toContain("Notify");
     expect(bodyText).not.toContain("Missing capability");
+  });
+
+  test("runs a ready-to-use polite draft preset", async () => {
+    await renderApp();
+
+    await clickButton("Polite");
+    expect(getInstructionInput().value).toBe("Make polite: send the report now");
+
+    await clickButton("Preview Act");
+    await waitForText("transform_text");
+    await clickButton("Run Preview");
+    await waitForText("Polite reply draft");
+
+    const bodyText = getBodyText();
+    expect(bodyText).toContain("Could you please help with this?");
+    expect(bodyText).toContain("when you have a chance");
+    expect(bodyText).toContain("Thank you.");
+    expect(bodyText).toContain("Grant Copy");
+  });
+
+  test("runs the action items preset as a structured local draft", async () => {
+    await renderApp();
+
+    await clickButton("Actions");
+    expect(getInstructionInput().value).toBe(
+      "Action items: confirm owner. send notes. schedule review.",
+    );
+
+    await clickButton("Preview Act");
+    await waitForText("transform_text");
+    await clickButton("Run Preview");
+    await waitForText("Action items draft");
+
+    const bodyText = getBodyText();
+    expect(bodyText).toContain("Local rule draft. Not model output.");
+    expect(bodyText).toContain("1. Confirm owner.");
+    expect(bodyText).toContain("2. Send notes.");
+    expect(bodyText).toContain("3. Schedule review.");
   });
 
   test("copies a generated text result only after clipboard write grant", async () => {

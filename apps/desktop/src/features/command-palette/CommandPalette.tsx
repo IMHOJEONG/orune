@@ -20,10 +20,29 @@ import {
 export { createTextTransformResult } from "../../lib/text-result-provider";
 
 const exampleCommands = [
-  "Rewrite selected text clearly",
-  "Summarize clipboard",
-  "Explain this code",
-  "Translate to Korean",
+  "Make polite: send the report now",
+  "Shorten for Slack: the launch review moved to Friday",
+  "Customer reply: the delivery is delayed",
+  "Action items: confirm owner, send notes, schedule review",
+];
+
+const commandPresets = [
+  {
+    label: "Polite",
+    instruction: "Make polite: send the report now",
+  },
+  {
+    label: "Slack",
+    instruction: "Shorten for Slack: the launch review moved to Friday",
+  },
+  {
+    label: "Customer",
+    instruction: "Customer reply: the delivery is delayed",
+  },
+  {
+    label: "Actions",
+    instruction: "Action items: confirm owner. send notes. schedule review.",
+  },
 ];
 
 type CommandPaletteProps = {
@@ -143,6 +162,17 @@ export function CommandPalette({
     } finally {
       setIsLoading(false);
     }
+  }
+
+  function applyCommandPreset(nextInstruction: string) {
+    setInstruction(nextInstruction);
+    setPreview(null);
+    setTextResult(null);
+    setTextResultStatus("idle");
+    setTextResultError(null);
+    setResultActionContext(undefined);
+    setClipboardWriteGranted(false);
+    setStatus("Waiting for a Moment");
   }
 
   async function approvePreview() {
@@ -463,6 +493,18 @@ export function CommandPalette({
           setStatus("Waiting for a Moment");
         }}
       />
+
+      <div className="command-presets" aria-label="Command presets">
+        {commandPresets.map((preset) => (
+          <button
+            key={preset.label}
+            type="button"
+            onClick={() => applyCommandPreset(preset.instruction)}
+          >
+            {preset.label}
+          </button>
+        ))}
+      </div>
 
       {droppedFiles.length ||
       clipboardPreview ||
@@ -922,6 +964,11 @@ function TextResultSurface({
           {result ? formatResultMeta(result) : "Local draft"}
         </span>
       </div>
+      {isReady ? (
+        <p className="result-provider-note">
+          Local rule draft. Not model output.
+        </p>
+      ) : null}
       <p className="result-body">
         {result?.body ?? error ?? getResultStatusBody(status)}
       </p>

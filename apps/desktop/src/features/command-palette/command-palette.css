@@ -51,6 +51,27 @@
   line-height: 1.5;
 }
 
+.command-presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 0 12px 12px;
+}
+
+.command-presets button {
+  min-height: 30px;
+  padding: 0 10px;
+  border: 1px solid #2d4447;
+  border-radius: 6px;
+  color: #d9e7e8;
+  background: #132123;
+  cursor: pointer;
+}
+
+.command-presets button:hover {
+  border-color: #46d9c6;
+}
+
 .command-actions {
   display: flex;
   flex-wrap: wrap;
@@ -257,6 +278,13 @@
   font-weight: 500;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.result-provider-note {
+  margin: -4px 0 0;
+  color: #88a2a5;
+  font-size: 12px;
+  line-height: 1.4;
 }
 
 .result-body {
