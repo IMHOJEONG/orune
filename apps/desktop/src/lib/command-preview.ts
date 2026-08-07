@@ -163,22 +163,36 @@ function createBrowserPreviewContext(
     {
       selectedText: "Selected text preview",
       clipboardPreview: "Clipboard preview",
-      selectedFiles: mentionsFile ? ["~/Downloads/report.pdf"] : undefined,
+      selectedFiles: contextOverride?.selectedFiles?.length
+        ? undefined
+        : mentionsFile
+          ? ["~/Downloads/report.pdf"]
+          : undefined,
       activeApplication: "Browser Preview",
       screenshotSelected: lower.includes("screenshot"),
-      capabilities: [
-        "clipboard.read",
-        "clipboard.write",
-        "file.read",
-        "file.write",
-        "screen.capture.user-selected",
-        "notification.send",
-        "external.write",
-      ],
-      allowedFileScopes: ["~/Downloads/**"],
+      capabilities: createBrowserCapabilities(contextOverride),
+      allowedFileScopes: contextOverride?.selectedFiles?.length
+        ? undefined
+        : ["~/Downloads/**"],
     },
     contextOverride,
   );
+}
+
+function createBrowserCapabilities(
+  contextOverride?: CommandContextSnapshot,
+): PreviewContext["capabilities"] {
+  const hasDroppedFileContext = Boolean(contextOverride?.selectedFiles?.length);
+
+  return [
+    "clipboard.read",
+    "clipboard.write",
+    "file.read",
+    ...(hasDroppedFileContext ? [] : (["file.write"] as const)),
+    "screen.capture.user-selected",
+    "notification.send",
+    "external.write",
+  ];
 }
 
 function mergePreviewContexts(
