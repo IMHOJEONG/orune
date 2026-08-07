@@ -162,7 +162,8 @@ Requires approval: Yes
 - `previewId`가 없거나 만료된 preview는 사용할 수 없습니다.
 - 승인된 preview라도 실행 요청 instruction이 preview instruction과 다르면 차단합니다.
 - Tauri runtime의 native `execute_command`도 instruction만 재분류하지 않고 `previewId` 기반 registry record를 검증합니다.
-- 현재 단계의 execution은 실제 OS 실행이 아니라 staging과 audit event 반환 상태입니다.
+- 현재 `execute_command` execution은 실제 OS 실행이 아니라 staging과 audit event 반환 상태입니다.
+- 별도 `run_command_execution` fake production path는 OS를 건드리지 않고 approval gate, idempotency, adapter allowlist, sanitized audit metadata를 검증합니다.
 
 Production execute runtime은 [Execute Runtime](./execute-runtime.md)을 따릅니다. OS/provider adapter는 policy를 판단하지 않고, approval gate를 통과한 preview record에서 파생된 bounded primitive만 실행합니다. Adapter는 hidden capability 요청, 자동 context recapture, command 재해석, audit bypass를 할 수 없습니다.
 
@@ -177,7 +178,7 @@ Production execute runtime은 [Execute Runtime](./execute-runtime.md)을 따릅�
 18:31 clipboard.write
 ```
 
-현재 desktop History/Audit panel은 session-local in-memory log입니다. context attach, preview, blocked preview, approval, execution staging 이벤트를 표시하지만 clipboard/selected text 원문, screenshot pixels, file content는 저장하지 않습니다.
+현재 desktop History/Audit panel은 session-local in-memory log입니다. context attach, preview, blocked preview, approval, execution staging 이벤트를 표시하지만 clipboard/selected text 원문, screenshot pixels, file content는 저장하지 않습니다. Fake production runtime의 audit metadata도 command, risk, preview id, phase, detail code, target ref hash만 포함하고 raw instruction/path/context/reason text를 저장하지 않습니다.
 
 Shortcut entry는 `shortcut.open` metadata만 기록합니다. Shortcut은 Command Palette를 열고 focus하는 진입점이며, clipboard/file/selected text/screenshot context를 자동으로 캡처하거나 capability를 부여하지 않습니다.
 

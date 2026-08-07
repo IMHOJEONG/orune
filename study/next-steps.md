@@ -82,7 +82,7 @@ Status: done for the schema contract stage.
 
 ### 4. Production Execute Runtime
 
-Status: done for the boundary and shared result contract stage.
+Status: done for the fake adapter contract stage.
 
 실제 실행은 가장 마지막에 붙인다. preview, approval, audit, capability, history가 먼저 안정되어야 한다.
 
@@ -107,6 +107,10 @@ Status: done for the boundary and shared result contract stage.
 - Production result에는 dry-run의 `would-execute`와 별개로 `executed`, `failed`, `cancelled`, `skipped`, `adapter-unavailable` 같은 actual status가 필요하다.
 - 실제 OS effect는 one-shot preview consumption과 idempotency key 없이는 붙이면 안 된다.
 - 실제 OS adapter 전에 fake production adapter로 call order와 failure audit를 먼저 테스트해야 한다.
+- 이번 fake runtime은 실제 OS effect 없이 approval-gate 이후에만 adapter call count가 증가하는지 검증한다.
+- 같은 `previewId` + 같은 idempotency key 재시도는 이전 sanitized result를 돌려주고, adapter effect를 반복하지 않는다.
+- 같은 idempotency key를 다른 preview에 재사용하면 adapter 실행 전에 차단해야 한다.
+- generated schema 관련 하위 에이전트 P1 지적은 현재 `packages/shared` check/test와 root `bun run check`에 이미 반영되어 있어, 다음 작업에서는 stale harness wording과 scenario 폭을 별도 slice로 다룬다.
 
 ### 5. OS Adapters
 

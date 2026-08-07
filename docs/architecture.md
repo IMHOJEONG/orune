@@ -211,7 +211,9 @@ CommandPreview
 -> reject missing, expired, blocked, unapproved, or mismatched previews
 ```
 
-이 단계는 아직 실제 OS 실행이 아니라 execution staging과 audit event 반환입니다. Native `execute_command`는 `previewId`와 instruction을 함께 받아, 사용자가 본 preview record와 실행 요청이 같은지 검증합니다. 실제 OS/provider adapter를 호출하는 production runtime은 [Execute Runtime](./execute-runtime.md)의 `approval-gate -> runtime-adapter` 경계를 따른 뒤에만 붙입니다.
+`execute_command`는 아직 실제 OS 실행이 아니라 execution staging과 audit event 반환입니다. Native `execute_command`는 `previewId`와 instruction을 함께 받아, 사용자가 본 preview record와 실행 요청이 같은지 검증합니다.
+
+별도 native `run_command_execution` 경로는 fake production adapter를 호출합니다. 이 adapter는 OS를 건드리지 않고 [Execute Runtime](./execute-runtime.md)의 `approval-gate -> runtime-adapter` 경계를 테스트하기 위한 장치입니다. 실제 OS/provider adapter는 같은 contract 위에서 command별로 작게 붙입니다.
 
 Desktop History/Audit panel은 현재 session-local in-memory audit log를 구독합니다. `CommandPalette`는 context attach, preview, blocked preview, approval, execution staging 이벤트를 기록하고, panel은 최신 이벤트를 표시합니다. 이 로그는 원문 context를 저장하지 않고 command, risk, previewId, status 같은 metadata만 유지합니다. SQLite 기반 영속 history는 [Local History](./local-history.md)의 metadata-only schema, retention, export/delete 정책을 기준으로 확장합니다.
 

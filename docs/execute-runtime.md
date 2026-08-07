@@ -6,7 +6,7 @@ The runtime must never reinterpret a user instruction as permission. It can only
 
 ## Current State
 
-Current desktop execution is staging only.
+Current desktop execution has two native boundaries:
 
 ```text
 preview_command
@@ -18,7 +18,19 @@ preview_command
 -> audit event
 ```
 
-No production OS adapter is called yet.
+`execute_command` is still staging only.
+
+The native runtime also has a fake production path:
+
+```text
+preview registry gate
+-> run_command_execution(previewId, instruction, idempotencyKey)
+-> sanitized execution request
+-> fake production adapter
+-> sanitized execution result + audit metadata
+```
+
+The fake adapter does not touch the OS. It exists to prove approval-gate ordering, one-shot preview consumption, idempotency-key retry behavior, adapter allowlisting, and sanitized failure metadata before real adapters are wired.
 
 ## Shared Result Contract
 
@@ -89,14 +101,14 @@ The runtime must reject:
 
 ## Stage vs Run
 
-Current `execute_command` means "stage execution after registry validation." It must stay staging-only until a production runtime module exists.
+Current `execute_command` means "stage execution after registry validation." It stays staging-only even though a separate fake production runtime exists.
 
-Before real OS effects are wired, split the internal boundary into:
+The internal boundary is split into:
 
 - `stage_execution`: validates preview registry gates and marks a preview as ready
-- `run_execution`: consumes a staged/approved preview through a runtime adapter
+- `run_command_execution`: consumes a staged/approved preview through the fake runtime adapter
 
-The production path must be one-shot. Once a preview is consumed by `run_execution`, the same `previewId` cannot trigger another OS effect. Retrying with the same idempotency key may return the prior sanitized result, but must not call the adapter again.
+The production path is one-shot. Once a preview is consumed by `run_command_execution`, the same `previewId` cannot trigger another adapter effect with a different idempotency key. Retrying with the same idempotency key returns the prior sanitized result and does not call the adapter again. Reusing an idempotency key for a different preview is rejected before the adapter runs.
 
 ## Execution Request
 
@@ -142,7 +154,7 @@ Forbidden adapter responsibilities:
 - store raw prompt/context/history
 - bypass audit logging
 
-Production adapter support must be allowlisted separately from policy. A command can be valid in policy and still be unavailable in production if no adapter has been implemented. The future runtime adapter contract should include:
+Production adapter support is allowlisted separately from policy. A command can be valid in policy and still be unavailable in production if no adapter has been implemented. The runtime adapter contract includes:
 
 - `productionSupported`
 - `adapterKind`
@@ -176,17 +188,26 @@ Required before wiring production adapters:
 - unsupported production command returns `adapter-unavailable`
 - adapter failure emits failed audit metadata without raw context
 
+## Implemented Fake Runtime Checks
+
+Native tests now cover:
+
+- fake adapter runs only after approval gate succeeds
+- blocked and unapproved previews never call the fake adapter
+- consumed preview cannot repeat an adapter effect
+- same idempotency key retry returns the prior sanitized result
+- reused idempotency key for another preview is rejected before adapter execution
+- unsupported production command returns `adapter-unavailable`
+- adapter failure result/audit metadata exclude raw instruction, file path, context, or reason text
+
 ## Next Implementation Step
 
-Add a native execution runtime module with a fake production adapter first.
+Define minimal real OS adapter commands against the same fake-runtime contract.
 
-The fake adapter should not touch the OS. It should prove the call order:
+The first real adapters should be attached one at a time:
 
-```text
-preview registry gate
--> runtime request
--> fake adapter
--> sanitized audit result
-```
-
-Only after that should individual OS adapters be wired.
+- selected text read adapter
+- user-selected screenshot reference/pixel adapter
+- clipboard read/write adapter
+- notification adapter
+- external-write adapter

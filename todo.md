@@ -118,18 +118,24 @@
 - [x] 실제 execute command runtime 설계
   - [x] previewId approval gate 이후 command runtime boundary를 정의한다.
   - [x] dry-run executor와 production executor의 공통 contract를 분리한다.
-- [ ] production runtime fake adapter 도입
-  - [ ] native execution runtime module을 추가한다.
-  - [ ] fake production adapter가 approval-gate 이후에만 호출되는지 테스트한다.
-  - [ ] consumed preview가 같은 `previewId`로 재실행되지 않는지 테스트한다.
-  - [ ] 같은 idempotency key 재시도가 adapter effect를 반복하지 않는지 테스트한다.
-  - [ ] production adapter allowlist와 `adapter-unavailable` 결과를 정의한다.
-  - [ ] adapter failure audit metadata가 민감 원문을 저장하지 않는지 테스트한다.
+- [x] production runtime fake adapter 도입
+  - [x] native execution runtime module을 추가한다.
+  - [x] fake production adapter가 approval-gate 이후에만 호출되는지 테스트한다.
+  - [x] consumed preview가 같은 `previewId`로 재실행되지 않는지 테스트한다.
+  - [x] 같은 idempotency key 재시도가 adapter effect를 반복하지 않는지 테스트한다.
+  - [x] 같은 idempotency key가 다른 preview에 재사용될 때 adapter 실행 전 차단한다.
+  - [x] production adapter allowlist와 `adapter-unavailable` 결과를 정의한다.
+  - [x] adapter failure audit metadata가 민감 원문을 저장하지 않는지 테스트한다.
 - [ ] OS adapter별 최소 실행 command 정의
   - [ ] actual macOS selected text adapter
   - [ ] actual screenshot pixel capture adapter
   - [ ] clipboard full adapter
   - [ ] notification/external-write adapter
+- [ ] 하위 에이전트 검토 결과 후속 정리
+  - [x] generated schema P1 지적은 현재 생성물/check/test가 반영된 상태임을 확인한다.
+  - [x] harness queue invariant는 `pendingMessages`, message `type`, `correlationId` 테스트가 반영된 상태임을 확인한다.
+  - [x] unsupported intent/delete/move/upload/send류 scenario coverage가 반영된 상태임을 확인한다.
+  - [ ] `docs/harness.md`, `docs/harness-first-adoption.md`, `docs/multi-agent.md`의 dry-run Executor wording을 현재 구현과 맞춘다.
 
 ## Open Questions
 
