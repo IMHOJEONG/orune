@@ -207,6 +207,8 @@ Desktop History/Audit panel은 현재 session-local in-memory audit log를 구�
 
 Shortcut entry도 같은 audit boundary를 따릅니다. Global/local shortcut은 Command Palette를 열고 focus한 뒤 `shortcut.open` metadata만 남깁니다. 이 이벤트는 capability를 만들거나 clipboard, file, selected text, screenshot context를 자동 attach하지 않습니다. Context snapshot은 이후 사용자가 `Selection`, `Clipboard`, dropped file, `Screenshot` 같은 명시 액션을 수행할 때만 생성됩니다.
 
+Desktop PermissionPanel은 최신 `CommandPreviewRecord`와 사용자가 명시적으로 붙인 `ContextSnapshot` capability를 표시 전용으로 구독합니다. capability 목록의 source of truth는 `@orune/shared` capability contract이고, command type은 어떤 capability가 필요한지 해석하는 데만 사용합니다. Panel은 `Attached`, `Missing`, `Approval`, `Blocked` 같은 상태를 보여주지만 capability를 켜거나 context를 자동 capture하지 않습니다. `Missing`은 policy가 요구하지만 현재 context에 없는 capability이고, `Approval`은 capability가 붙어 있어도 preview registry approval gate가 남아 있다는 뜻입니다.
+
 ### Policy Engine
 
 권한, 위험도, 사용자 승인 필요 여부를 판단합니다.

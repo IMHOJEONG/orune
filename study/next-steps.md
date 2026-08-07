@@ -23,9 +23,9 @@ Global shortcut은 Orune의 핵심 진입점이다. 그래서 shortcut 직후 �
 
 ### 2. Capability UI State
 
-Status: next focus.
+Status: done for the current preview-driven display stage.
 
-PermissionPanel은 아직 정적 표시다. 실제 capability state와 연결해야 사용자가 왜 blocked 되었는지 볼 수 있다.
+PermissionPanel은 이제 shared capability contract, 최신 preview, 명시 attached context를 함께 읽는다. 사용자는 현재 preview가 어떤 capability를 요구하고, 그 capability가 context에 붙어 있는지, approval gate가 남아 있는지 볼 수 있다.
 
 해야 할 일:
 
@@ -38,6 +38,18 @@ PermissionPanel은 아직 정적 표시다. 실제 capability state와 연결해
 - capability state unit test
 - PermissionPanel render test
 - command preview blocked case 유지
+
+배운 점:
+
+- Capability UI는 권한을 켜는 panel이 아니라 policy 판정 표시기다.
+- source of truth는 `@orune/shared`의 capability contract, 최신 command preview, 사용자가 명시적으로 붙인 context capability다.
+- preview가 `missing clipboard.read capability`처럼 blocked 되었을 때 UI는 missing 상태를 보여주되, capability를 자동 부여하지 않는다.
+- approval-required write preview는 capability가 있다고 실행되는 것이 아니라 별도 approval gate를 지나야 한다.
+
+남은 보강:
+
+- 실제 DOM shortcut/preview flow 뒤 PermissionPanel이 갱신되는 integration test
+- file scope, user-selected screenshot 같은 capability 외 policy failure의 세부 표시
 
 ### 3. SQLite Local History Schema
 

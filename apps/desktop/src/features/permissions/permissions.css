@@ -1,0 +1,134 @@
+.panel-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.panel-heading h2 {
+  margin: 0;
+}
+
+.panel-kicker {
+  color: #88a2a5;
+  font-size: 11px;
+  text-transform: uppercase;
+}
+
+.permission-panel {
+  display: grid;
+  gap: 12px;
+}
+
+.permission-summary {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  padding: 10px;
+  border: 1px solid #223235;
+  border-radius: 6px;
+  background: #0a1315;
+}
+
+.permission-summary span {
+  color: #88a2a5;
+  font-size: 12px;
+}
+
+.permission-summary strong {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  color: #f4fbfb;
+  font-size: 13px;
+}
+
+.permission-attached {
+  border-color: #236d67;
+}
+
+.permission-approval {
+  border-color: #8c7634;
+}
+
+.permission-blocked {
+  border-color: #8a3b44;
+}
+
+.capability-list {
+  display: grid;
+  gap: 8px;
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+
+.capability-item {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 10px;
+  align-items: center;
+  min-height: 42px;
+  padding: 8px 0;
+  border-top: 1px solid #1c2a2d;
+}
+
+.capability-item:first-child {
+  border-top: 0;
+}
+
+.capability-label,
+.capability-name {
+  display: block;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.capability-label {
+  color: #f4fbfb;
+  font-size: 13px;
+  font-weight: 650;
+}
+
+.capability-name {
+  color: #88a2a5;
+  font-size: 11px;
+}
+
+.capability-state {
+  min-width: 68px;
+  padding: 4px 6px;
+  border: 1px solid #2d4447;
+  border-radius: 6px;
+  color: #88a2a5;
+  background: #132123;
+  font-size: 11px;
+  line-height: 1;
+  text-align: center;
+}
+
+.capability-attached .capability-state {
+  border-color: #236d67;
+  color: #baf6ee;
+  background: #0f2a2a;
+}
+
+.capability-missing .capability-state {
+  border-color: #8a3b44;
+  color: #ffbdc4;
+  background: #2a1418;
+}
+
+.capability-approval .capability-state {
+  border-color: #8c7634;
+  color: #f3df9a;
+  background: #2a2413;
+}
+
+.capability-blocked .capability-state {
+  border-color: #8a3b44;
+  color: #ffbdc4;
+  background: #2a1418;
+}

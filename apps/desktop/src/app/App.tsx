@@ -1,13 +1,29 @@
-import { useEffect, useState } from "react";
-import { CommandPalette } from "../features/command-palette/CommandPalette";
+import { useCallback, useEffect, useState } from "react";
+import {
+  CommandPalette,
+  type CommandPalettePreviewState,
+} from "../features/command-palette/CommandPalette";
 import { HistoryPanel } from "../features/history/HistoryPanel";
 import { PermissionPanel } from "../features/permissions/PermissionPanel";
 import { SettingsPanel } from "../features/settings/SettingsPanel";
 import { recordAuditEvent } from "../lib/audit-log";
+import type { DesktopCommandPreview } from "../lib/command-preview";
 import { listenOruneShortcut } from "../lib/tauri";
 
 export function App() {
   const [shortcutSignal, setShortcutSignal] = useState(0);
+  const [activePreview, setActivePreview] =
+    useState<DesktopCommandPreview | null>(null);
+  const [activeContext, setActiveContext] =
+    useState<CommandPalettePreviewState["context"]>(undefined);
+
+  const handlePreviewStateChange = useCallback(
+    (state: CommandPalettePreviewState) => {
+      setActivePreview(state.preview);
+      setActiveContext(state.context);
+    },
+    [],
+  );
 
   useEffect(() => {
     let disposeShortcutListener: (() => void) | undefined;
@@ -47,11 +63,14 @@ export function App() {
   return (
     <main className="app-shell">
       <section className="command-region" aria-label="Orune command palette">
-        <CommandPalette shortcutSignal={shortcutSignal} />
+        <CommandPalette
+          shortcutSignal={shortcutSignal}
+          onPreviewStateChange={handlePreviewStateChange}
+        />
       </section>
 
       <aside className="side-region" aria-label="Orune status">
-        <PermissionPanel />
+        <PermissionPanel preview={activePreview} context={activeContext} />
         <HistoryPanel />
         <SettingsPanel />
       </aside>

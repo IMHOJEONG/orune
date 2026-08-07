@@ -104,6 +104,7 @@ Context snapshot 원칙:
 - Desktop dropped file context는 파일 내용 읽기 없이 단일 file reference만 preview policy에 전달합니다.
 - Desktop clipboard context는 사용자 버튼 액션으로만 짧은 preview를 붙이고 `clipboard.read`만 부여합니다.
 - Desktop screenshot context는 사용자 버튼 액션으로만 user-selected reference를 붙이고 screenshot pixels를 저장하지 않습니다.
+- Desktop PermissionPanel은 preview/context에서 파생한 capability 상태를 표시만 합니다. `Missing` 표시가 capability 요청이나 자동 context capture로 이어지면 안 됩니다.
 
 초기 제외:
 
@@ -159,6 +160,12 @@ Requires approval: Yes
 Shortcut entry는 `shortcut.open` metadata만 기록합니다. Shortcut은 Command Palette를 열고 focus하는 진입점이며, clipboard/file/selected text/screenshot context를 자동으로 캡처하거나 capability를 부여하지 않습니다.
 
 장기 로그에는 민감한 원문 전체를 저장하지 않는 것을 기본으로 합니다. 필요한 경우 해시, provider 이름, risk level, execution status처럼 최소 metadata만 저장합니다. 파일 경로 저장 여부는 별도 설정과 retention 정책을 붙인 뒤 결정합니다.
+
+## Capability Display
+
+Desktop PermissionPanel은 현재 context와 preview를 읽는 표시 전용 UI입니다. shared capability contract, 명시적으로 attach된 context capability, 최신 command preview를 기준으로 필요한 capability, attached/missing 상태, approval-required 상태를 보여줍니다.
+
+이 panel은 capability를 발급하거나 context를 capture하지 않습니다. Clipboard, file reference, selected text, screenshot reference는 Command Palette의 명시 액션으로만 붙고, approval과 execution은 preview registry gate를 통과해야 합니다.
 
 ## Stop and Recovery
 

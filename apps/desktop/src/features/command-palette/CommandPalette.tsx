@@ -18,9 +18,18 @@ const exampleCommands = [
 
 type CommandPaletteProps = {
   shortcutSignal: number;
+  onPreviewStateChange?: (state: CommandPalettePreviewState) => void;
 };
 
-export function CommandPalette({ shortcutSignal }: CommandPaletteProps) {
+export type CommandPalettePreviewState = {
+  preview: DesktopCommandPreview | null;
+  context: CommandContextSnapshot | undefined;
+};
+
+export function CommandPalette({
+  shortcutSignal,
+  onPreviewStateChange,
+}: CommandPaletteProps) {
   const [instruction, setInstruction] = useState("");
   const [status, setStatus] = useState("Waiting for a Moment");
   const [preview, setPreview] = useState<DesktopCommandPreview | null>(null);
@@ -36,6 +45,16 @@ export function CommandPalette({ shortcutSignal }: CommandPaletteProps) {
 
   const canRun = instruction.trim().length > 0 && !isLoading;
   const isApproved = Boolean(preview && isApprovedPreview(preview));
+  const commandContext = useMemo(
+    () =>
+      createCommandContext(
+        droppedFiles,
+        clipboardPreview,
+        selectedTextPreview,
+        screenshotSelected,
+      ),
+    [droppedFiles, clipboardPreview, selectedTextPreview, screenshotSelected],
+  );
   const placeholder = useMemo(
     () => exampleCommands[Math.floor(Math.random() * exampleCommands.length)],
     [],
@@ -50,6 +69,10 @@ export function CommandPalette({ shortcutSignal }: CommandPaletteProps) {
     setStatus("Opened from global shortcut");
   }, [shortcutSignal]);
 
+  useEffect(() => {
+    onPreviewStateChange?.({ preview, context: commandContext });
+  }, [commandContext, onPreviewStateChange, preview]);
+
   async function previewCommand() {
     if (!canRun) return;
 
@@ -60,12 +83,7 @@ export function CommandPalette({ shortcutSignal }: CommandPaletteProps) {
     try {
       const nextPreview = await requestCommandPreview(
         instruction,
-        createCommandContext(
-          droppedFiles,
-          clipboardPreview,
-          selectedTextPreview,
-          screenshotSelected,
-        ),
+        commandContext,
       );
       setPreview(nextPreview);
       setStatus(getPreviewStatus(nextPreview));
