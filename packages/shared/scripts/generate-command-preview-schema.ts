@@ -128,9 +128,18 @@ const schema = {
     ),
     CommandPolicyContract: objectSchema(
       Object.fromEntries(
-        Object.keys(commandPolicyContracts).map((command) => [
+        Object.entries(commandPolicyContracts).map(([command, contract]) => [
           command,
-          { $ref: "#/$defs/CommandPolicyContractEntry" },
+          objectSchema(
+            {
+              risk: constSchema(contract.risk),
+              requiredCapabilities: constSchema([
+                ...contract.requiredCapabilities,
+              ]),
+              requiresApproval: constSchema(contract.requiresApproval),
+            },
+            ["risk", "requiredCapabilities", "requiresApproval"],
+          ),
         ]),
       ),
       commandTypes,
@@ -139,7 +148,9 @@ const schema = {
       Object.fromEntries(
         Object.keys(commandRiskLevels).map((command) => [
           command,
-          { $ref: "#/$defs/RiskLevel" },
+          constSchema(
+            commandRiskLevels[command as keyof typeof commandRiskLevels],
+          ),
         ]),
       ),
       commandTypes,
@@ -148,7 +159,11 @@ const schema = {
       Object.fromEntries(
         Object.keys(commandRequiredCapabilities).map((command) => [
           command,
-          arraySchema({ $ref: "#/$defs/CapabilityName" }),
+          constSchema([
+            ...commandRequiredCapabilities[
+              command as keyof typeof commandRequiredCapabilities
+            ],
+          ]),
         ]),
       ),
       commandTypes,
@@ -184,6 +199,10 @@ function stringSchema() {
 
 function booleanSchema() {
   return { type: "boolean" };
+}
+
+function constSchema(value: unknown) {
+  return { const: value };
 }
 
 function arraySchema(items: object) {

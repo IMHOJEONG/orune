@@ -40,10 +40,32 @@ describe("command preview generated schema", () => {
     expect(Object.keys(commandRequiredCapabilities)).toEqual(commandTypes);
 
     for (const command of commandTypes) {
+      const schemaContract =
+        commandPreviewSchema.$defs.CommandPolicyContract.properties?.[command];
+      const schemaRisk =
+        commandPreviewSchema.$defs.CommandRiskContract.properties?.[command];
+      const schemaCapabilities =
+        commandPreviewSchema.$defs.CommandCapabilityContract.properties?.[
+          command
+        ];
+
       expect(commandPolicyContracts[command].risk).toBe(
         commandRiskLevels[command],
       );
       expect(commandPolicyContracts[command].requiredCapabilities).toEqual(
+        commandRequiredCapabilities[command],
+      );
+      expect(schemaContract?.properties?.risk?.const).toBe(
+        commandPolicyContracts[command].risk,
+      );
+      expect(schemaContract?.properties?.requiredCapabilities?.const).toEqual(
+        commandPolicyContracts[command].requiredCapabilities,
+      );
+      expect(schemaContract?.properties?.requiresApproval?.const).toBe(
+        commandPolicyContracts[command].requiresApproval,
+      );
+      expect(schemaRisk?.const).toBe(commandRiskLevels[command]);
+      expect(schemaCapabilities?.const).toEqual(
         commandRequiredCapabilities[command],
       );
       expect(riskLevels).toContain(commandRiskLevels[command]);

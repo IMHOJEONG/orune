@@ -319,40 +319,260 @@
       "additionalProperties": false,
       "properties": {
         "transform_text": {
-          "$ref": "#/$defs/CommandPolicyContractEntry"
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "risk": {
+              "const": "read-free"
+            },
+            "requiredCapabilities": {
+              "const": []
+            },
+            "requiresApproval": {
+              "const": false
+            }
+          },
+          "required": [
+            "risk",
+            "requiredCapabilities",
+            "requiresApproval"
+          ]
         },
         "copy_to_clipboard": {
-          "$ref": "#/$defs/CommandPolicyContractEntry"
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "risk": {
+              "const": "clipboard-write"
+            },
+            "requiredCapabilities": {
+              "const": [
+                "clipboard.write"
+              ]
+            },
+            "requiresApproval": {
+              "const": false
+            }
+          },
+          "required": [
+            "risk",
+            "requiredCapabilities",
+            "requiresApproval"
+          ]
         },
         "read_clipboard": {
-          "$ref": "#/$defs/CommandPolicyContractEntry"
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "risk": {
+              "const": "clipboard-read"
+            },
+            "requiredCapabilities": {
+              "const": [
+                "clipboard.read"
+              ]
+            },
+            "requiresApproval": {
+              "const": false
+            }
+          },
+          "required": [
+            "risk",
+            "requiredCapabilities",
+            "requiresApproval"
+          ]
         },
         "summarize_selected_text": {
-          "$ref": "#/$defs/CommandPolicyContractEntry"
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "risk": {
+              "const": "read-free"
+            },
+            "requiredCapabilities": {
+              "const": []
+            },
+            "requiresApproval": {
+              "const": false
+            }
+          },
+          "required": [
+            "risk",
+            "requiredCapabilities",
+            "requiresApproval"
+          ]
         },
         "analyze_user_selected_screenshot": {
-          "$ref": "#/$defs/CommandPolicyContractEntry"
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "risk": {
+              "const": "file-read"
+            },
+            "requiredCapabilities": {
+              "const": [
+                "screen.capture.user-selected"
+              ]
+            },
+            "requiresApproval": {
+              "const": false
+            }
+          },
+          "required": [
+            "risk",
+            "requiredCapabilities",
+            "requiresApproval"
+          ]
         },
         "read_dragged_file": {
-          "$ref": "#/$defs/CommandPolicyContractEntry"
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "risk": {
+              "const": "file-read"
+            },
+            "requiredCapabilities": {
+              "const": [
+                "file.read"
+              ]
+            },
+            "requiresApproval": {
+              "const": false
+            }
+          },
+          "required": [
+            "risk",
+            "requiredCapabilities",
+            "requiresApproval"
+          ]
         },
         "rename_file": {
-          "$ref": "#/$defs/CommandPolicyContractEntry"
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "risk": {
+              "const": "file-write"
+            },
+            "requiredCapabilities": {
+              "const": [
+                "file.write"
+              ]
+            },
+            "requiresApproval": {
+              "const": true
+            }
+          },
+          "required": [
+            "risk",
+            "requiredCapabilities",
+            "requiresApproval"
+          ]
         },
         "create_file": {
-          "$ref": "#/$defs/CommandPolicyContractEntry"
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "risk": {
+              "const": "file-write"
+            },
+            "requiredCapabilities": {
+              "const": [
+                "file.write"
+              ]
+            },
+            "requiresApproval": {
+              "const": true
+            }
+          },
+          "required": [
+            "risk",
+            "requiredCapabilities",
+            "requiresApproval"
+          ]
         },
         "send_notification": {
-          "$ref": "#/$defs/CommandPolicyContractEntry"
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "risk": {
+              "const": "read-free"
+            },
+            "requiredCapabilities": {
+              "const": [
+                "notification.send"
+              ]
+            },
+            "requiresApproval": {
+              "const": false
+            }
+          },
+          "required": [
+            "risk",
+            "requiredCapabilities",
+            "requiresApproval"
+          ]
         },
         "send_external_message": {
-          "$ref": "#/$defs/CommandPolicyContractEntry"
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "risk": {
+              "const": "external-write"
+            },
+            "requiredCapabilities": {
+              "const": [
+                "external.write"
+              ]
+            },
+            "requiresApproval": {
+              "const": true
+            }
+          },
+          "required": [
+            "risk",
+            "requiredCapabilities",
+            "requiresApproval"
+          ]
         },
         "blocked_system_action": {
-          "$ref": "#/$defs/CommandPolicyContractEntry"
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "risk": {
+              "const": "blocked"
+            },
+            "requiredCapabilities": {
+              "const": []
+            },
+            "requiresApproval": {
+              "const": true
+            }
+          },
+          "required": [
+            "risk",
+            "requiredCapabilities",
+            "requiresApproval"
+          ]
         },
         "unsupported_intent": {
-          "$ref": "#/$defs/CommandPolicyContractEntry"
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "risk": {
+              "const": "blocked"
+            },
+            "requiredCapabilities": {
+              "const": []
+            },
+            "requiresApproval": {
+              "const": true
+            }
+          },
+          "required": [
+            "risk",
+            "requiredCapabilities",
+            "requiresApproval"
+          ]
         }
       },
       "required": [
@@ -375,40 +595,40 @@
       "additionalProperties": false,
       "properties": {
         "transform_text": {
-          "$ref": "#/$defs/RiskLevel"
+          "const": "read-free"
         },
         "copy_to_clipboard": {
-          "$ref": "#/$defs/RiskLevel"
+          "const": "clipboard-write"
         },
         "read_clipboard": {
-          "$ref": "#/$defs/RiskLevel"
+          "const": "clipboard-read"
         },
         "summarize_selected_text": {
-          "$ref": "#/$defs/RiskLevel"
+          "const": "read-free"
         },
         "analyze_user_selected_screenshot": {
-          "$ref": "#/$defs/RiskLevel"
+          "const": "file-read"
         },
         "read_dragged_file": {
-          "$ref": "#/$defs/RiskLevel"
+          "const": "file-read"
         },
         "rename_file": {
-          "$ref": "#/$defs/RiskLevel"
+          "const": "file-write"
         },
         "create_file": {
-          "$ref": "#/$defs/RiskLevel"
+          "const": "file-write"
         },
         "send_notification": {
-          "$ref": "#/$defs/RiskLevel"
+          "const": "read-free"
         },
         "send_external_message": {
-          "$ref": "#/$defs/RiskLevel"
+          "const": "external-write"
         },
         "blocked_system_action": {
-          "$ref": "#/$defs/RiskLevel"
+          "const": "blocked"
         },
         "unsupported_intent": {
-          "$ref": "#/$defs/RiskLevel"
+          "const": "blocked"
         }
       },
       "required": [
@@ -431,76 +651,56 @@
       "additionalProperties": false,
       "properties": {
         "transform_text": {
-          "type": "array",
-          "items": {
-            "$ref": "#/$defs/CapabilityName"
-          }
+          "const": []
         },
         "copy_to_clipboard": {
-          "type": "array",
-          "items": {
-            "$ref": "#/$defs/CapabilityName"
-          }
+          "const": [
+            "clipboard.write"
+          ]
         },
         "read_clipboard": {
-          "type": "array",
-          "items": {
-            "$ref": "#/$defs/CapabilityName"
-          }
+          "const": [
+            "clipboard.read"
+          ]
         },
         "summarize_selected_text": {
-          "type": "array",
-          "items": {
-            "$ref": "#/$defs/CapabilityName"
-          }
+          "const": []
         },
         "analyze_user_selected_screenshot": {
-          "type": "array",
-          "items": {
-            "$ref": "#/$defs/CapabilityName"
-          }
+          "const": [
+            "screen.capture.user-selected"
+          ]
         },
         "read_dragged_file": {
-          "type": "array",
-          "items": {
-            "$ref": "#/$defs/CapabilityName"
-          }
+          "const": [
+            "file.read"
+          ]
         },
         "rename_file": {
-          "type": "array",
-          "items": {
-            "$ref": "#/$defs/CapabilityName"
-          }
+          "const": [
+            "file.write"
+          ]
         },
         "create_file": {
-          "type": "array",
-          "items": {
-            "$ref": "#/$defs/CapabilityName"
-          }
+          "const": [
+            "file.write"
+          ]
         },
         "send_notification": {
-          "type": "array",
-          "items": {
-            "$ref": "#/$defs/CapabilityName"
-          }
+          "const": [
+            "notification.send"
+          ]
         },
         "send_external_message": {
-          "type": "array",
-          "items": {
-            "$ref": "#/$defs/CapabilityName"
-          }
+          "const": [
+            "external.write"
+          ]
         },
         "blocked_system_action": {
-          "type": "array",
-          "items": {
-            "$ref": "#/$defs/CapabilityName"
-          }
+          "const": []
         },
         "unsupported_intent": {
-          "type": "array",
-          "items": {
-            "$ref": "#/$defs/CapabilityName"
-          }
+          "const": []
         }
       },
       "required": [

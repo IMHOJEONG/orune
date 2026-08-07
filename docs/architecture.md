@@ -178,6 +178,8 @@ Shared policy contract는 [packages/shared/src/contracts.ts](../packages/shared/
 
 Contract schema는 [packages/shared/src/generated/command-preview.schema.json](../packages/shared/src/generated/command-preview.schema.json)에서 생성물로 관리합니다. 생성기는 shared literal contract constants를 읽어 schema enum, object shape, `CommandPolicyContract`, `CommandRiskContract`, `CommandCapabilityContract`를 만들고, `bun run --cwd packages/shared schema:check`가 생성물 drift를 차단합니다. Root `bun run check`는 shared schema check와 fixture validation을 먼저 실행합니다.
 
+Rust native mirror는 [apps/desktop/src-tauri/src/commands/mod.rs](../apps/desktop/src-tauri/src/commands/mod.rs)의 `command_contract`로 같은 command policy를 mirror합니다. Native test는 generated schema의 `CommandPolicyContract` command별 `const` 값을 읽어 Rust mirror의 risk, required capabilities, approval requirement와 직접 비교합니다. 이 검증은 shared fixture parity와 별개로 contract value drift를 잡기 위한 장치입니다.
+
 ### Native Context Capture
 
 P2의 첫 단계는 실제 OS 권한을 열기 전에 context contract와 policy 연결을 고정하는 것입니다.

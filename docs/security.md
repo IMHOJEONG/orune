@@ -96,6 +96,8 @@ Policy Engine은 `getCommandPolicyContract(command)`를 읽어 risk와 기본 ap
 - blocked command는 capability가 있어도 허용되지 않습니다.
 - file-write/external-write는 capability가 붙어 있어도 approval gate를 통과해야 합니다.
 
+Rust native mirror는 generated `CommandPolicyContract`의 command별 const 값을 테스트에서 읽어 TypeScript/shared contract와 같은 risk, required capability, approval requirement를 유지합니다. File scope와 screenshot user-selection은 이 contract 이후에도 native policy에서 별도 gate로 검증합니다.
+
 따라서 capability contract는 권한 발급 목록이 아니라 policy가 요구사항을 설명하고 검증하기 위한 최소 vocabulary입니다.
 
 ## Context Policy

@@ -18,6 +18,29 @@ static PREVIEW_REGISTRY: OnceLock<Mutex<HashMap<String, StructuredCommandPreview
     OnceLock::new();
 static PREVIEW_COUNTER: AtomicU64 = AtomicU64::new(1);
 
+#[cfg(test)]
+const NATIVE_COMMAND_POLICY_COMMANDS: &[&str] = &[
+    "transform_text",
+    "copy_to_clipboard",
+    "read_clipboard",
+    "summarize_selected_text",
+    "analyze_user_selected_screenshot",
+    "read_dragged_file",
+    "rename_file",
+    "create_file",
+    "send_notification",
+    "send_external_message",
+    "blocked_system_action",
+    "unsupported_intent",
+];
+
+#[derive(Debug, Clone, Copy)]
+struct NativeCommandPolicyContract {
+    risk: &'static str,
+    required_capabilities: &'static [&'static str],
+    requires_approval: bool,
+}
+
 #[derive(Debug, Serialize)]
 pub struct AppStatus {
     pub product: &'static str,
@@ -99,13 +122,11 @@ pub async fn execute_command(
 
 fn build_preview(instruction: String, context: &ContextSnapshot) -> StructuredCommandPreview {
     let command = infer_command(&instruction, context);
-    let risk = risk_for_command(command);
+    let contract = command_contract(command);
+    let risk = contract.risk;
     let policy_failure = get_policy_failure(command, risk, context);
     let allowed = risk != "blocked" && policy_failure.is_none();
-    let requires_approval = risk == "file-write"
-        || risk == "external-write"
-        || risk == "blocked"
-        || policy_failure.is_some();
+    let requires_approval = contract.requires_approval || policy_failure.is_some();
 
     StructuredCommandPreview {
         instruction,
@@ -210,15 +231,53 @@ fn infer_command(instruction: &str, context: &ContextSnapshot) -> &'static str {
     "transform_text"
 }
 
-fn risk_for_command(command: &str) -> &'static str {
+fn command_contract(command: &str) -> NativeCommandPolicyContract {
     match command {
-        "copy_to_clipboard" => "clipboard-write",
-        "read_clipboard" => "clipboard-read",
-        "analyze_user_selected_screenshot" | "read_dragged_file" => "file-read",
-        "rename_file" | "create_file" => "file-write",
-        "send_external_message" => "external-write",
-        "blocked_system_action" | "unsupported_intent" => "blocked",
-        _ => "read-free",
+        "copy_to_clipboard" => NativeCommandPolicyContract {
+            risk: "clipboard-write",
+            required_capabilities: &["clipboard.write"],
+            requires_approval: false,
+        },
+        "read_clipboard" => NativeCommandPolicyContract {
+            risk: "clipboard-read",
+            required_capabilities: &["clipboard.read"],
+            requires_approval: false,
+        },
+        "analyze_user_selected_screenshot" => NativeCommandPolicyContract {
+            risk: "file-read",
+            required_capabilities: &["screen.capture.user-selected"],
+            requires_approval: false,
+        },
+        "read_dragged_file" => NativeCommandPolicyContract {
+            risk: "file-read",
+            required_capabilities: &["file.read"],
+            requires_approval: false,
+        },
+        "rename_file" | "create_file" => NativeCommandPolicyContract {
+            risk: "file-write",
+            required_capabilities: &["file.write"],
+            requires_approval: true,
+        },
+        "send_notification" => NativeCommandPolicyContract {
+            risk: "read-free",
+            required_capabilities: &["notification.send"],
+            requires_approval: false,
+        },
+        "send_external_message" => NativeCommandPolicyContract {
+            risk: "external-write",
+            required_capabilities: &["external.write"],
+            requires_approval: true,
+        },
+        "blocked_system_action" | "unsupported_intent" => NativeCommandPolicyContract {
+            risk: "blocked",
+            required_capabilities: &[],
+            requires_approval: true,
+        },
+        _ => NativeCommandPolicyContract {
+            risk: "read-free",
+            required_capabilities: &[],
+            requires_approval: false,
+        },
     }
 }
 
@@ -228,33 +287,33 @@ fn get_policy_failure(command: &str, risk: &str, context: &ContextSnapshot) -> O
     }
 
     match command {
-        "read_clipboard" => require_capability(context, "clipboard.read"),
-        "copy_to_clipboard" => require_capability(context, "clipboard.write"),
         "analyze_user_selected_screenshot" => {
             if !context.screenshot_selected {
                 return Some("screenshot was not user-selected".into());
             }
 
-            require_capability(context, "screen.capture.user-selected")
+            get_missing_required_capability(command, context)
         }
-        "read_dragged_file" => validate_file_scope(context, "file.read"),
-        "rename_file" | "create_file" => validate_file_scope(context, "file.write"),
-        "send_notification" => require_capability(context, "notification.send"),
-        "send_external_message" => require_capability(context, "external.write"),
-        _ => None,
+        "read_dragged_file" | "rename_file" | "create_file" => {
+            validate_file_scope(command, context)
+        }
+        _ => get_missing_required_capability(command, context),
     }
 }
 
-fn require_capability(context: &ContextSnapshot, capability: &str) -> Option<String> {
-    has_capability(context, capability)
-        .then_some(())
-        .map_or_else(
-            || Some(format!("missing {capability} capability")),
-            |_| None,
-        )
+fn get_missing_required_capability(command: &str, context: &ContextSnapshot) -> Option<String> {
+    command_contract(command)
+        .required_capabilities
+        .iter()
+        .find(|capability| !has_capability(context, capability))
+        .map(|capability| format!("missing {capability} capability"))
 }
 
-fn validate_file_scope(context: &ContextSnapshot, capability: &str) -> Option<String> {
+fn validate_file_scope(command: &str, context: &ContextSnapshot) -> Option<String> {
+    let Some(capability) = first_required_capability(command) else {
+        return Some("missing file capability contract".into());
+    };
+
     if !has_capability(context, capability) {
         return Some(format!("missing {capability} capability"));
     }
@@ -268,6 +327,13 @@ fn validate_file_scope(context: &ContextSnapshot, capability: &str) -> Option<St
     }
 
     None
+}
+
+fn first_required_capability(command: &str) -> Option<&'static str> {
+    command_contract(command)
+        .required_capabilities
+        .first()
+        .copied()
 }
 
 fn has_capability(context: &ContextSnapshot, capability: &str) -> bool {
@@ -418,7 +484,7 @@ fn execute_preview_record(
         return Err("This preview requires approval before execution.".into());
     }
 
-    if requires_explicit_approval(record.risk) && record.approved_at.is_none() {
+    if requires_explicit_approval(record.command) && record.approved_at.is_none() {
         return Err(format!(
             "{} previews require approval before execution.",
             record.risk
@@ -446,8 +512,8 @@ fn initial_execution_status(preview: &StructuredCommandPreview) -> &'static str 
     "previewed"
 }
 
-fn requires_explicit_approval(risk: &str) -> bool {
-    risk == "file-write" || risk == "external-write"
+fn requires_explicit_approval(command: &str) -> bool {
+    command_contract(command).requires_approval
 }
 
 fn is_expired(record: &StructuredCommandPreviewRecord, now: OffsetDateTime) -> bool {
@@ -474,11 +540,64 @@ fn format_preview_id(preview_id: &str) -> &str {
 #[cfg(test)]
 mod tests {
     use super::{
-        approve_preview_record, build_preview, create_preview_record, execute_preview_record,
+        approve_preview_record, build_preview, command_contract, create_preview_record,
+        execute_preview_record, NATIVE_COMMAND_POLICY_COMMANDS,
     };
     use crate::context::ContextSnapshot;
     use serde::Deserialize;
+    use serde_json::Value;
     use time::OffsetDateTime;
+
+    #[test]
+    fn native_policy_contract_matches_generated_schema() {
+        let schema = shared_command_preview_schema();
+        let contract_properties = schema["$defs"]["CommandPolicyContract"]["properties"]
+            .as_object()
+            .expect("CommandPolicyContract properties");
+
+        assert!(!contract_properties.is_empty());
+
+        let mut schema_commands = contract_properties
+            .keys()
+            .map(String::as_str)
+            .collect::<Vec<_>>();
+        let mut native_commands = NATIVE_COMMAND_POLICY_COMMANDS.to_vec();
+
+        schema_commands.sort_unstable();
+        native_commands.sort_unstable();
+
+        assert_eq!(schema_commands, native_commands);
+
+        for (command, schema_contract) in contract_properties {
+            let native_contract = command_contract(command);
+            let schema_properties = schema_contract["properties"]
+                .as_object()
+                .expect("command policy properties");
+            let schema_risk = schema_properties["risk"]["const"]
+                .as_str()
+                .expect("risk const");
+            let schema_capabilities = schema_properties["requiredCapabilities"]["const"]
+                .as_array()
+                .expect("requiredCapabilities const")
+                .iter()
+                .map(|capability| capability.as_str().expect("capability const"))
+                .collect::<Vec<_>>();
+            let schema_requires_approval = schema_properties["requiresApproval"]["const"]
+                .as_bool()
+                .expect("requiresApproval const");
+
+            assert_eq!(native_contract.risk, schema_risk, "{command}");
+            assert_eq!(
+                native_contract.required_capabilities,
+                schema_capabilities.as_slice(),
+                "{command}"
+            );
+            assert_eq!(
+                native_contract.requires_approval, schema_requires_approval,
+                "{command}"
+            );
+        }
+    }
 
     #[test]
     fn native_preview_matches_core_command_and_risk_cases() {
@@ -778,6 +897,14 @@ mod tests {
             "/../../../packages/shared/src/fixtures/command-preview-cases.json"
         )))
         .expect("shared command preview fixtures deserialize")
+    }
+
+    fn shared_command_preview_schema() -> Value {
+        serde_json::from_str(include_str!(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../../packages/shared/src/generated/command-preview.schema.json"
+        )))
+        .expect("shared command preview schema deserializes")
     }
 
     fn context_for_command(command: &str) -> ContextSnapshot {

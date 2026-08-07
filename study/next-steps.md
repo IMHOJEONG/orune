@@ -50,7 +50,7 @@ PermissionPanel은 이제 shared capability contract, 최신 preview, 명시 att
 
 - 실제 DOM shortcut/preview flow 뒤 PermissionPanel이 갱신되는 integration test
 - file scope, user-selected screenshot 같은 capability 외 policy failure의 세부 표시
-- Rust mirror가 shared `CommandRiskContract`, `CommandCapabilityContract`를 더 직접적으로 검증하도록 확장
+- Rust mirror가 generated `CommandPolicyContract`를 더 직접적으로 검증하도록 확장 완료
 
 ### 3. SQLite Local History Schema
 
