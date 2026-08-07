@@ -115,6 +115,7 @@
   - [x] blocked reason에서 missing capability 외 file scope/user-selection 차단을 더 구체적으로 표시한다.
   - [x] command type -> required capability 매핑을 shared/generated contract로 승격해 policy와 UI drift를 줄인다.
   - [x] Rust mirror가 generated `CommandPolicyContract`를 더 직접적으로 검증하도록 확장한다.
+  - [x] 데스크톱 status 영역을 `Capabilities`, `Audit`, `Threads` 탭형 Inspector로 전환한다.
 - [x] SQLite 기반 local history schema 설계
   - [x] session audit log와 persistent history 경계를 정의한다.
   - [x] 민감정보 미저장, retention, export/delete 정책을 문서화한다.

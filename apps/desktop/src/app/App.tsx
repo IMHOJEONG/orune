@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useId, useState } from "react";
 import {
   CommandPalette,
   type CommandPalettePreviewState,
@@ -70,11 +70,84 @@ export function App() {
       </section>
 
       <aside className="side-region" aria-label="Orune status">
-        <PermissionPanel preview={activePreview} context={activeContext} />
-        <HistoryPanel />
-        <SettingsPanel />
+        <InspectorPanel
+          panels={[
+            {
+              id: "capabilities",
+              label: "Capabilities",
+              content: (
+                <PermissionPanel
+                  preview={activePreview}
+                  context={activeContext}
+                />
+              ),
+            },
+            {
+              id: "audit",
+              label: "Audit",
+              content: <HistoryPanel />,
+            },
+            {
+              id: "threads",
+              label: "Threads",
+              content: <SettingsPanel />,
+            },
+          ]}
+        />
       </aside>
     </main>
+  );
+}
+
+type InspectorPanelItem = {
+  id: "capabilities" | "audit" | "threads";
+  label: string;
+  content: ReactNode;
+};
+
+function InspectorPanel({ panels }: { panels: InspectorPanelItem[] }) {
+  const [activePanelId, setActivePanelId] =
+    useState<InspectorPanelItem["id"]>("capabilities");
+  const tabPrefix = useId();
+  const activePanel =
+    panels.find((panel) => panel.id === activePanelId) ?? panels[0];
+
+  return (
+    <section className="inspector-shell" aria-label="Inspector">
+      <div
+        className="inspector-tabs"
+        role="tablist"
+        aria-label="Inspector panels"
+      >
+        {panels.map((panel) => {
+          const isSelected = panel.id === activePanel.id;
+
+          return (
+            <button
+              key={panel.id}
+              type="button"
+              role="tab"
+              id={`${tabPrefix}-${panel.id}-tab`}
+              aria-selected={isSelected}
+              aria-controls={`${tabPrefix}-${panel.id}-panel`}
+              className={`inspector-tab ${isSelected ? "is-active" : ""}`}
+              onClick={() => setActivePanelId(panel.id)}
+            >
+              {panel.label}
+            </button>
+          );
+        })}
+      </div>
+
+      <div
+        role="tabpanel"
+        id={`${tabPrefix}-${activePanel.id}-panel`}
+        aria-labelledby={`${tabPrefix}-${activePanel.id}-tab`}
+        className="inspector-panel"
+      >
+        {activePanel.content}
+      </div>
+    </section>
   );
 }
 

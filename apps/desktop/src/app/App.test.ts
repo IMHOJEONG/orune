@@ -118,6 +118,29 @@ describe("App shortcut flow", () => {
     expect(JSON.stringify(event)).not.toContain("selectedText");
   });
 
+  test("shows status panels through a tabbed desktop inspector", async () => {
+    await renderApp();
+
+    expect(getSelectedTabLabel()).toBe("Capabilities");
+    expect(getBodyText()).toContain("No active preview.");
+    expect(getBodyText()).not.toContain("No audit events yet.");
+    expect(getBodyText()).not.toContain("Providers and integrations");
+
+    await clickButton("Audit");
+
+    expect(getSelectedTabLabel()).toBe("Audit");
+    expect(getBodyText()).toContain("No audit events yet.");
+    expect(getBodyText()).not.toContain("No active preview.");
+    expect(getBodyText()).not.toContain("Providers and integrations");
+
+    await clickButton("Threads");
+
+    expect(getSelectedTabLabel()).toBe("Threads");
+    expect(getBodyText()).toContain("Providers and integrations");
+    expect(getBodyText()).not.toContain("No active preview.");
+    expect(getBodyText()).not.toContain("No audit events yet.");
+  });
+
   test("updates PermissionPanel from a shortcut-triggered preview without auto-attaching context", async () => {
     await renderApp();
 
@@ -256,6 +279,14 @@ function findButton(label: string) {
   return Array.from(windowRef?.document.querySelectorAll("button") ?? []).find(
     (button) => button.textContent?.trim() === label,
   );
+}
+
+function getSelectedTabLabel() {
+  const selectedTab = windowRef?.document.querySelector(
+    'button[role="tab"][aria-selected="true"]',
+  );
+
+  return selectedTab?.textContent?.trim();
 }
 
 function getBodyText() {
