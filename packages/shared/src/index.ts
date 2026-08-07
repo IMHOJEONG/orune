@@ -8,6 +8,7 @@ import {
   commandAdapterKinds,
   commandAdapterSupportStates,
   commandExecutionModes,
+  commandExecutionPayloadRefKinds,
   commandExecutionPhases,
   commandExecutionTargetRefKinds,
   commandPolicyContractEntries,
@@ -29,6 +30,7 @@ export {
   commandAdapterKinds,
   commandAdapterSupportStates,
   commandExecutionModes,
+  commandExecutionPayloadRefKinds,
   commandExecutionPhases,
   commandExecutionTargetRefKinds,
   commandPolicyContractEntries,
@@ -110,6 +112,8 @@ export type CommandProductionExecutionStatus =
   (typeof commandProductionExecutionStatuses)[number];
 export type CommandExecutionTargetRefKind =
   (typeof commandExecutionTargetRefKinds)[number];
+export type CommandExecutionPayloadRefKind =
+  (typeof commandExecutionPayloadRefKinds)[number];
 export type CommandAdapterKind = (typeof commandAdapterKinds)[number];
 export type CommandAdapterEffectKind =
   (typeof commandAdapterEffectKinds)[number];
@@ -121,6 +125,12 @@ export type CommandExecutionTargetRef = {
   hash?: string;
 };
 
+export type CommandExecutionPayloadRef = {
+  kind: CommandExecutionPayloadRefKind;
+  hash?: string;
+  byteLength?: number;
+};
+
 export type CommandExecutionRequest = {
   mode: CommandExecutionMode;
   previewId: string;
@@ -130,6 +140,7 @@ export type CommandExecutionRequest = {
   idempotencyKey: string;
   approvalToken?: string;
   targetRef?: CommandExecutionTargetRef;
+  payloadRef?: CommandExecutionPayloadRef;
 };
 
 export type CommandExecutionResult = {

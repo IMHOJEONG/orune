@@ -96,6 +96,10 @@ function getPolicyFailure(proposal: CommandProposal, risk: RiskLevel) {
     return getMissingRequiredCapability(proposal);
   }
 
+  if (proposal.command === "copy_to_clipboard") {
+    return validateClipboardWritePayload(proposal);
+  }
+
   if (proposal.command === "read_dragged_file") {
     return validateFileScope(proposal, "file.read");
   }
@@ -108,6 +112,23 @@ function getPolicyFailure(proposal: CommandProposal, risk: RiskLevel) {
   }
 
   return getMissingRequiredCapability(proposal);
+}
+
+function validateClipboardWritePayload(proposal: CommandProposal) {
+  const capabilityFailure = getMissingRequiredCapability(proposal);
+
+  if (capabilityFailure) {
+    return capabilityFailure;
+  }
+
+  if (
+    !proposal.context.selectedText?.trim() &&
+    !proposal.context.clipboardPreview?.trim()
+  ) {
+    return "missing clipboard payload preview";
+  }
+
+  return undefined;
 }
 
 function validateFileScope(

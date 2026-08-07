@@ -7,6 +7,7 @@ import {
   commandAdapterKinds,
   commandAdapterSupportStates,
   commandExecutionModes,
+  commandExecutionPayloadRefKinds,
   commandExecutionPhases,
   commandExecutionTargetRefKinds,
   commandExecutionStatuses,
@@ -67,6 +68,7 @@ const schema = {
       commandProductionExecutionStatuses,
     ),
     CommandExecutionTargetRefKind: enumSchema(commandExecutionTargetRefKinds),
+    CommandExecutionPayloadRefKind: enumSchema(commandExecutionPayloadRefKinds),
     CommandPreviewExecutionStatus: enumSchema(commandPreviewExecutionStatuses),
     CommandExecutionStatus: enumSchema(commandExecutionStatuses),
     CommandPreview: objectSchema(
@@ -136,6 +138,14 @@ const schema = {
       },
       ["kind"],
     ),
+    CommandExecutionPayloadRef: objectSchema(
+      {
+        kind: { $ref: "#/$defs/CommandExecutionPayloadRefKind" },
+        hash: stringSchema(),
+        byteLength: { type: "integer", minimum: 0 },
+      },
+      ["kind"],
+    ),
     CommandExecutionRequest: objectSchema(
       {
         mode: { $ref: "#/$defs/CommandExecutionMode" },
@@ -146,6 +156,7 @@ const schema = {
         idempotencyKey: stringSchema(),
         approvalToken: stringSchema(),
         targetRef: { $ref: "#/$defs/CommandExecutionTargetRef" },
+        payloadRef: { $ref: "#/$defs/CommandExecutionPayloadRef" },
       },
       [
         "mode",
@@ -212,6 +223,9 @@ const schema = {
               requiresUserSelectedTarget: constSchema(
                 contract.requiresUserSelectedTarget,
               ),
+              requiresPayloadPreview: constSchema(
+                contract.requiresPayloadPreview,
+              ),
             },
             [
               "adapterKind",
@@ -221,6 +235,7 @@ const schema = {
               "fakeRuntimeSupported",
               "requiresOneShotApproval",
               "requiresUserSelectedTarget",
+              "requiresPayloadPreview",
             ],
           ),
         ]),

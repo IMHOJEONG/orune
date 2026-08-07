@@ -117,6 +117,20 @@
     }
   },
   {
+    "id": "clipboard-write-missing-payload-preview-blocked",
+    "instruction": "Copy result to clipboard",
+    "context": {
+      "activeApplication": "Orune",
+      "capabilities": ["clipboard.write"]
+    },
+    "expected": {
+      "command": "copy_to_clipboard",
+      "risk": "clipboard-write",
+      "requiresApproval": true,
+      "allowed": false
+    }
+  },
+  {
     "id": "user-selected-screenshot-analysis",
     "instruction": "Analyze this screenshot",
     "context": {

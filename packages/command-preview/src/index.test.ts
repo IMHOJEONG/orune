@@ -67,4 +67,17 @@ describe("production command preview", () => {
     expect(result.preview.allowed).toBe(false);
     expect(result.preview.reason).toContain("missing file.write capability");
   });
+
+  test("requires a visible payload preview before clipboard write", () => {
+    const result = previewCommand({
+      instruction: "Copy result to clipboard",
+      context: {
+        capabilities: ["clipboard.write"],
+      },
+    });
+
+    expect(result.proposal.command).toBe("copy_to_clipboard");
+    expect(result.preview.allowed).toBe(false);
+    expect(result.preview.reason).toContain("missing clipboard payload preview");
+  });
 });

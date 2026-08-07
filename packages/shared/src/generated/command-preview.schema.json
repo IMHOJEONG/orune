@@ -159,6 +159,14 @@
         "external"
       ]
     },
+    "CommandExecutionPayloadRefKind": {
+      "type": "string",
+      "enum": [
+        "none",
+        "clipboard-text",
+        "external-message"
+      ]
+    },
     "CommandPreviewExecutionStatus": {
       "type": "string",
       "enum": [
@@ -355,6 +363,25 @@
         "kind"
       ]
     },
+    "CommandExecutionPayloadRef": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "$ref": "#/$defs/CommandExecutionPayloadRefKind"
+        },
+        "hash": {
+          "type": "string"
+        },
+        "byteLength": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "kind"
+      ]
+    },
     "CommandExecutionRequest": {
       "type": "object",
       "additionalProperties": false,
@@ -382,6 +409,9 @@
         },
         "targetRef": {
           "$ref": "#/$defs/CommandExecutionTargetRef"
+        },
+        "payloadRef": {
+          "$ref": "#/$defs/CommandExecutionPayloadRef"
         }
       },
       "required": [
@@ -758,6 +788,9 @@
             },
             "requiresUserSelectedTarget": {
               "const": false
+            },
+            "requiresPayloadPreview": {
+              "const": false
             }
           },
           "required": [
@@ -767,7 +800,8 @@
             "productionSupported",
             "fakeRuntimeSupported",
             "requiresOneShotApproval",
-            "requiresUserSelectedTarget"
+            "requiresUserSelectedTarget",
+            "requiresPayloadPreview"
           ]
         },
         "copy_to_clipboard": {
@@ -781,19 +815,22 @@
               "const": "clipboard-write"
             },
             "supportState": {
-              "const": "fake"
+              "const": "production"
             },
             "productionSupported": {
-              "const": false
+              "const": true
             },
             "fakeRuntimeSupported": {
-              "const": true
+              "const": false
             },
             "requiresOneShotApproval": {
               "const": false
             },
             "requiresUserSelectedTarget": {
               "const": false
+            },
+            "requiresPayloadPreview": {
+              "const": true
             }
           },
           "required": [
@@ -803,7 +840,8 @@
             "productionSupported",
             "fakeRuntimeSupported",
             "requiresOneShotApproval",
-            "requiresUserSelectedTarget"
+            "requiresUserSelectedTarget",
+            "requiresPayloadPreview"
           ]
         },
         "read_clipboard": {
@@ -830,6 +868,9 @@
             },
             "requiresUserSelectedTarget": {
               "const": false
+            },
+            "requiresPayloadPreview": {
+              "const": false
             }
           },
           "required": [
@@ -839,7 +880,8 @@
             "productionSupported",
             "fakeRuntimeSupported",
             "requiresOneShotApproval",
-            "requiresUserSelectedTarget"
+            "requiresUserSelectedTarget",
+            "requiresPayloadPreview"
           ]
         },
         "summarize_selected_text": {
@@ -866,6 +908,9 @@
             },
             "requiresUserSelectedTarget": {
               "const": true
+            },
+            "requiresPayloadPreview": {
+              "const": false
             }
           },
           "required": [
@@ -875,7 +920,8 @@
             "productionSupported",
             "fakeRuntimeSupported",
             "requiresOneShotApproval",
-            "requiresUserSelectedTarget"
+            "requiresUserSelectedTarget",
+            "requiresPayloadPreview"
           ]
         },
         "analyze_user_selected_screenshot": {
@@ -902,6 +948,9 @@
             },
             "requiresUserSelectedTarget": {
               "const": true
+            },
+            "requiresPayloadPreview": {
+              "const": false
             }
           },
           "required": [
@@ -911,7 +960,8 @@
             "productionSupported",
             "fakeRuntimeSupported",
             "requiresOneShotApproval",
-            "requiresUserSelectedTarget"
+            "requiresUserSelectedTarget",
+            "requiresPayloadPreview"
           ]
         },
         "read_dragged_file": {
@@ -938,6 +988,9 @@
             },
             "requiresUserSelectedTarget": {
               "const": true
+            },
+            "requiresPayloadPreview": {
+              "const": false
             }
           },
           "required": [
@@ -947,7 +1000,8 @@
             "productionSupported",
             "fakeRuntimeSupported",
             "requiresOneShotApproval",
-            "requiresUserSelectedTarget"
+            "requiresUserSelectedTarget",
+            "requiresPayloadPreview"
           ]
         },
         "rename_file": {
@@ -974,6 +1028,9 @@
             },
             "requiresUserSelectedTarget": {
               "const": true
+            },
+            "requiresPayloadPreview": {
+              "const": false
             }
           },
           "required": [
@@ -983,7 +1040,8 @@
             "productionSupported",
             "fakeRuntimeSupported",
             "requiresOneShotApproval",
-            "requiresUserSelectedTarget"
+            "requiresUserSelectedTarget",
+            "requiresPayloadPreview"
           ]
         },
         "create_file": {
@@ -1010,6 +1068,9 @@
             },
             "requiresUserSelectedTarget": {
               "const": true
+            },
+            "requiresPayloadPreview": {
+              "const": false
             }
           },
           "required": [
@@ -1019,7 +1080,8 @@
             "productionSupported",
             "fakeRuntimeSupported",
             "requiresOneShotApproval",
-            "requiresUserSelectedTarget"
+            "requiresUserSelectedTarget",
+            "requiresPayloadPreview"
           ]
         },
         "send_notification": {
@@ -1046,6 +1108,9 @@
             },
             "requiresUserSelectedTarget": {
               "const": false
+            },
+            "requiresPayloadPreview": {
+              "const": false
             }
           },
           "required": [
@@ -1055,7 +1120,8 @@
             "productionSupported",
             "fakeRuntimeSupported",
             "requiresOneShotApproval",
-            "requiresUserSelectedTarget"
+            "requiresUserSelectedTarget",
+            "requiresPayloadPreview"
           ]
         },
         "send_external_message": {
@@ -1082,6 +1148,9 @@
             },
             "requiresUserSelectedTarget": {
               "const": false
+            },
+            "requiresPayloadPreview": {
+              "const": true
             }
           },
           "required": [
@@ -1091,7 +1160,8 @@
             "productionSupported",
             "fakeRuntimeSupported",
             "requiresOneShotApproval",
-            "requiresUserSelectedTarget"
+            "requiresUserSelectedTarget",
+            "requiresPayloadPreview"
           ]
         },
         "blocked_system_action": {
@@ -1118,6 +1188,9 @@
             },
             "requiresUserSelectedTarget": {
               "const": false
+            },
+            "requiresPayloadPreview": {
+              "const": false
             }
           },
           "required": [
@@ -1127,7 +1200,8 @@
             "productionSupported",
             "fakeRuntimeSupported",
             "requiresOneShotApproval",
-            "requiresUserSelectedTarget"
+            "requiresUserSelectedTarget",
+            "requiresPayloadPreview"
           ]
         },
         "unsupported_intent": {
@@ -1154,6 +1228,9 @@
             },
             "requiresUserSelectedTarget": {
               "const": false
+            },
+            "requiresPayloadPreview": {
+              "const": false
             }
           },
           "required": [
@@ -1163,7 +1240,8 @@
             "productionSupported",
             "fakeRuntimeSupported",
             "requiresOneShotApproval",
-            "requiresUserSelectedTarget"
+            "requiresUserSelectedTarget",
+            "requiresPayloadPreview"
           ]
         }
       },

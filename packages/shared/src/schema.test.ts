@@ -6,6 +6,7 @@ import {
   commandAdapterKinds,
   commandAdapterSupportStates,
   commandExecutionModes,
+  commandExecutionPayloadRefKinds,
   commandExecutionPhases,
   commandExecutionTargetRefKinds,
   commandPolicyContracts,
@@ -46,6 +47,9 @@ describe("command preview generated schema", () => {
     expect(
       commandPreviewSchema.$defs.CommandExecutionTargetRefKind.enum,
     ).toEqual(commandExecutionTargetRefKinds);
+    expect(
+      commandPreviewSchema.$defs.CommandExecutionPayloadRefKind.enum,
+    ).toEqual(commandExecutionPayloadRefKinds);
     expect(commandPreviewSchema.properties.commandExecutionRequest.$ref).toBe(
       "#/$defs/CommandExecutionRequest",
     );
@@ -123,6 +127,9 @@ describe("command preview generated schema", () => {
       expect(schemaAdapter?.properties?.fakeRuntimeSupported?.const).toBe(
         commandAdapterContracts[command].fakeRuntimeSupported,
       );
+      expect(schemaAdapter?.properties?.requiresPayloadPreview?.const).toBe(
+        commandAdapterContracts[command].requiresPayloadPreview,
+      );
       expect(riskLevels).toContain(commandRiskLevels[command]);
 
       for (const capability of commandRequiredCapabilities[command]) {
@@ -143,13 +150,15 @@ describe("command preview generated schema", () => {
         commandAdapterContracts[command].supportState === "production",
     );
 
-    expect(productionSupportedCommands).toEqual(["send_notification"]);
-    expect(fakeCommands).toEqual([
+    expect(productionSupportedCommands).toEqual([
       "copy_to_clipboard",
-      "rename_file",
-      "create_file",
+      "send_notification",
     ]);
-    expect(productionCommands).toEqual(["send_notification"]);
+    expect(fakeCommands).toEqual(["rename_file", "create_file"]);
+    expect(productionCommands).toEqual([
+      "copy_to_clipboard",
+      "send_notification",
+    ]);
     expect(
       commandAdapterContracts.send_external_message.fakeRuntimeSupported,
     ).toBe(false);
@@ -165,6 +174,22 @@ describe("command preview generated schema", () => {
       expect(commandAdapterContracts[command].fakeRuntimeSupported).toBe(false);
       expect(commandAdapterContracts[command].productionSupported).toBe(true);
     }
+  });
+
+  test("keeps clipboard write gated by payload preview in production", () => {
+    expect(commandAdapterContracts.copy_to_clipboard.supportState).toBe(
+      "production",
+    );
+    expect(commandAdapterContracts.copy_to_clipboard.productionSupported).toBe(
+      true,
+    );
+    expect(
+      commandAdapterContracts.copy_to_clipboard.requiresPayloadPreview,
+    ).toBe(true);
+    expect(commandAdapterContracts.read_clipboard.supportState).toBe("planned");
+    expect(commandAdapterContracts.read_clipboard.productionSupported).toBe(
+      false,
+    );
   });
 
   test("validates shared command preview fixtures", () => {

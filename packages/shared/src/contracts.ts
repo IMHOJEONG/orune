@@ -57,6 +57,12 @@ export const commandExecutionTargetRefKinds = [
   "external",
 ] as const;
 
+export const commandExecutionPayloadRefKinds = [
+  "none",
+  "clipboard-text",
+  "external-message",
+] as const;
+
 export const commandAdapterKinds = [
   "none",
   "macos-selected-text",
@@ -124,6 +130,7 @@ export type CommandAdapterContract = {
   fakeRuntimeSupported: boolean;
   requiresOneShotApproval: boolean;
   requiresUserSelectedTarget: boolean;
+  requiresPayloadPreview: boolean;
 };
 
 export const commandPolicyContracts = {
@@ -201,15 +208,17 @@ export const commandAdapterContracts = {
     fakeRuntimeSupported: false,
     requiresOneShotApproval: false,
     requiresUserSelectedTarget: false,
+    requiresPayloadPreview: false,
   },
   copy_to_clipboard: {
     adapterKind: "macos-clipboard",
     effectKind: "clipboard-write",
-    supportState: "fake",
-    productionSupported: false,
-    fakeRuntimeSupported: true,
+    supportState: "production",
+    productionSupported: true,
+    fakeRuntimeSupported: false,
     requiresOneShotApproval: false,
     requiresUserSelectedTarget: false,
+    requiresPayloadPreview: true,
   },
   read_clipboard: {
     adapterKind: "macos-clipboard",
@@ -219,6 +228,7 @@ export const commandAdapterContracts = {
     fakeRuntimeSupported: false,
     requiresOneShotApproval: false,
     requiresUserSelectedTarget: false,
+    requiresPayloadPreview: false,
   },
   summarize_selected_text: {
     adapterKind: "macos-selected-text",
@@ -228,6 +238,7 @@ export const commandAdapterContracts = {
     fakeRuntimeSupported: false,
     requiresOneShotApproval: false,
     requiresUserSelectedTarget: true,
+    requiresPayloadPreview: false,
   },
   analyze_user_selected_screenshot: {
     adapterKind: "macos-screenshot",
@@ -237,6 +248,7 @@ export const commandAdapterContracts = {
     fakeRuntimeSupported: false,
     requiresOneShotApproval: false,
     requiresUserSelectedTarget: true,
+    requiresPayloadPreview: false,
   },
   read_dragged_file: {
     adapterKind: "macos-file",
@@ -246,6 +258,7 @@ export const commandAdapterContracts = {
     fakeRuntimeSupported: false,
     requiresOneShotApproval: false,
     requiresUserSelectedTarget: true,
+    requiresPayloadPreview: false,
   },
   rename_file: {
     adapterKind: "macos-file",
@@ -255,6 +268,7 @@ export const commandAdapterContracts = {
     fakeRuntimeSupported: true,
     requiresOneShotApproval: true,
     requiresUserSelectedTarget: true,
+    requiresPayloadPreview: false,
   },
   create_file: {
     adapterKind: "macos-file",
@@ -264,6 +278,7 @@ export const commandAdapterContracts = {
     fakeRuntimeSupported: true,
     requiresOneShotApproval: true,
     requiresUserSelectedTarget: true,
+    requiresPayloadPreview: false,
   },
   send_notification: {
     adapterKind: "macos-notification",
@@ -273,6 +288,7 @@ export const commandAdapterContracts = {
     fakeRuntimeSupported: false,
     requiresOneShotApproval: false,
     requiresUserSelectedTarget: false,
+    requiresPayloadPreview: false,
   },
   send_external_message: {
     adapterKind: "provider-external",
@@ -282,6 +298,7 @@ export const commandAdapterContracts = {
     fakeRuntimeSupported: false,
     requiresOneShotApproval: true,
     requiresUserSelectedTarget: false,
+    requiresPayloadPreview: true,
   },
   blocked_system_action: {
     adapterKind: "none",
@@ -291,6 +308,7 @@ export const commandAdapterContracts = {
     fakeRuntimeSupported: false,
     requiresOneShotApproval: true,
     requiresUserSelectedTarget: false,
+    requiresPayloadPreview: false,
   },
   unsupported_intent: {
     adapterKind: "none",
@@ -300,6 +318,7 @@ export const commandAdapterContracts = {
     fakeRuntimeSupported: false,
     requiresOneShotApproval: true,
     requiresUserSelectedTarget: false,
+    requiresPayloadPreview: false,
   },
 } as const satisfies Record<
   CommandTypeValue,
