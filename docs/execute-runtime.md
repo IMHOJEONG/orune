@@ -200,6 +200,8 @@ Clipboard read and clipboard write have different boundaries.
 
 Browser development fallback follows the same payload boundary. It keeps the user-confirmed result payload in a module-local transient store keyed by preview id, calls `navigator.clipboard.writeText` only after the preview gate succeeds, and reports completion only after the browser clipboard write resolves. If the browser Clipboard API is unavailable or fails, the UI must show a failure reason instead of `Result copy completed`.
 
+Manual browser testing should prefer `http://localhost:1420/` over `http://127.0.0.1:1420/` when verifying clipboard write. Some browser permission stores treat these origins separately, so clipboard write may work on `localhost` after allow-listing while still failing on `127.0.0.1`.
+
 Safe production criteria for clipboard write:
 
 - explicit user command and preview record

@@ -13,6 +13,24 @@ Orune의 현실 사용 가치는 단순히 더 많은 command를 붙이는 데�
 -> audit에는 민감한 원문 대신 metadata만 남긴다
 ```
 
+## User Value
+
+사용자는 서비스를 사용할 때 기능 목록을 얻고 싶은 것이 아니라, 자신의 현재 일을 더 빨리 끝내고 싶어합니다.
+
+Orune이 줄 수 있는 1차 가치는 다음 세 가지입니다.
+
+- 판단 시간 단축: 사용자가 붙인 문장, clipboard preview, 선택 텍스트를 바로 정리해서 “이대로 보낼 수 있는 초안”으로 바꾼다.
+- 실행 불안 감소: 무엇을 읽었고, 무엇을 쓰려는지, 네트워크로 나갔는지, history에는 무엇이 남는지 즉시 보여준다.
+- 이동 비용 감소: 결과를 확인한 뒤 copy, notify, 나중에는 save/send까지 같은 정책 흐름 안에서 이어간다.
+
+따라서 첫 주력 경험은 “AI command palette”라기보다 “안전하게 확인하고 옮겨 쓰는 작업 버퍼”에 가깝습니다. 사용자는 Orune에서 대단한 자동화를 기대하기 전에, 내가 붙인 context가 새고 있지 않은지 확인하면서 결과를 만들고, 곧바로 자기 작업 공간으로 가져가고 싶어합니다.
+
+초기 주력 문장은 다음처럼 잡을 수 있습니다.
+
+```text
+Paste or select text, get a safer draft, see what stayed local, then copy it out.
+```
+
 ## Current Focus
 
 가장 먼저 집중할 작업은 `AI text transform result surface`입니다.
