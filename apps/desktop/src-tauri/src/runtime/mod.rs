@@ -4,7 +4,10 @@ use std::{
     sync::{Mutex, OnceLock},
 };
 
-use crate::os::is_fake_production_supported;
+use crate::os::{
+    is_fake_production_supported, is_real_production_supported, run_real_production_adapter,
+    OsAdapterExecutionResult,
+};
 
 static EXECUTION_RUNTIME: OnceLock<Mutex<ExecutionRuntimeState>> = OnceLock::new();
 
@@ -73,6 +76,13 @@ struct ExecutionRuntimeState {
 pub fn run_production_execution(
     request: CommandExecutionRequest,
 ) -> Result<CommandExecutionResult, String> {
+    run_production_execution_with_adapter(request, run_real_production_adapter)
+}
+
+fn run_production_execution_with_adapter(
+    request: CommandExecutionRequest,
+    mut real_adapter: impl FnMut(&str) -> OsAdapterExecutionResult,
+) -> Result<CommandExecutionResult, String> {
     if request.mode != "production" {
         return Err("Production runtime only accepts production execution requests.".into());
     }
@@ -105,9 +115,14 @@ pub fn run_production_execution(
         return Err("Preview was already consumed with a different idempotency key.".into());
     }
 
-    let result = if !is_production_supported(request.command) {
-        build_result(&request, "adapter-unavailable", "adapter-unavailable")
-    } else {
+    let result = if is_real_production_supported(request.command) {
+        let adapter_result = real_adapter(request.command);
+        build_result(
+            &request,
+            adapter_result.actual_status,
+            adapter_result.detail_code,
+        )
+    } else if is_fake_production_supported(request.command) {
         state.fake_adapter_calls += 1;
 
         if state.fail_next_fake_adapter {
@@ -116,6 +131,8 @@ pub fn run_production_execution(
         } else {
             build_result(&request, "executed", "fake-adapter-executed")
         }
+    } else {
+        build_result(&request, "adapter-unavailable", "adapter-unavailable")
     };
 
     state.consumed_previews.insert(
@@ -188,17 +205,13 @@ fn build_result(
 
 fn build_reason(command: &str, actual_status: &str) -> String {
     match actual_status {
-        "executed" => format!("{command} executed through the fake production adapter."),
+        "executed" => format!("{command} executed through the production adapter."),
         "adapter-unavailable" => {
             format!("{command} has no allowlisted production adapter yet.")
         }
-        "failed" => format!("{command} failed inside the fake production adapter."),
+        "failed" => format!("{command} failed inside the production adapter."),
         _ => format!("{command} returned {actual_status} from the production runtime."),
     }
-}
-
-fn is_production_supported(command: &str) -> bool {
-    is_fake_production_supported(command)
 }
 
 fn runtime_state() -> Result<&'static Mutex<ExecutionRuntimeState>, String> {
@@ -245,9 +258,10 @@ pub fn runtime_test_lock() -> std::sync::MutexGuard<'static, ()> {
 mod tests {
     use super::{
         fail_next_fake_adapter_for_tests, fake_adapter_call_count_for_tests,
-        reset_runtime_for_tests, run_production_execution, runtime_test_lock, stable_hash,
-        CommandExecutionRequest, CommandExecutionTargetRef,
+        reset_runtime_for_tests, run_production_execution, run_production_execution_with_adapter,
+        runtime_test_lock, stable_hash, CommandExecutionRequest, CommandExecutionTargetRef,
     };
+    use crate::os::OsAdapterExecutionResult;
 
     #[test]
     fn production_runtime_reuses_same_idempotency_key_without_repeating_effect() {
@@ -344,6 +358,36 @@ mod tests {
         assert_eq!(result.actual_status, "adapter-unavailable");
         assert_eq!(result.audit.command, "send_external_message");
         assert_eq!(fake_adapter_call_count_for_tests(), 0);
+    }
+
+    #[test]
+    fn notification_uses_real_adapter_runner_without_fake_effect() {
+        let _guard = runtime_test_lock();
+        reset_runtime_for_tests();
+        let mut calls = 0;
+
+        let result = run_production_execution_with_adapter(
+            request_for(
+                "preview-notification",
+                "send_notification",
+                "read-free",
+                "notification-key",
+            ),
+            |command| {
+                calls += 1;
+                assert_eq!(command, "send_notification");
+                OsAdapterExecutionResult {
+                    actual_status: "executed",
+                    detail_code: "notification-sent",
+                }
+            },
+        )
+        .expect("notification execution");
+
+        assert_eq!(calls, 1);
+        assert_eq!(fake_adapter_call_count_for_tests(), 0);
+        assert_eq!(result.actual_status, "executed");
+        assert_eq!(result.audit.detail_code, "notification-sent");
     }
 
     #[test]

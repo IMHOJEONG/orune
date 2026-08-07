@@ -1,4 +1,6 @@
 use serde::{Deserialize, Serialize};
+#[cfg(not(test))]
+use std::process::Command;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct PlatformInfo {
@@ -134,7 +136,7 @@ pub const OS_ADAPTER_COMMAND_DEFINITIONS: &[OsAdapterCommandDefinition] = &[
         target_ref_kind: "none",
         required_capability: Some("notification.send"),
         runtime_phase: "runtime-adapter",
-        implementation_status: "fake",
+        implementation_status: "production",
         requires_preview_gate: true,
         requires_approval_gate: false,
         stores_raw_context: false,
@@ -202,10 +204,67 @@ pub fn is_fake_production_supported(command: &str) -> bool {
         .unwrap_or(false)
 }
 
+pub fn is_real_production_supported(command: &str) -> bool {
+    production_adapter_definition(command)
+        .map(|definition| definition.implementation_status == "production")
+        .unwrap_or(false)
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct OsAdapterExecutionResult {
+    pub actual_status: &'static str,
+    pub detail_code: &'static str,
+}
+
+pub fn run_real_production_adapter(command: &str) -> OsAdapterExecutionResult {
+    match command {
+        "send_notification" => send_notification(),
+        _ => OsAdapterExecutionResult {
+            actual_status: "adapter-unavailable",
+            detail_code: "adapter-unavailable",
+        },
+    }
+}
+
+#[cfg(not(test))]
+fn send_notification() -> OsAdapterExecutionResult {
+    if !cfg!(target_os = "macos") {
+        return OsAdapterExecutionResult {
+            actual_status: "failed",
+            detail_code: "notification-platform-unavailable",
+        };
+    }
+
+    let status = Command::new("osascript")
+        .arg("-e")
+        .arg(r#"display notification "Command completed." with title "Orune""#)
+        .status();
+
+    match status {
+        Ok(status) if status.success() => OsAdapterExecutionResult {
+            actual_status: "executed",
+            detail_code: "notification-sent",
+        },
+        _ => OsAdapterExecutionResult {
+            actual_status: "failed",
+            detail_code: "notification-send-failed",
+        },
+    }
+}
+
+#[cfg(test)]
+fn send_notification() -> OsAdapterExecutionResult {
+    OsAdapterExecutionResult {
+        actual_status: "executed",
+        detail_code: "notification-sent",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::{
-        is_fake_production_supported, production_adapter_definition, OS_ADAPTER_COMMAND_DEFINITIONS,
+        is_fake_production_supported, is_real_production_supported, production_adapter_definition,
+        run_real_production_adapter, OS_ADAPTER_COMMAND_DEFINITIONS,
     };
     use serde_json::Value;
 
@@ -241,10 +300,27 @@ mod tests {
         assert!(is_fake_production_supported("copy_to_clipboard"));
         assert!(is_fake_production_supported("rename_file"));
         assert!(is_fake_production_supported("create_file"));
-        assert!(is_fake_production_supported("send_notification"));
+        assert!(!is_fake_production_supported("send_notification"));
         assert!(!is_fake_production_supported("send_external_message"));
         assert!(!is_fake_production_supported("blocked_system_action"));
         assert!(!is_fake_production_supported("unsupported_intent"));
+    }
+
+    #[test]
+    fn notification_is_the_only_real_production_adapter() {
+        assert!(is_real_production_supported("send_notification"));
+        assert!(!is_real_production_supported("copy_to_clipboard"));
+        assert!(!is_real_production_supported("rename_file"));
+        assert!(!is_real_production_supported("create_file"));
+        assert!(!is_real_production_supported("send_external_message"));
+    }
+
+    #[test]
+    fn notification_real_adapter_uses_bounded_test_effect() {
+        let result = run_real_production_adapter("send_notification");
+
+        assert_eq!(result.actual_status, "executed");
+        assert_eq!(result.detail_code, "notification-sent");
     }
 
     #[test]
