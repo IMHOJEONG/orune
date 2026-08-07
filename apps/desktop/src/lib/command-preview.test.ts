@@ -77,4 +77,52 @@ describe("desktop command preview adapter", () => {
     expect(fileWritePreview.allowed).toBe(false);
     expect(fileWritePreview.reason).toContain("missing file.write capability");
   });
+
+  test("blocks screenshot analysis without explicit user-selected screenshot context", async () => {
+    const preview = await requestCommandPreview("Analyze screenshot");
+
+    expect(preview.command).toBe("analyze_user_selected_screenshot");
+    expect(preview.risk).toBe("file-read");
+    expect(preview.allowed).toBe(false);
+    expect(preview.reason).toContain("screenshot was not user-selected");
+  });
+
+  test("allows screenshot analysis with explicit user-selected screenshot context", async () => {
+    const preview = await requestCommandPreview("Analyze screenshot", {
+      screenshotSelected: true,
+      capabilities: ["screen.capture.user-selected"],
+      captureNotes: ["User-selected screenshot reference only."],
+    });
+
+    expect(preview.command).toBe("analyze_user_selected_screenshot");
+    expect(preview.risk).toBe("file-read");
+    expect(preview.allowed).toBe(true);
+  });
+
+  test("does not grant write capabilities from screenshot context in browser fallback", async () => {
+    const screenshotContext = {
+      screenshotSelected: true,
+      capabilities: ["screen.capture.user-selected" as const],
+      captureNotes: ["User-selected screenshot reference only."],
+    };
+    const clipboardWritePreview = await requestCommandPreview(
+      "Copy result to clipboard",
+      screenshotContext,
+    );
+
+    expect(clipboardWritePreview.command).toBe("copy_to_clipboard");
+    expect(clipboardWritePreview.allowed).toBe(false);
+    expect(clipboardWritePreview.reason).toContain(
+      "missing clipboard.write capability",
+    );
+
+    const fileWritePreview = await requestCommandPreview(
+      "Create file from this summary",
+      screenshotContext,
+    );
+
+    expect(fileWritePreview.command).toBe("create_file");
+    expect(fileWritePreview.allowed).toBe(false);
+    expect(fileWritePreview.reason).toContain("missing file.write capability");
+  });
 });

@@ -167,7 +167,6 @@ function createBrowserPreviewContext(
           ? ["~/Downloads/report.pdf"]
           : undefined,
       activeApplication: "Browser Preview",
-      screenshotSelected: lower.includes("screenshot"),
       capabilities: createBrowserCapabilities(contextOverride),
       allowedFileScopes: contextOverride?.selectedFiles?.length
         ? undefined

@@ -53,6 +53,7 @@
 
 .command-actions {
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
   justify-content: flex-end;
   padding: 12px;
@@ -73,6 +74,7 @@
 
 .context-strip ul {
   display: flex;
+  flex-wrap: wrap;
   gap: 6px;
   min-width: 0;
   margin: 0;

@@ -5,6 +5,7 @@ import {
   createClipboardPreviewContext,
   createCommandContext,
   createDroppedFileContext,
+  createScreenshotReferenceContext,
   createSelectedTextPreviewContext,
   PreviewActions,
   readClipboardPreview,
@@ -240,6 +241,36 @@ describe("CommandPalette selected text context", () => {
     };
 
     expect(readSelectedTextPreview(source)).toBe("");
+  });
+});
+
+describe("CommandPalette screenshot context", () => {
+  test("creates user-selected screenshot context with only screen capture capability", () => {
+    const context = createScreenshotReferenceContext(true);
+
+    expect(context?.screenshotSelected).toBe(true);
+    expect(context?.capabilities).toEqual(["screen.capture.user-selected"]);
+    expect(context?.captureNotes?.[0]).toContain("pixels were not stored");
+  });
+
+  test("does not create screenshot context when the user did not select one", () => {
+    expect(createScreenshotReferenceContext(false)).toBeUndefined();
+  });
+
+  test("merges screenshot context without adding write capabilities", () => {
+    const context = createCommandContext(
+      ["~/Downloads/report.pdf"],
+      "Quarterly revenue notes",
+      "rough text",
+      true,
+    );
+
+    expect(context?.screenshotSelected).toBe(true);
+    expect(context?.capabilities).toEqual([
+      "file.read",
+      "clipboard.read",
+      "screen.capture.user-selected",
+    ]);
   });
 });
 

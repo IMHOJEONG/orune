@@ -103,6 +103,7 @@ Context snapshot 원칙:
 - Desktop selected text context는 사용자 버튼 액션으로만 짧은 preview를 붙이고 write capability를 부여하지 않습니다.
 - Desktop dropped file context는 파일 내용 읽기 없이 단일 file reference만 preview policy에 전달합니다.
 - Desktop clipboard context는 사용자 버튼 액션으로만 짧은 preview를 붙이고 `clipboard.read`만 부여합니다.
+- Desktop screenshot context는 사용자 버튼 액션으로만 user-selected reference를 붙이고 screenshot pixels를 저장하지 않습니다.
 
 초기 제외:
 

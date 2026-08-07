@@ -28,6 +28,7 @@ export function CommandPalette({ shortcutSignal }: CommandPaletteProps) {
   const [selectedTextPreview, setSelectedTextPreview] = useState<string | null>(
     null,
   );
+  const [screenshotSelected, setScreenshotSelected] = useState(false);
   const [isDragActive, setIsDragActive] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const instructionRef = useRef<HTMLTextAreaElement>(null);
@@ -62,6 +63,7 @@ export function CommandPalette({ shortcutSignal }: CommandPaletteProps) {
           droppedFiles,
           clipboardPreview,
           selectedTextPreview,
+          screenshotSelected,
         ),
       );
       setPreview(nextPreview);
@@ -137,6 +139,12 @@ export function CommandPalette({ shortcutSignal }: CommandPaletteProps) {
     setStatus("Selection context attached");
   }
 
+  function attachScreenshotReference() {
+    setPreview(null);
+    setScreenshotSelected(true);
+    setStatus("Screenshot reference attached");
+  }
+
   return (
     <div
       className={`command-palette ${isDragActive ? "is-drag-active" : ""}`}
@@ -183,7 +191,10 @@ export function CommandPalette({ shortcutSignal }: CommandPaletteProps) {
         }}
       />
 
-      {droppedFiles.length || clipboardPreview || selectedTextPreview ? (
+      {droppedFiles.length ||
+      clipboardPreview ||
+      selectedTextPreview ||
+      screenshotSelected ? (
         <div className="context-strip" aria-label="Attached context">
           <span>Context</span>
           <ul>
@@ -198,6 +209,7 @@ export function CommandPalette({ shortcutSignal }: CommandPaletteProps) {
                 Selection: {selectedTextPreview}
               </li>
             ) : null}
+            {screenshotSelected ? <li>Screenshot: reference</li> : null}
           </ul>
           <button
             type="button"
@@ -206,6 +218,7 @@ export function CommandPalette({ shortcutSignal }: CommandPaletteProps) {
               setDroppedFiles([]);
               setClipboardPreview(null);
               setSelectedTextPreview(null);
+              setScreenshotSelected(false);
               setPreview(null);
               setStatus("Waiting for a Moment");
             }}
@@ -240,6 +253,13 @@ export function CommandPalette({ shortcutSignal }: CommandPaletteProps) {
         >
           Clipboard
         </button>
+        <button
+          type="button"
+          className="utility-action"
+          onClick={attachScreenshotReference}
+        >
+          Screenshot
+        </button>
         <button type="button" onClick={previewCommand} disabled={!canRun}>
           {isLoading ? "Previewing" : "Preview Act"}
         </button>
@@ -252,11 +272,13 @@ export function createCommandContext(
   selectedFiles: string[],
   clipboardPreview: string | null,
   selectedTextPreview: string | null = null,
+  screenshotSelected = false,
 ): CommandContextSnapshot | undefined {
   return mergeCommandContexts(
     createDroppedFileContext(selectedFiles),
     createClipboardPreviewContext(clipboardPreview),
     createSelectedTextPreviewContext(selectedTextPreview),
+    createScreenshotReferenceContext(screenshotSelected),
   );
 }
 
@@ -308,6 +330,22 @@ export function createSelectedTextPreviewContext(
     selectedText: preview,
     captureNotes: [
       "User-triggered selected text preview; source text was not automatically captured.",
+    ],
+  };
+}
+
+export function createScreenshotReferenceContext(
+  screenshotSelected: boolean,
+): CommandContextSnapshot | undefined {
+  if (!screenshotSelected) {
+    return undefined;
+  }
+
+  return {
+    screenshotSelected: true,
+    capabilities: ["screen.capture.user-selected"],
+    captureNotes: [
+      "User-selected screenshot reference only; screenshot pixels were not stored.",
     ],
   };
 }

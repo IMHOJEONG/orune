@@ -86,8 +86,9 @@
   - [x] selected text preview UI
   - [x] clipboard preview UI
   - [x] dragged file reference UI
+  - [x] user-selected screenshot reference UI
   - [ ] actual macOS selected text adapter
-  - [ ] user-selected screenshot
+  - [ ] actual screenshot pixel capture adapter
 - [ ] Rust/TypeScript command-preview policy unification 방향 결정
   - [ ] generated schema
   - [ ] shared fixtures
