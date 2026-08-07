@@ -179,7 +179,7 @@
 - [ ] local history persistence UI에서 result 저장 정책을 명시적으로 선택하게 한다.
   - [x] 기본값은 raw result 미저장이다.
   - [x] UI에 `metadata-only` active policy와 raw result unavailable 상태를 표시한다.
-  - [ ] export/delete allowlist에 result 전문이 포함되지 않는지 검증한다.
+  - [x] export/delete allowlist에 result 전문이 포함되지 않는지 검증한다.
 
 ## Open Questions
 

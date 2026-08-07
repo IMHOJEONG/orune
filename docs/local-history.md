@@ -80,7 +80,7 @@ Current default:
 - raw result text: unavailable
 - retention: `30` days
 - export: sanitized allowlist
-- delete: hard delete
+- delete: hard delete, counts only
 
 This UI is intentionally a policy surface, not a hidden persistence toggle. Until an explicit encrypted opt-in design exists, generated result bodies stay ephemeral and must not be written to local history.
 
@@ -93,6 +93,11 @@ Export is allowed only from the explicit allowlist in native storage:
 - `LOCAL_HISTORY_EXPORT_COLUMNS`
 
 Export must not include raw paths, clipboard text, selected text, screenshot pixels, prompt text, response text, preview reason text, or serialized context snapshots.
+
+The desktop TypeScript policy mirrors the native export and forbidden column arrays. Tests parse `apps/desktop/src-tauri/src/storage/mod.rs` and fail if the UI policy drifts from:
+
+- `LOCAL_HISTORY_EXPORT_COLUMNS`
+- `LOCAL_HISTORY_FORBIDDEN_COLUMNS`
 
 If a future export needs richer detail, add a new sanitized column and test it against `LOCAL_HISTORY_FORBIDDEN_COLUMNS`.
 
@@ -108,6 +113,8 @@ Required commands before wiring UI:
 - delete expired rows
 
 Delete commands should return counts, not deleted row bodies.
+
+The desktop policy exposes delete as `hard-delete` with `counts-only` return semantics. UI and contract tests must not introduce a path where delete returns row bodies, raw result text, context JSON, or source content.
 
 ## Migration Strategy
 
@@ -131,6 +138,8 @@ Required tests:
 - export allowlist is backed by schema columns
 - export allowlist excludes forbidden raw context columns
 - desktop policy UI shows `metadata-only` as active and raw result storage as unavailable
+- desktop policy mirrors native export/forbidden columns
+- desktop policy keeps raw result fields excluded from export and delete row bodies unavailable
 - future SQLite integration tests run migrations from an empty database
 - future migration tests upgrade from each supported previous schema version
 
