@@ -2,7 +2,7 @@
 
 Orune should support multiple specialized agents, but it should not let agents bypass policy.
 
-Multi-agent programming in Orune means agents collaborate to produce, review, and execute commands through the same Command Runtime and Policy Engine.
+Multi-agent programming in Orune means agents collaborate to produce and review commands through typed boundaries. Production execution goes through the Command Runtime and Policy Engine gates; harness execution stays dry-run only.
 
 ## Roles
 
@@ -10,8 +10,8 @@ Multi-agent programming in Orune means agents collaborate to produce, review, an
 |---|---|
 | Planner | Converts user intent and Moment into a command proposal |
 | Policy Reviewer | Checks Scope, risk, approval needs, and blocked actions |
-| Harness Executor | Produces dry-run execution status without touching OS state |
-| Production Executor | Runs only approved commands through Command Runtime |
+| Harness Executor | Produces dry-run review status without touching OS/provider/context-capture adapters |
+| Production Executor | Runs only approved runtime-adapter commands through Command Runtime |
 | Observer | Records results, failures, and audit events |
 
 ## Flow
@@ -32,8 +32,8 @@ Moment
 - Agents never receive raw OS privileges.
 - Agents communicate through typed messages.
 - Planner output must be schema-validated.
-- Harness Executor may inspect blocked or approval-required commands, but only in dry-run mode.
-- Production Executor only accepts approved commands.
+- Harness Executor may inspect blocked or approval-required previews, but only to return dry-run status.
+- Production Executor only accepts approved previews through `previewId`, idempotency, and adapter allowlist gates.
 - Observer records metadata without storing sensitive content by default.
 
 ## Initial Implementation
@@ -76,7 +76,9 @@ packages/harness/harness-runs/latest.json
 
 이 로그에는 각 role의 `input`, `output`, `timestamp`, `sequence`, `action`, `note`와 전체 message flow가 저장됩니다.
 
-Executor는 현재 실제 OS 실행을 하지 않고 `dry-run`만 수행합니다.
+Harness Executor는 현재 실제 OS 실행을 하지 않고 `dry-run` review만 수행합니다.
+
+이 단계는 runtime-adapter 호출이 아닙니다. Clipboard read, selected text capture, screenshot reference, dragged file reference 같은 native context-capture adapter는 사용자의 명시 attach 액션에만 연결됩니다. Harness Executor의 `would-execute`는 그런 capture나 production effect가 일어났다는 뜻이 아닙니다.
 
 Planner output is runtime-validated before it is sent to Policy Reviewer.
 
@@ -88,7 +90,7 @@ Harness file Scope rejects path traversal before wildcard Scope matching.
 
 | Status | Meaning |
 |---|---|
-| would-execute | 승인 없이 실행 가능한 명령이지만 하네스에서는 실제 실행하지 않음 |
+| would-execute | 하네스 리뷰상 승인 없이 진행 가능하지만 실제 adapter는 호출하지 않음 |
 | needs-approval | 실행 전 사용자 승인이 필요한 명령 |
 | blocked | 정책상 실행 불가 |
 

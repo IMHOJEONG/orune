@@ -66,6 +66,8 @@ Scenario
 
 하네스는 명령을 실행하는 장치가 아니라, 실행해도 되는지 판단하는 장치입니다.
 
+현재 `Harness Executor`도 이 원칙을 유지합니다. 이름에 Executor가 들어가지만 OS/provider adapter를 호출하지 않고, Policy Reviewer가 만든 preview를 다시 보수적으로 해석해 dry-run status만 만듭니다.
+
 ## First Scope
 
 첫 도입 범위는 작아야 합니다.
@@ -163,7 +165,7 @@ type HarnessScenario = {
 - Harness Executor: 실제 실행 없이 dry-run execution status를 생성
 - Observer: 결과와 실패 이유를 기록
 
-현재 Executor는 실제 OS 실행을 하지 않습니다.
+현재 Harness Executor는 실제 OS 실행을 하지 않습니다.
 
 ```text
 Planner output
@@ -172,7 +174,13 @@ Planner output
 -> Observer report
 ```
 
-Production Executor는 Command Runtime과 Policy Engine이 안정된 뒤 별도로 연결합니다.
+Production Executor는 하네스 밖의 desktop Command Runtime에 속합니다. 현재 production path는 `previewId`, approval gate, idempotency key, adapter allowlist, sanitized audit metadata를 통과한 뒤에만 runtime-adapter를 호출합니다.
+
+중요한 구분:
+
+- `read_clipboard`, `summarize_selected_text`, `analyze_user_selected_screenshot`, `read_dragged_file`의 native adapter는 explicit context-capture adapter입니다.
+- context-capture adapter는 사용자가 `Clipboard`, `Selection`, `Screenshot`, dropped file attach 같은 명시 액션을 했을 때만 context reference를 붙입니다.
+- Harness Executor의 `would-execute`는 context-capture나 production adapter 호출을 뜻하지 않습니다.
 
 ## Adoption Steps
 
@@ -188,6 +196,8 @@ Production Executor는 Command Runtime과 Policy Engine이 안정된 뒤 별도�
 ## Initial Commands to Cover
 
 첫 하네스에서 다룰 command 후보입니다.
+
+이 목록은 production adapter 호출 목록이 아닙니다. `read_clipboard`, `summarize_selected_text`, `analyze_user_selected_screenshot`, `read_dragged_file`은 현재 명시적인 context-capture/reference가 붙었는지와 policy가 올바른지를 검증하는 시나리오입니다.
 
 - `transform_text`
 - `copy_to_clipboard`
@@ -258,7 +268,7 @@ Observer -> harness: scenario.observed
 
 각 단계의 input/output/timestamp와 message flow는 JSON 로그에서 확인합니다.
 
-Executor는 실제 OS 실행을 하지 않고 dry-run 결과만 생성합니다.
+Executor는 실제 OS 실행을 하지 않고 dry-run review 결과만 생성합니다. `would-execute`는 "하네스 안에서 실행 가능으로 분류됨"이라는 뜻이지, 실제 adapter가 호출됐다는 뜻이 아닙니다.
 
 각 scenario 종료 시 `pendingMessages: 0`이어야 합니다.
 

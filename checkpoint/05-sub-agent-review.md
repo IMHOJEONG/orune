@@ -18,8 +18,8 @@ active reviewers: 0
 assigned reviewers: 1
 imported review prompts: 6
 blocked reviewer attempts: 2
-scope: OS adapter command definition, clipboard adapter safety, current diff policy review, dynamic clipboard payload safety, selected text adapter safety, screenshot adapter safety, and clipboard read adapter safety, read-only
-latest result: clipboard read adapter review completed; finding about shared contract conflating context-capture production with runtime production was applied by adding generated `runtimePhase` contract checks
+scope: dry-run Executor wording drift in harness/multi-agent docs, read-only
+latest result: dry-run Executor wording review completed; findings about context-capture/runtime wording were addressed in docs
 ```
 
 원칙:

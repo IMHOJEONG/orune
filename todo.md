@@ -157,7 +157,7 @@
   - [x] selected text adapter 검토는 thread limit로 신규 하위 에이전트 배정이 실패했으므로 checkpoint에 기록하고 로컬 check/harness/build로 대체 검증한다.
   - [x] screenshot adapter 검토도 thread limit로 신규 하위 에이전트 배정이 실패했으므로 checkpoint에 기록하고 로컬 check/harness/build로 대체 검증한다.
   - [x] clipboard read adapter 검토에서 shared contract가 context-capture production과 runtime production을 혼동할 수 있다는 지적을 반영해 `runtimePhase`를 generated contract에 추가한다.
-  - [ ] `docs/harness.md`, `docs/harness-first-adoption.md`, `docs/multi-agent.md`의 dry-run Executor wording을 현재 구현과 맞춘다.
+  - [x] `docs/harness.md`, `docs/harness-first-adoption.md`, `docs/multi-agent.md`의 dry-run Executor wording을 현재 구현과 맞춘다.
 
 ## Open Questions
 
