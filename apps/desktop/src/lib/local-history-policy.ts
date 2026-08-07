@@ -1,4 +1,12 @@
 export type LocalHistoryResultStorageMode = "metadata-only" | "raw-result";
+export type LocalHistoryFieldDisposition = "exported" | "excluded";
+
+export type LocalHistoryFieldPolicy = {
+  id: string;
+  label: string;
+  disposition: LocalHistoryFieldDisposition;
+  reason: string;
+};
 
 export type LocalHistoryPolicyOption = {
   id: LocalHistoryResultStorageMode;
@@ -13,8 +21,44 @@ export type LocalHistoryPersistencePolicy = {
   retentionDays: number;
   exportMode: "sanitized-allowlist";
   deleteMode: "hard-delete";
+  deleteReturnMode: "counts-only";
   resultStorageOptions: LocalHistoryPolicyOption[];
+  exportFields: LocalHistoryFieldPolicy[];
+  excludedFields: LocalHistoryFieldPolicy[];
 };
+
+export const localHistoryExportFieldIds = [
+  "id",
+  "occurred_at_ms",
+  "event_name",
+  "status",
+  "command",
+  "risk",
+  "preview_id",
+  "detail_code",
+  "target_ref_kind",
+  "target_ref_hash",
+  "retention_until_ms",
+] as const;
+
+export const localHistoryExcludedFieldIds = [
+  "instruction",
+  "prompt",
+  "response",
+  "raw_result",
+  "result_body",
+  "result_text",
+  "reason",
+  "detail",
+  "clipboard_text",
+  "clipboard_preview",
+  "clipboard_payload_preview",
+  "selected_text",
+  "screenshot_pixels",
+  "file_path",
+  "file_content",
+  "context_json",
+] as const;
 
 export const defaultLocalHistoryPolicy: LocalHistoryPersistencePolicy = {
   persistenceState: "planned",
@@ -22,6 +66,7 @@ export const defaultLocalHistoryPolicy: LocalHistoryPersistencePolicy = {
   retentionDays: 30,
   exportMode: "sanitized-allowlist",
   deleteMode: "hard-delete",
+  deleteReturnMode: "counts-only",
   resultStorageOptions: [
     {
       id: "metadata-only",
@@ -36,6 +81,18 @@ export const defaultLocalHistoryPolicy: LocalHistoryPersistencePolicy = {
       enabled: false,
     },
   ],
+  exportFields: localHistoryExportFieldIds.map((id) => ({
+    id,
+    label: formatLocalHistoryFieldLabel(id),
+    disposition: "exported",
+    reason: "Sanitized metadata column backed by native schema.",
+  })),
+  excludedFields: localHistoryExcludedFieldIds.map((id) => ({
+    id,
+    label: formatLocalHistoryFieldLabel(id),
+    disposition: "excluded",
+    reason: "Raw context or generated content is not exportable.",
+  })),
 };
 
 export function canStoreRawResultText(
@@ -50,4 +107,31 @@ export function getActiveResultStorageOption(
   return policy.resultStorageOptions.find(
     (option) => option.id === policy.activeResultStorageMode,
   );
+}
+
+export function canExportLocalHistoryField(
+  fieldId: string,
+  _policy: LocalHistoryPersistencePolicy = defaultLocalHistoryPolicy,
+) {
+  return (
+    localHistoryExportFieldIds.includes(
+      fieldId as (typeof localHistoryExportFieldIds)[number],
+    ) &&
+    !localHistoryExcludedFieldIds.includes(
+      fieldId as (typeof localHistoryExcludedFieldIds)[number],
+    )
+  );
+}
+
+export function canDeleteReturnRowBodies(
+  _policy: LocalHistoryPersistencePolicy = defaultLocalHistoryPolicy,
+) {
+  return false;
+}
+
+function formatLocalHistoryFieldLabel(fieldId: string) {
+  return fieldId
+    .split("_")
+    .map((part) => `${part.charAt(0).toUpperCase()}${part.slice(1)}`)
+    .join(" ");
 }

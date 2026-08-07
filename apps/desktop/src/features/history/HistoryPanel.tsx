@@ -89,9 +89,57 @@ function LocalHistoryPolicyPanel() {
         </div>
         <div>
           <dt>Delete</dt>
-          <dd>Hard delete</dd>
+          <dd>Hard delete, counts only</dd>
         </div>
       </dl>
+      <div className="policy-field-groups" aria-label="History export fields">
+        <FieldPolicyList
+          title="Exported"
+          fields={defaultLocalHistoryPolicy.exportFields.slice(0, 5)}
+          totalCount={defaultLocalHistoryPolicy.exportFields.length}
+        />
+        <FieldPolicyList
+          title="Excluded"
+          fields={defaultLocalHistoryPolicy.excludedFields.filter((field) =>
+            [
+              "raw_result",
+              "result_body",
+              "result_text",
+              "clipboard_preview",
+              "selected_text",
+            ].includes(field.id),
+          )}
+          totalCount={defaultLocalHistoryPolicy.excludedFields.length}
+        />
+      </div>
+    </section>
+  );
+}
+
+type FieldPolicyListProps = {
+  title: string;
+  fields: Array<{
+    id: string;
+    label: string;
+    reason: string;
+  }>;
+  totalCount: number;
+};
+
+function FieldPolicyList({ title, fields, totalCount }: FieldPolicyListProps) {
+  return (
+    <section className="policy-field-group">
+      <div>
+        <h4>{title}</h4>
+        <span>{totalCount}</span>
+      </div>
+      <ul>
+        {fields.map((field) => (
+          <li key={field.id} title={field.reason}>
+            {field.label}
+          </li>
+        ))}
+      </ul>
     </section>
   );
 }

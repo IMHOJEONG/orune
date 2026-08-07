@@ -19,7 +19,12 @@ describe("HistoryPanel", () => {
     expect(markup).toContain("Raw result text");
     expect(markup).toContain("30 days");
     expect(markup).toContain("Sanitized allowlist");
-    expect(markup).toContain("Hard delete");
+    expect(markup).toContain("Hard delete, counts only");
+    expect(markup).toContain("Exported");
+    expect(markup).toContain("Excluded");
+    expect(markup).toContain("Occurred At Ms");
+    expect(markup).toContain("Raw Result");
+    expect(markup).toContain("Result Body");
   });
 
   test("renders recent audit events", () => {
