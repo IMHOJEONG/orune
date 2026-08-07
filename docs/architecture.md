@@ -205,6 +205,8 @@ CommandPreview
 
 Desktop History/Audit panel은 현재 session-local in-memory audit log를 구독합니다. `CommandPalette`는 context attach, preview, blocked preview, approval, execution staging 이벤트를 기록하고, panel은 최신 이벤트를 표시합니다. 이 로그는 원문 context를 저장하지 않고 command, risk, previewId, status 같은 metadata만 유지합니다. SQLite 기반 영속 history는 P3에서 별도 schema와 retention 정책으로 확장합니다.
 
+Shortcut entry도 같은 audit boundary를 따릅니다. Global/local shortcut은 Command Palette를 열고 focus한 뒤 `shortcut.open` metadata만 남깁니다. 이 이벤트는 capability를 만들거나 clipboard, file, selected text, screenshot context를 자동 attach하지 않습니다. Context snapshot은 이후 사용자가 `Selection`, `Clipboard`, dropped file, `Screenshot` 같은 명시 액션을 수행할 때만 생성됩니다.
+
 ### Policy Engine
 
 권한, 위험도, 사용자 승인 필요 여부를 판단합니다.

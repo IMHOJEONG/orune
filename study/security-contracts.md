@@ -28,6 +28,26 @@ preview는 사용자에게 보여줄 판단 결과다. execution은 previewId를
 - instruction mismatch는 execute 불가
 - file-write/external-write는 approval 전 execute 불가
 
+## Shortcut Is Not Permission
+
+Global/local shortcut은 빠른 진입점일 뿐이다.
+
+허용되는 것:
+
+- Orune window show/focus
+- Command Palette input focus
+- `shortcut.open` audit metadata
+
+금지되는 것:
+
+- clipboard 자동 읽기
+- selected text 자동 수집
+- screenshot 자동 capture
+- file reference 자동 attach
+- shortcut만으로 capability 부여
+
+따라서 shortcut 직후 preview를 생성하더라도 context snapshot은 비어 있어야 한다. 필요한 context는 사용자가 `Selection`, `Clipboard`, dropped file, `Screenshot` 액션을 명시적으로 수행한 뒤에만 붙는다.
+
 ## Reference First, Pixels Later
 
 screenshot은 아직 실제 pixels를 저장하지 않는다. 현재는 `Screenshot` 버튼으로 user-selected reference만 붙인다.
@@ -61,7 +81,6 @@ screenshot은 아직 실제 pixels를 저장하지 않는다. 현재는 `Screens
 
 ## Next Security Questions
 
-- shortcut 진입 직후 어떤 context capture가 허용되는가?
 - capability UI의 source of truth는 어디인가?
 - persistent history에 file path를 저장할 것인가?
 - local history retention/delete/export 정책은 무엇인가?

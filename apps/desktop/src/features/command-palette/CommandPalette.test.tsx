@@ -276,6 +276,10 @@ describe("CommandPalette screenshot context", () => {
 });
 
 describe("CommandPalette audit events", () => {
+  test("does not create context from shortcut-only palette entry", () => {
+    expect(createCommandContext([], null, null, false)).toBeUndefined();
+  });
+
   test("creates context attach audit metadata without source content", () => {
     const event = createContextAuditEvent("clipboard preview");
 

@@ -156,6 +156,8 @@ Requires approval: Yes
 
 현재 desktop History/Audit panel은 session-local in-memory log입니다. context attach, preview, blocked preview, approval, execution staging 이벤트를 표시하지만 clipboard/selected text 원문, screenshot pixels, file content는 저장하지 않습니다.
 
+Shortcut entry는 `shortcut.open` metadata만 기록합니다. Shortcut은 Command Palette를 열고 focus하는 진입점이며, clipboard/file/selected text/screenshot context를 자동으로 캡처하거나 capability를 부여하지 않습니다.
+
 장기 로그에는 민감한 원문 전체를 저장하지 않는 것을 기본으로 합니다. 필요한 경우 해시, provider 이름, risk level, execution status처럼 최소 metadata만 저장합니다. 파일 경로 저장 여부는 별도 설정과 retention 정책을 붙인 뒤 결정합니다.
 
 ## Stop and Recovery

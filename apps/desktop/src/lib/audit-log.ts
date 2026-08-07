@@ -1,6 +1,7 @@
 import type { CommandPreviewRecord, RiskLevel } from "@orune/shared";
 
 export type AuditEventName =
+  | "shortcut.open"
   | "context.attach"
   | "context.clear"
   | "command.preview"
@@ -9,6 +10,7 @@ export type AuditEventName =
   | "command.execute";
 
 export type AuditEventStatus =
+  | "opened"
   | "attached"
   | "cleared"
   | "previewed"

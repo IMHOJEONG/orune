@@ -94,10 +94,10 @@
   - [x] shared fixtures
   - [x] Rust native mirror contract
 - [x] History/Audit panel을 preview, approval, blocked event와 연결한다.
-- [ ] shortcut flow를 하네스/보안 모델 문서와 더 촘촘히 연결한다.
-  - [ ] shortcut 진입 시 자동 context capture 금지/허용 범위를 명시한다.
-  - [ ] shortcut 직후 preview 생성 전 사용자 명시 context attach 흐름을 테스트한다.
-  - [ ] shortcut-triggered audit event를 session audit log에 연결한다.
+- [x] shortcut flow를 하네스/보안 모델 문서와 더 촘촘히 연결한다.
+  - [x] shortcut 진입 시 자동 context capture 금지/허용 범위를 명시한다.
+  - [x] shortcut 직후 preview 생성 전 사용자 명시 context attach 흐름을 테스트한다.
+  - [x] shortcut-triggered audit event를 session audit log에 연결한다.
 
 ### P3
 

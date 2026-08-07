@@ -53,4 +53,24 @@ describe("audit log", () => {
     expect(event.command).toBe("read_clipboard");
     expect(JSON.stringify(event)).not.toContain("sensitive clipboard");
   });
+
+  test("records shortcut metadata without source context", () => {
+    recordAuditEvent({
+      name: "shortcut.open",
+      status: "opened",
+      detail: "Command+Shift+Space",
+    });
+
+    const [event] = getAuditLogSnapshot();
+
+    expect(event.name).toBe("shortcut.open");
+    expect(event.status).toBe("opened");
+    expect(event.detail).toBe("Command+Shift+Space");
+    expect(event.command).toBeUndefined();
+    expect(event.risk).toBeUndefined();
+    expect(event.previewId).toBeUndefined();
+    expect(JSON.stringify(event)).not.toContain("clipboard");
+    expect(JSON.stringify(event)).not.toContain("selectedText");
+    expect(JSON.stringify(event)).not.toContain("screenshot");
+  });
 });

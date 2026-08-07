@@ -4,6 +4,8 @@
 
 ### 1. Shortcut Flow Security And Harness
 
+Status: done for the current UI preview stage.
+
 Global shortcut은 Orune의 핵심 진입점이다. 그래서 shortcut 직후 무엇을 자동으로 캡처할지, 무엇은 사용자 버튼 액션을 요구할지 먼저 고정해야 한다.
 
 해야 할 일:
@@ -20,6 +22,8 @@ Global shortcut은 Orune의 핵심 진입점이다. 그래서 shortcut 직후 �
 - docs/security 또는 docs/shortcuts 업데이트
 
 ### 2. Capability UI State
+
+Status: next focus.
 
 PermissionPanel은 아직 정적 표시다. 실제 capability state와 연결해야 사용자가 왜 blocked 되었는지 볼 수 있다.
 

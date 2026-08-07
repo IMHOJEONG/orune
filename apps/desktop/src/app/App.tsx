@@ -3,6 +3,7 @@ import { CommandPalette } from "../features/command-palette/CommandPalette";
 import { HistoryPanel } from "../features/history/HistoryPanel";
 import { PermissionPanel } from "../features/permissions/PermissionPanel";
 import { SettingsPanel } from "../features/settings/SettingsPanel";
+import { recordAuditEvent } from "../lib/audit-log";
 import { listenOruneShortcut } from "../lib/tauri";
 
 export function App() {
@@ -12,7 +13,8 @@ export function App() {
     let disposeShortcutListener: (() => void) | undefined;
     let isDisposed = false;
 
-    listenOruneShortcut(() => {
+    listenOruneShortcut((payload) => {
+      recordAuditEvent(createShortcutAuditEvent(payload.shortcut));
       setShortcutSignal((signal) => signal + 1);
     }).then((unlisten) => {
       if (isDisposed) {
@@ -24,15 +26,12 @@ export function App() {
     });
 
     function handleLocalShortcut(event: KeyboardEvent) {
-      if (!(event.metaKey || event.ctrlKey) || !event.shiftKey) {
-        return;
-      }
-
-      if (event.code !== "Space") {
+      if (!isCommandPaletteShortcut(event)) {
         return;
       }
 
       event.preventDefault();
+      recordAuditEvent(createShortcutAuditEvent(formatLocalShortcut(event)));
       setShortcutSignal((signal) => signal + 1);
     }
 
@@ -58,4 +57,28 @@ export function App() {
       </aside>
     </main>
   );
+}
+
+export type ShortcutLikeEvent = Pick<
+  KeyboardEvent,
+  "code" | "ctrlKey" | "metaKey" | "shiftKey"
+>;
+
+export function isCommandPaletteShortcut(event: ShortcutLikeEvent) {
+  return (
+    (event.metaKey || event.ctrlKey) && event.shiftKey && event.code === "Space"
+  );
+}
+
+export function createShortcutAuditEvent(shortcut: string) {
+  return {
+    name: "shortcut.open" as const,
+    status: "opened" as const,
+    detail: shortcut,
+  };
+}
+
+function formatLocalShortcut(event: ShortcutLikeEvent) {
+  const primary = event.metaKey ? "Command" : "Control";
+  return `${primary}+Shift+Space`;
 }
