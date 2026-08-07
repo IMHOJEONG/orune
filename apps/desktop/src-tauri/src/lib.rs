@@ -5,6 +5,7 @@ pub mod context;
 pub mod harness;
 pub mod os;
 pub mod policy;
+pub mod runtime;
 pub mod shortcuts;
 pub mod storage;
 
@@ -19,7 +20,8 @@ pub fn run() {
             commands::capture_context,
             commands::preview_command,
             commands::approve_command_preview,
-            commands::execute_command
+            commands::execute_command,
+            commands::run_command_execution
         ])
         .run(tauri::generate_context!())
         .expect("failed to run Orune desktop app");

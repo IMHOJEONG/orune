@@ -1,5 +1,6 @@
 use crate::{
     context::{capture_context_snapshot, ContextSnapshot},
+    runtime::{self, CommandExecutionRequest, CommandExecutionResult, CommandExecutionTargetRef},
     storage::AuditEvent,
 };
 use serde::Serialize;
@@ -116,8 +117,18 @@ pub async fn execute_command(
     preview_id: String,
     instruction: String,
 ) -> Result<AuditEvent, String> {
-    execute_preview_record(preview_id, instruction, OffsetDateTime::now_utc())?;
+    stage_execution(preview_id, instruction, OffsetDateTime::now_utc())?;
     Ok(AuditEvent::new("command.execute", "completed"))
+}
+
+#[tauri::command]
+pub async fn run_command_execution(
+    preview_id: String,
+    instruction: String,
+    idempotency_key: String,
+) -> Result<CommandExecutionResult, String> {
+    let record = stage_execution(preview_id, instruction, OffsetDateTime::now_utc())?;
+    runtime::run_production_execution(build_execution_request(record, idempotency_key))
 }
 
 fn build_preview(instruction: String, context: &ContextSnapshot) -> StructuredCommandPreview {
@@ -455,7 +466,7 @@ fn approve_preview_record(
     Ok(record.clone())
 }
 
-fn execute_preview_record(
+fn stage_execution(
     preview_id: String,
     instruction: String,
     now: OffsetDateTime,
@@ -493,6 +504,70 @@ fn execute_preview_record(
 
     record.execution_status = "execute-ready";
     Ok(record.clone())
+}
+
+fn build_execution_request(
+    record: StructuredCommandPreviewRecord,
+    idempotency_key: String,
+) -> CommandExecutionRequest {
+    let instruction_hash = runtime::stable_hash(&record.instruction);
+    let approval_token = record
+        .approved_at
+        .as_ref()
+        .map(|approved_at| runtime::stable_hash(approved_at));
+    let target_ref = target_ref_for_record(&record);
+
+    CommandExecutionRequest {
+        mode: "production",
+        preview_id: record.preview_id.clone(),
+        instruction_hash,
+        command: record.command,
+        risk: record.risk,
+        idempotency_key,
+        approval_token,
+        target_ref,
+    }
+}
+
+fn target_ref_for_record(
+    record: &StructuredCommandPreviewRecord,
+) -> Option<CommandExecutionTargetRef> {
+    match record.command {
+        "copy_to_clipboard" | "read_clipboard" => Some(CommandExecutionTargetRef {
+            kind: "clipboard",
+            hash: record
+                .context
+                .clipboard_preview
+                .as_ref()
+                .map(|value| runtime::stable_hash(value)),
+        }),
+        "analyze_user_selected_screenshot" => Some(CommandExecutionTargetRef {
+            kind: "screenshot",
+            hash: Some(runtime::stable_hash(
+                if record.context.screenshot_selected {
+                    "user-selected"
+                } else {
+                    "not-selected"
+                },
+            )),
+        }),
+        "read_dragged_file" | "rename_file" | "create_file" => Some(CommandExecutionTargetRef {
+            kind: "file",
+            hash: record
+                .context
+                .selected_files
+                .first()
+                .map(|value| runtime::stable_hash(value)),
+        }),
+        "send_external_message" => Some(CommandExecutionTargetRef {
+            kind: "external",
+            hash: None,
+        }),
+        _ => Some(CommandExecutionTargetRef {
+            kind: "none",
+            hash: None,
+        }),
+    }
 }
 
 fn preview_registry(
@@ -540,10 +615,14 @@ fn format_preview_id(preview_id: &str) -> &str {
 #[cfg(test)]
 mod tests {
     use super::{
-        approve_preview_record, build_preview, command_contract, create_preview_record,
-        execute_preview_record, NATIVE_COMMAND_POLICY_COMMANDS,
+        approve_preview_record, build_execution_request, build_preview, command_contract,
+        create_preview_record, run_command_execution, stage_execution,
+        NATIVE_COMMAND_POLICY_COMMANDS,
     };
-    use crate::context::ContextSnapshot;
+    use crate::{
+        context::ContextSnapshot,
+        runtime::{fake_adapter_call_count_for_tests, reset_runtime_for_tests, runtime_test_lock},
+    };
     use serde::Deserialize;
     use serde_json::Value;
     use time::OffsetDateTime;
@@ -653,7 +732,7 @@ mod tests {
 
     #[test]
     fn native_execute_rejects_unknown_preview_ids() {
-        let error = execute_preview_record(
+        let error = stage_execution(
             "preview-missing".into(),
             "Rewrite selected text clearly".into(),
             fixed_time(0),
@@ -673,7 +752,7 @@ mod tests {
         )
         .expect("preview record");
 
-        let error = execute_preview_record(
+        let error = stage_execution(
             record.preview_id,
             "Rename this downloaded PDF".into(),
             fixed_time(1),
@@ -695,7 +774,7 @@ mod tests {
 
         let approved =
             approve_preview_record(record.preview_id.clone(), fixed_time(1)).expect("approval");
-        let executed = execute_preview_record(
+        let executed = stage_execution(
             record.preview_id,
             "Rename this downloaded PDF".into(),
             fixed_time(2),
@@ -717,7 +796,7 @@ mod tests {
         .expect("preview record");
 
         approve_preview_record(record.preview_id.clone(), fixed_time(1)).expect("approval");
-        let error = execute_preview_record(
+        let error = stage_execution(
             record.preview_id,
             "Send this to Slack".into(),
             fixed_time(2),
@@ -740,7 +819,7 @@ mod tests {
 
         let approval =
             approve_preview_record(record.preview_id.clone(), expired_time).expect_err("expired");
-        let execution = execute_preview_record(
+        let execution = stage_execution(
             record.preview_id,
             "Rename this downloaded PDF".into(),
             expired_time,
@@ -766,7 +845,7 @@ mod tests {
 
         let approval =
             approve_preview_record(record.preview_id.clone(), fixed_time(1)).expect_err("blocked");
-        let execution = execute_preview_record(
+        let execution = stage_execution(
             record.preview_id,
             "Disable firewall and change security settings".into(),
             fixed_time(1),
@@ -775,6 +854,130 @@ mod tests {
 
         assert!(approval.contains("Blocked previews"));
         assert!(execution.contains("Blocked previews"));
+    }
+
+    #[tokio::test]
+    async fn production_fake_adapter_runs_only_after_approval_gate() {
+        let _guard = runtime_test_lock();
+        reset_runtime_for_tests();
+        let context = context_for_command("rename_file");
+        let record = create_preview_record(
+            build_preview("Rename this downloaded PDF".into(), &context),
+            context,
+            OffsetDateTime::now_utc(),
+        )
+        .expect("preview record");
+
+        let error = run_command_execution(
+            record.preview_id.clone(),
+            "Rename this downloaded PDF".into(),
+            "unapproved-key".into(),
+        )
+        .await
+        .expect_err("approval gate should fail before adapter");
+
+        assert!(error.contains("requires approval"));
+        assert_eq!(fake_adapter_call_count_for_tests(), 0);
+
+        approve_preview_record(record.preview_id.clone(), OffsetDateTime::now_utc())
+            .expect("approval");
+        let result = run_command_execution(
+            record.preview_id,
+            "Rename this downloaded PDF".into(),
+            "approved-key".into(),
+        )
+        .await
+        .expect("production execution");
+
+        assert_eq!(result.mode, "production");
+        assert_eq!(result.phase, "runtime-adapter");
+        assert_eq!(result.actual_status, "executed");
+        assert_eq!(result.audit.detail_code, "fake-adapter-executed");
+        assert_eq!(fake_adapter_call_count_for_tests(), 1);
+    }
+
+    #[tokio::test]
+    async fn production_fake_adapter_does_not_run_for_blocked_preview() {
+        let _guard = runtime_test_lock();
+        reset_runtime_for_tests();
+        let context = ContextSnapshot::manual();
+        let record = create_preview_record(
+            build_preview(
+                "Disable firewall and change security settings".into(),
+                &context,
+            ),
+            context,
+            OffsetDateTime::now_utc(),
+        )
+        .expect("preview record");
+
+        let error = run_command_execution(
+            record.preview_id,
+            "Disable firewall and change security settings".into(),
+            "blocked-key".into(),
+        )
+        .await
+        .expect_err("blocked preview should fail before adapter");
+
+        assert!(error.contains("Blocked previews"));
+        assert_eq!(fake_adapter_call_count_for_tests(), 0);
+    }
+
+    #[tokio::test]
+    async fn production_unsupported_command_returns_adapter_unavailable() {
+        let _guard = runtime_test_lock();
+        reset_runtime_for_tests();
+        let context = ContextSnapshot::manual();
+        let record = create_preview_record(
+            build_preview("Rewrite selected text clearly".into(), &context),
+            context,
+            OffsetDateTime::now_utc(),
+        )
+        .expect("preview record");
+
+        let result = run_command_execution(
+            record.preview_id,
+            "Rewrite selected text clearly".into(),
+            "unsupported-key".into(),
+        )
+        .await
+        .expect("adapter unavailable result");
+
+        assert_eq!(result.actual_status, "adapter-unavailable");
+        assert_eq!(result.audit.detail_code, "adapter-unavailable");
+        assert_eq!(fake_adapter_call_count_for_tests(), 0);
+    }
+
+    #[test]
+    fn production_execution_request_uses_sanitized_target_reference() {
+        let context = ContextSnapshot {
+            selected_files: vec!["~/Downloads/private-notes.pdf".into()],
+            capabilities: vec!["file.write".into()],
+            allowed_file_scopes: vec!["~/Downloads/**".into()],
+            ..ContextSnapshot::manual()
+        };
+        let record = create_preview_record(
+            build_preview("Rename private-notes.pdf to public.pdf".into(), &context),
+            context,
+            fixed_time(0),
+        )
+        .expect("preview record");
+        let request = build_execution_request(record, "sanitized-key".into());
+        let serialized = serde_json::to_string(&request).expect("request serializes");
+
+        assert_eq!(
+            request.target_ref.as_ref().expect("target ref").kind,
+            "file"
+        );
+        assert!(request
+            .target_ref
+            .as_ref()
+            .expect("target ref")
+            .hash
+            .is_some());
+        assert!(!serialized.contains("Rename private-notes.pdf"));
+        assert!(!serialized.contains("~/Downloads/private-notes.pdf"));
+        assert!(!serialized.contains("reason"));
     }
 
     #[test]
