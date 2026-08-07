@@ -1,5 +1,6 @@
 import {
   capabilityNames,
+  commandRequiredCapabilities,
   type CapabilityName,
   type CommandContextSnapshot,
 } from "@orune/shared";
@@ -101,29 +102,7 @@ export function getCapabilityRows(
 export function getRequiredCapabilities(
   preview?: DesktopCommandPreview | null,
 ): CapabilityName[] {
-  if (!preview) {
-    return [];
-  }
-
-  switch (preview.command) {
-    case "read_clipboard":
-      return ["clipboard.read"];
-    case "copy_to_clipboard":
-      return ["clipboard.write"];
-    case "read_dragged_file":
-      return ["file.read"];
-    case "rename_file":
-    case "create_file":
-      return ["file.write"];
-    case "analyze_user_selected_screenshot":
-      return ["screen.capture.user-selected"];
-    case "send_notification":
-      return ["notification.send"];
-    case "send_external_message":
-      return ["external.write"];
-    default:
-      return [];
-  }
+  return preview ? [...commandRequiredCapabilities[preview.command]] : [];
 }
 
 function getCapabilityState(

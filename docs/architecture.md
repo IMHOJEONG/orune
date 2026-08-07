@@ -166,9 +166,17 @@ Tauri `preview_command`도 desktop UI가 소비하는 structured `CommandPreview
 
 현재 command/risk 정책의 기준 구현은 TypeScript `@orune/command-preview`입니다. Rust native adapter는 같은 동작을 mirror로 유지하되, 대표 정책 케이스는 [packages/shared/src/fixtures/command-preview-cases.json](../packages/shared/src/fixtures/command-preview-cases.json)에 둡니다. TypeScript command-preview 테스트, harness scenarios, Rust native parity 테스트가 이 shared fixture를 함께 읽어 command/risk/approval drift를 조기에 잡습니다.
 
-generated schema 또는 generated policy contract는 다음 단계 후보입니다. 첫 unification은 shared fixture parity를 기준으로 하고, policy source 자체는 아직 TypeScript에 둡니다.
+Shared policy contract는 [packages/shared/src/contracts.ts](../packages/shared/src/contracts.ts)에 둡니다.
 
-Contract schema는 [packages/shared/src/generated/command-preview.schema.json](../packages/shared/src/generated/command-preview.schema.json)에서 생성물로 관리합니다. 생성기는 shared literal contract constants를 읽어 schema enum과 object shape을 만들고, `bun run --cwd packages/shared schema:check`가 생성물 drift를 차단합니다. Root `bun run check`는 shared schema check와 fixture validation을 먼저 실행합니다.
+- `commandTypes`: UI, planner, policy가 다루는 command enum
+- `riskLevels`: preview risk enum
+- `capabilityNames`: context가 명시적으로 붙일 수 있는 capability enum
+- `commandPolicyContracts`: command별 `risk`, `requiredCapabilities`, 기본 `requiresApproval`
+- `commandRiskLevels`, `commandRequiredCapabilities`: policy/UI 소비를 위한 derived map
+
+`@orune/command-preview`는 `getCommandPolicyContract(command)`로 risk와 기본 approval requirement를 읽고, `commandRequiredCapabilities`로 missing capability를 계산합니다. 단, 이 shared contract는 최소 capability requirement만 표현합니다. file command의 `allowedFileScopes`, path traversal/same-prefix 방어, screenshot의 `screenshotSelected` 같은 조건은 여전히 Policy Engine의 별도 검증입니다.
+
+Contract schema는 [packages/shared/src/generated/command-preview.schema.json](../packages/shared/src/generated/command-preview.schema.json)에서 생성물로 관리합니다. 생성기는 shared literal contract constants를 읽어 schema enum, object shape, `CommandPolicyContract`, `CommandRiskContract`, `CommandCapabilityContract`를 만들고, `bun run --cwd packages/shared schema:check`가 생성물 drift를 차단합니다. Root `bun run check`는 shared schema check와 fixture validation을 먼저 실행합니다.
 
 ### Native Context Capture
 
@@ -207,7 +215,7 @@ Desktop History/Audit panel은 현재 session-local in-memory audit log를 구�
 
 Shortcut entry도 같은 audit boundary를 따릅니다. Global/local shortcut은 Command Palette를 열고 focus한 뒤 `shortcut.open` metadata만 남깁니다. 이 이벤트는 capability를 만들거나 clipboard, file, selected text, screenshot context를 자동 attach하지 않습니다. Context snapshot은 이후 사용자가 `Selection`, `Clipboard`, dropped file, `Screenshot` 같은 명시 액션을 수행할 때만 생성됩니다.
 
-Desktop PermissionPanel은 최신 `CommandPreviewRecord`와 사용자가 명시적으로 붙인 `ContextSnapshot` capability를 표시 전용으로 구독합니다. capability 목록의 source of truth는 `@orune/shared` capability contract이고, command type은 어떤 capability가 필요한지 해석하는 데만 사용합니다. Panel은 `Attached`, `Missing`, `Approval`, `Blocked` 같은 상태를 보여주지만 capability를 켜거나 context를 자동 capture하지 않습니다. `Missing`은 policy가 요구하지만 현재 context에 없는 capability이고, `Approval`은 capability가 붙어 있어도 preview registry approval gate가 남아 있다는 뜻입니다.
+Desktop PermissionPanel은 최신 `CommandPreviewRecord`와 사용자가 명시적으로 붙인 `ContextSnapshot` capability를 표시 전용으로 구독합니다. capability 목록의 source of truth는 `@orune/shared` capability contract이고, required capability는 `commandRequiredCapabilities`에서 가져옵니다. Panel은 `Attached`, `Missing`, `Approval`, `Blocked` 같은 상태를 보여주지만 capability를 켜거나 context를 자동 capture하지 않습니다. `Missing`은 policy가 요구하지만 현재 context에 없는 capability이고, `Approval`은 capability가 붙어 있어도 preview registry approval gate가 남아 있다는 뜻입니다.
 
 ### Policy Engine
 

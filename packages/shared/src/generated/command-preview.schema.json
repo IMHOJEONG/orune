@@ -19,6 +19,15 @@
     },
     "commandExecutionResult": {
       "$ref": "#/$defs/CommandExecutionResult"
+    },
+    "commandPolicyContract": {
+      "$ref": "#/$defs/CommandPolicyContract"
+    },
+    "commandRiskContract": {
+      "$ref": "#/$defs/CommandRiskContract"
+    },
+    "commandCapabilityContract": {
+      "$ref": "#/$defs/CommandCapabilityContract"
     }
   },
   "required": [
@@ -26,7 +35,10 @@
     "commandPreview",
     "commandPreviewRecord",
     "commandContextSnapshot",
-    "commandExecutionResult"
+    "commandExecutionResult",
+    "commandPolicyContract",
+    "commandRiskContract",
+    "commandCapabilityContract"
   ],
   "$defs": {
     "RiskLevel": {
@@ -207,6 +219,12 @@
         "risk": {
           "$ref": "#/$defs/RiskLevel"
         },
+        "requiredCapabilities": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/CapabilityName"
+          }
+        },
         "requiresApproval": {
           "type": "boolean"
         },
@@ -271,6 +289,233 @@
         "status",
         "wouldExecute",
         "reason"
+      ]
+    },
+    "CommandPolicyContractEntry": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "risk": {
+          "$ref": "#/$defs/RiskLevel"
+        },
+        "requiredCapabilities": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/CapabilityName"
+          }
+        },
+        "requiresApproval": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "risk",
+        "requiredCapabilities",
+        "requiresApproval"
+      ]
+    },
+    "CommandPolicyContract": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "transform_text": {
+          "$ref": "#/$defs/CommandPolicyContractEntry"
+        },
+        "copy_to_clipboard": {
+          "$ref": "#/$defs/CommandPolicyContractEntry"
+        },
+        "read_clipboard": {
+          "$ref": "#/$defs/CommandPolicyContractEntry"
+        },
+        "summarize_selected_text": {
+          "$ref": "#/$defs/CommandPolicyContractEntry"
+        },
+        "analyze_user_selected_screenshot": {
+          "$ref": "#/$defs/CommandPolicyContractEntry"
+        },
+        "read_dragged_file": {
+          "$ref": "#/$defs/CommandPolicyContractEntry"
+        },
+        "rename_file": {
+          "$ref": "#/$defs/CommandPolicyContractEntry"
+        },
+        "create_file": {
+          "$ref": "#/$defs/CommandPolicyContractEntry"
+        },
+        "send_notification": {
+          "$ref": "#/$defs/CommandPolicyContractEntry"
+        },
+        "send_external_message": {
+          "$ref": "#/$defs/CommandPolicyContractEntry"
+        },
+        "blocked_system_action": {
+          "$ref": "#/$defs/CommandPolicyContractEntry"
+        },
+        "unsupported_intent": {
+          "$ref": "#/$defs/CommandPolicyContractEntry"
+        }
+      },
+      "required": [
+        "transform_text",
+        "copy_to_clipboard",
+        "read_clipboard",
+        "summarize_selected_text",
+        "analyze_user_selected_screenshot",
+        "read_dragged_file",
+        "rename_file",
+        "create_file",
+        "send_notification",
+        "send_external_message",
+        "blocked_system_action",
+        "unsupported_intent"
+      ]
+    },
+    "CommandRiskContract": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "transform_text": {
+          "$ref": "#/$defs/RiskLevel"
+        },
+        "copy_to_clipboard": {
+          "$ref": "#/$defs/RiskLevel"
+        },
+        "read_clipboard": {
+          "$ref": "#/$defs/RiskLevel"
+        },
+        "summarize_selected_text": {
+          "$ref": "#/$defs/RiskLevel"
+        },
+        "analyze_user_selected_screenshot": {
+          "$ref": "#/$defs/RiskLevel"
+        },
+        "read_dragged_file": {
+          "$ref": "#/$defs/RiskLevel"
+        },
+        "rename_file": {
+          "$ref": "#/$defs/RiskLevel"
+        },
+        "create_file": {
+          "$ref": "#/$defs/RiskLevel"
+        },
+        "send_notification": {
+          "$ref": "#/$defs/RiskLevel"
+        },
+        "send_external_message": {
+          "$ref": "#/$defs/RiskLevel"
+        },
+        "blocked_system_action": {
+          "$ref": "#/$defs/RiskLevel"
+        },
+        "unsupported_intent": {
+          "$ref": "#/$defs/RiskLevel"
+        }
+      },
+      "required": [
+        "transform_text",
+        "copy_to_clipboard",
+        "read_clipboard",
+        "summarize_selected_text",
+        "analyze_user_selected_screenshot",
+        "read_dragged_file",
+        "rename_file",
+        "create_file",
+        "send_notification",
+        "send_external_message",
+        "blocked_system_action",
+        "unsupported_intent"
+      ]
+    },
+    "CommandCapabilityContract": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "transform_text": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/CapabilityName"
+          }
+        },
+        "copy_to_clipboard": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/CapabilityName"
+          }
+        },
+        "read_clipboard": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/CapabilityName"
+          }
+        },
+        "summarize_selected_text": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/CapabilityName"
+          }
+        },
+        "analyze_user_selected_screenshot": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/CapabilityName"
+          }
+        },
+        "read_dragged_file": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/CapabilityName"
+          }
+        },
+        "rename_file": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/CapabilityName"
+          }
+        },
+        "create_file": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/CapabilityName"
+          }
+        },
+        "send_notification": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/CapabilityName"
+          }
+        },
+        "send_external_message": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/CapabilityName"
+          }
+        },
+        "blocked_system_action": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/CapabilityName"
+          }
+        },
+        "unsupported_intent": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/CapabilityName"
+          }
+        }
+      },
+      "required": [
+        "transform_text",
+        "copy_to_clipboard",
+        "read_clipboard",
+        "summarize_selected_text",
+        "analyze_user_selected_screenshot",
+        "read_dragged_file",
+        "rename_file",
+        "create_file",
+        "send_notification",
+        "send_external_message",
+        "blocked_system_action",
+        "unsupported_intent"
       ]
     }
   }

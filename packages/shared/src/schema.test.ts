@@ -1,8 +1,11 @@
 import { describe, expect, test } from "bun:test";
 import {
   capabilityNames,
+  commandPolicyContracts,
+  commandRequiredCapabilities,
   commandPreviewFixtures,
   commandPreviewSchema,
+  commandRiskLevels,
   commandTypes,
   riskLevels,
 } from ".";
@@ -14,6 +17,41 @@ describe("command preview generated schema", () => {
     expect(commandPreviewSchema.$defs.CapabilityName.enum).toEqual(
       capabilityNames,
     );
+    expect(
+      Object.keys(
+        commandPreviewSchema.$defs.CommandPolicyContract.properties ?? {},
+      ),
+    ).toEqual(commandTypes);
+    expect(
+      Object.keys(
+        commandPreviewSchema.$defs.CommandRiskContract.properties ?? {},
+      ),
+    ).toEqual(commandTypes);
+    expect(
+      Object.keys(
+        commandPreviewSchema.$defs.CommandCapabilityContract.properties ?? {},
+      ),
+    ).toEqual(commandTypes);
+  });
+
+  test("keeps command policy maps aligned with public enums", () => {
+    expect(Object.keys(commandPolicyContracts)).toEqual(commandTypes);
+    expect(Object.keys(commandRiskLevels)).toEqual(commandTypes);
+    expect(Object.keys(commandRequiredCapabilities)).toEqual(commandTypes);
+
+    for (const command of commandTypes) {
+      expect(commandPolicyContracts[command].risk).toBe(
+        commandRiskLevels[command],
+      );
+      expect(commandPolicyContracts[command].requiredCapabilities).toEqual(
+        commandRequiredCapabilities[command],
+      );
+      expect(riskLevels).toContain(commandRiskLevels[command]);
+
+      for (const capability of commandRequiredCapabilities[command]) {
+        expect(capabilityNames).toContain(capability);
+      }
+    }
   });
 
   test("validates shared command preview fixtures", () => {

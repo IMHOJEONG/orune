@@ -3,7 +3,10 @@ import { dirname, resolve } from "node:path";
 import {
   capabilityNames,
   commandExecutionStatuses,
+  commandPolicyContracts,
   commandPreviewExecutionStatuses,
+  commandRequiredCapabilities,
+  commandRiskLevels,
   commandTypes,
   riskLevels,
 } from "../src/contracts";
@@ -25,6 +28,9 @@ const schema = {
     commandPreviewRecord: { $ref: "#/$defs/CommandPreviewRecord" },
     commandContextSnapshot: { $ref: "#/$defs/CommandContextSnapshot" },
     commandExecutionResult: { $ref: "#/$defs/CommandExecutionResult" },
+    commandPolicyContract: { $ref: "#/$defs/CommandPolicyContract" },
+    commandRiskContract: { $ref: "#/$defs/CommandRiskContract" },
+    commandCapabilityContract: { $ref: "#/$defs/CommandCapabilityContract" },
   },
   required: [
     "commandPreviewFixture",
@@ -32,6 +38,9 @@ const schema = {
     "commandPreviewRecord",
     "commandContextSnapshot",
     "commandExecutionResult",
+    "commandPolicyContract",
+    "commandRiskContract",
+    "commandCapabilityContract",
   ],
   $defs: {
     RiskLevel: enumSchema(riskLevels),
@@ -84,6 +93,7 @@ const schema = {
       {
         command: { $ref: "#/$defs/CommandType" },
         risk: { $ref: "#/$defs/RiskLevel" },
+        requiredCapabilities: arraySchema({ $ref: "#/$defs/CapabilityName" }),
         requiresApproval: booleanSchema(),
         allowed: booleanSchema(),
       },
@@ -107,6 +117,41 @@ const schema = {
         reason: stringSchema(),
       },
       ["mode", "command", "status", "wouldExecute", "reason"],
+    ),
+    CommandPolicyContractEntry: objectSchema(
+      {
+        risk: { $ref: "#/$defs/RiskLevel" },
+        requiredCapabilities: arraySchema({ $ref: "#/$defs/CapabilityName" }),
+        requiresApproval: booleanSchema(),
+      },
+      ["risk", "requiredCapabilities", "requiresApproval"],
+    ),
+    CommandPolicyContract: objectSchema(
+      Object.fromEntries(
+        Object.keys(commandPolicyContracts).map((command) => [
+          command,
+          { $ref: "#/$defs/CommandPolicyContractEntry" },
+        ]),
+      ),
+      commandTypes,
+    ),
+    CommandRiskContract: objectSchema(
+      Object.fromEntries(
+        Object.keys(commandRiskLevels).map((command) => [
+          command,
+          { $ref: "#/$defs/RiskLevel" },
+        ]),
+      ),
+      commandTypes,
+    ),
+    CommandCapabilityContract: objectSchema(
+      Object.fromEntries(
+        Object.keys(commandRequiredCapabilities).map((command) => [
+          command,
+          arraySchema({ $ref: "#/$defs/CapabilityName" }),
+        ]),
+      ),
+      commandTypes,
     ),
   },
 };

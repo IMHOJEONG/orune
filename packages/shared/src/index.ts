@@ -2,17 +2,28 @@ import commandPreviewCasesData from "./fixtures/command-preview-cases.json";
 import commandPreviewSchemaData from "./generated/command-preview.schema.json";
 import {
   capabilityNames,
+  commandPolicyContractEntries,
+  commandPolicyContracts,
   commandExecutionStatuses,
   commandPreviewExecutionStatuses,
+  commandRequiredCapabilities,
+  commandRiskLevels,
   commandTypes,
+  getCommandPolicyContract,
   riskLevels,
 } from "./contracts";
 export {
   capabilityNames,
+  commandPolicyContractEntries,
+  commandPolicyContracts,
   commandExecutionStatuses,
   commandPreviewExecutionStatuses,
+  commandRequiredCapabilities,
+  commandRiskLevels,
   commandTypes,
+  getCommandPolicyContract,
   riskLevels,
+  type CommandPolicyContract,
 } from "./contracts";
 
 export type RiskLevel = (typeof riskLevels)[number];
@@ -53,6 +64,7 @@ export type CommandContextSnapshot = {
 export type CommandPreviewFixtureExpected = {
   command: CommandType;
   risk: RiskLevel;
+  requiredCapabilities?: CapabilityName[];
   requiresApproval: boolean;
   allowed: boolean;
 };
@@ -68,6 +80,8 @@ export const commandPreviewFixtures =
   commandPreviewCasesData as CommandPreviewFixture[];
 
 export const commandPreviewSchema = commandPreviewSchemaData;
+
+export const commandPolicyContractList = commandPolicyContractEntries;
 
 export type CommandExecutionStatus = (typeof commandExecutionStatuses)[number];
 

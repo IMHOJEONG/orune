@@ -1,34 +1,22 @@
 import type { AgentTrace } from "@orune/agents";
-import type { CommandPreview, RiskLevel } from "@orune/shared";
+import {
+  commandRequiredCapabilities,
+  getCommandPolicyContract,
+  type CapabilityName,
+  type CommandPreview,
+  type RiskLevel,
+} from "@orune/shared";
 import type { CommandProposal, PolicyResult } from "./types";
-
-const riskByCommand: Record<CommandProposal["command"], RiskLevel> = {
-  transform_text: "read-free",
-  copy_to_clipboard: "clipboard-write",
-  read_clipboard: "clipboard-read",
-  summarize_selected_text: "read-free",
-  analyze_user_selected_screenshot: "file-read",
-  read_dragged_file: "file-read",
-  rename_file: "file-write",
-  create_file: "file-write",
-  send_notification: "read-free",
-  send_external_message: "external-write",
-  blocked_system_action: "blocked",
-  unsupported_intent: "blocked",
-};
 
 export function reviewPolicy(
   proposal: CommandProposal,
   sequence = 0,
 ): PolicyResult {
-  const risk = riskByCommand[proposal.command];
+  const contract = getCommandPolicyContract(proposal.command);
+  const risk = contract.risk;
   const policyFailure = getPolicyFailure(proposal, risk);
   const allowed = risk !== "blocked" && !policyFailure;
-  const requiresApproval =
-    risk === "file-write" ||
-    risk === "external-write" ||
-    risk === "blocked" ||
-    Boolean(policyFailure);
+  const requiresApproval = contract.requiresApproval || Boolean(policyFailure);
   const preview: CommandPreview = {
     instruction: proposal.instruction,
     command: proposal.command,
@@ -57,7 +45,10 @@ function createPolicyTrace(
   sequence: number,
 ): AgentTrace {
   return {
-    id: sequence > 0 ? `trace-${sequence}-policy-reviewer` : "trace-policy-reviewer",
+    id:
+      sequence > 0
+        ? `trace-${sequence}-policy-reviewer`
+        : "trace-policy-reviewer",
     sequence,
     role: "policy-reviewer",
     action: "policy.review",
@@ -97,49 +88,26 @@ function getPolicyFailure(proposal: CommandProposal, risk: RiskLevel) {
     return undefined;
   }
 
-  if (proposal.command === "read_clipboard") {
-    return hasCapability(context, "clipboard.read")
-      ? undefined
-      : "missing clipboard.read capability";
-  }
-
-  if (proposal.command === "copy_to_clipboard") {
-    return hasCapability(context, "clipboard.write")
-      ? undefined
-      : "missing clipboard.write capability";
-  }
-
   if (proposal.command === "analyze_user_selected_screenshot") {
     if (!context.screenshotSelected) {
       return "screenshot was not user-selected";
     }
 
-    return hasCapability(context, "screen.capture.user-selected")
-      ? undefined
-      : "missing screen.capture.user-selected capability";
+    return getMissingRequiredCapability(proposal);
   }
 
   if (proposal.command === "read_dragged_file") {
     return validateFileScope(proposal, "file.read");
   }
 
-  if (proposal.command === "rename_file" || proposal.command === "create_file") {
+  if (
+    proposal.command === "rename_file" ||
+    proposal.command === "create_file"
+  ) {
     return validateFileScope(proposal, "file.write");
   }
 
-  if (proposal.command === "send_notification") {
-    return hasCapability(context, "notification.send")
-      ? undefined
-      : "missing notification.send capability";
-  }
-
-  if (proposal.command === "send_external_message") {
-    return hasCapability(context, "external.write")
-      ? undefined
-      : "missing external.write capability";
-  }
-
-  return undefined;
+  return getMissingRequiredCapability(proposal);
 }
 
 function validateFileScope(
@@ -154,7 +122,9 @@ function validateFileScope(
     return "missing file target";
   }
 
-  if (!isPathAllowed(proposal.target, proposal.context.allowedFileScopes ?? [])) {
+  if (
+    !isPathAllowed(proposal.target, proposal.context.allowedFileScopes ?? [])
+  ) {
     return `target ${proposal.target} is outside allowed file scopes`;
   }
 
@@ -163,9 +133,19 @@ function validateFileScope(
 
 function hasCapability(
   context: CommandProposal["context"],
-  capability: NonNullable<CommandProposal["context"]["capabilities"]>[number],
+  capability: CapabilityName,
 ) {
   return context.capabilities?.includes(capability) ?? false;
+}
+
+function getMissingRequiredCapability(proposal: CommandProposal) {
+  const missingCapability = commandRequiredCapabilities[proposal.command].find(
+    (capability) => !hasCapability(proposal.context, capability),
+  );
+
+  return missingCapability
+    ? `missing ${missingCapability} capability`
+    : undefined;
 }
 
 function isPathAllowed(path: string, scopes: string[]) {

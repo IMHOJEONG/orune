@@ -80,6 +80,24 @@ type Capability =
 | 4     | 메시지 전송, 삭제, 결제            | 항상 승인        |
 | 5     | 관리자 권한, 보안 설정 변경        | 기본 차단        |
 
+## Policy Contract
+
+Preview policy의 공통 contract는 `@orune/shared`에 둡니다.
+
+- `commandTypes`: planner와 UI가 다루는 command 이름
+- `commandPolicyContracts`: command별 risk, required capability, 기본 approval requirement
+- `commandRiskLevels`, `commandRequiredCapabilities`: policy/UI가 읽는 derived map
+- `capabilityNames`: context snapshot에 붙을 수 있는 capability token 목록
+
+Policy Engine은 `getCommandPolicyContract(command)`를 읽어 risk와 기본 approval requirement를 먼저 판정합니다. 그 다음 `commandRequiredCapabilities`와 command별 추가 조건을 검증합니다.
+
+- file read/write는 `file.read` 또는 `file.write` capability만으로 충분하지 않고, target path가 `allowedFileScopes` 안에 있어야 합니다.
+- screenshot 분석은 `screen.capture.user-selected` capability만으로 충분하지 않고, `screenshotSelected`가 true여야 합니다.
+- blocked command는 capability가 있어도 허용되지 않습니다.
+- file-write/external-write는 capability가 붙어 있어도 approval gate를 통과해야 합니다.
+
+따라서 capability contract는 권한 발급 목록이 아니라 policy가 요구사항을 설명하고 검증하기 위한 최소 vocabulary입니다.
+
 ## Context Policy
 
 Orune은 지속 관찰이 아니라 Just-in-time Context를 기본으로 합니다.
@@ -163,7 +181,7 @@ Shortcut entry는 `shortcut.open` metadata만 기록합니다. Shortcut은 Comma
 
 ## Capability Display
 
-Desktop PermissionPanel은 현재 context와 preview를 읽는 표시 전용 UI입니다. shared capability contract, 명시적으로 attach된 context capability, 최신 command preview를 기준으로 필요한 capability, attached/missing 상태, approval-required 상태를 보여줍니다.
+Desktop PermissionPanel은 현재 context와 preview를 읽는 표시 전용 UI입니다. shared `commandRequiredCapabilities`, 명시적으로 attach된 context capability, 최신 command preview를 기준으로 필요한 capability, attached/missing 상태, approval-required 상태를 보여줍니다.
 
 이 panel은 capability를 발급하거나 context를 capture하지 않습니다. Clipboard, file reference, selected text, screenshot reference는 Command Palette의 명시 액션으로만 붙고, approval과 execution은 preview registry gate를 통과해야 합니다.
 
