@@ -53,6 +53,7 @@
 
 .command-actions {
   display: flex;
+  gap: 8px;
   justify-content: flex-end;
   padding: 12px;
   border-top: 1px solid #223235;
@@ -116,6 +117,11 @@
   color: #88a2a5;
   background: #172426;
   cursor: not-allowed;
+}
+
+.command-actions .utility-action {
+  color: #b8cfd1;
+  background: #172426;
 }
 
 .preview-panel {

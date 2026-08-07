@@ -179,7 +179,9 @@ Tauri `preview_command(instruction, context?)`는 이 context를 사용해 다�
 - user-selected screenshot 여부
 - notification/external write capability
 
-실제 macOS clipboard, selected text, dragged file, user-selected screenshot adapter는 이 contract 위에 별도 slice로 연결합니다.
+Desktop UI는 이 contract 위에서 사용자 액션 기반 context를 조금씩 붙입니다. 현재 dropped file은 file content를 읽지 않는 reference context로 연결되어 있고, clipboard는 `Clipboard` 버튼을 누른 경우에만 짧은 preview와 `clipboard.read` capability를 전달합니다. 이 clipboard preview context는 `clipboard.write`를 부여하지 않습니다.
+
+실제 macOS selected text, full clipboard OS adapter, user-selected screenshot adapter는 이 contract 위에 별도 slice로 연결합니다.
 
 ### Preview Registry
 

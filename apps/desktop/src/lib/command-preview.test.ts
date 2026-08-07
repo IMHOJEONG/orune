@@ -2,6 +2,27 @@ import { describe, expect, test } from "bun:test";
 import { requestCommandPreview } from "./command-preview";
 
 describe("desktop command preview adapter", () => {
+  test("blocks clipboard read without explicit clipboard preview context in browser fallback", async () => {
+    const preview = await requestCommandPreview("Summarize clipboard");
+
+    expect(preview.command).toBe("read_clipboard");
+    expect(preview.risk).toBe("clipboard-read");
+    expect(preview.allowed).toBe(false);
+    expect(preview.reason).toContain("missing clipboard.read capability");
+  });
+
+  test("allows clipboard read with explicit clipboard preview context in browser fallback", async () => {
+    const preview = await requestCommandPreview("Summarize clipboard", {
+      clipboardPreview: "Quarterly revenue notes",
+      capabilities: ["clipboard.read"],
+      captureNotes: ["User-triggered clipboard preview."],
+    });
+
+    expect(preview.command).toBe("read_clipboard");
+    expect(preview.risk).toBe("clipboard-read");
+    expect(preview.allowed).toBe(true);
+  });
+
   test("does not grant file-write from dropped file read context in browser fallback", async () => {
     const preview = await requestCommandPreview("Rename this dropped file", {
       selectedFiles: ["~/Downloads/report.pdf"],
@@ -14,5 +35,18 @@ describe("desktop command preview adapter", () => {
     expect(preview.risk).toBe("file-write");
     expect(preview.allowed).toBe(false);
     expect(preview.reason).toContain("missing file.write capability");
+  });
+
+  test("does not grant clipboard-write from clipboard preview context in browser fallback", async () => {
+    const preview = await requestCommandPreview("Copy result to clipboard", {
+      clipboardPreview: "Quarterly revenue notes",
+      capabilities: ["clipboard.read"],
+      captureNotes: ["User-triggered clipboard preview."],
+    });
+
+    expect(preview.command).toBe("copy_to_clipboard");
+    expect(preview.risk).toBe("clipboard-write");
+    expect(preview.allowed).toBe(false);
+    expect(preview.reason).toContain("missing clipboard.write capability");
   });
 });

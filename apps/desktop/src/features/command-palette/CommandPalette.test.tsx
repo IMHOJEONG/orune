@@ -1,7 +1,13 @@
 import { describe, expect, test } from "bun:test";
 import { renderToStaticMarkup } from "react-dom/server";
 import type { DesktopCommandPreview } from "../../lib/command-preview";
-import { createDroppedFileContext, PreviewActions } from "./CommandPalette";
+import {
+  createClipboardPreviewContext,
+  createCommandContext,
+  createDroppedFileContext,
+  PreviewActions,
+  readClipboardPreview,
+} from "./CommandPalette";
 
 describe("CommandPalette preview actions", () => {
   test("does not render approve or execute actions for blocked previews", () => {
@@ -114,6 +120,78 @@ describe("CommandPalette dropped file context", () => {
   });
 });
 
+describe("CommandPalette clipboard context", () => {
+  test("creates read-only context for user-triggered clipboard preview", () => {
+    const context = createClipboardPreviewContext("Quarterly revenue notes");
+
+    expect(context?.clipboardPreview).toBe("Quarterly revenue notes");
+    expect(context?.capabilities).toEqual(["clipboard.read"]);
+    expect(context?.captureNotes?.[0]).toContain(
+      "full clipboard content was not stored",
+    );
+  });
+
+  test("truncates clipboard preview context", () => {
+    const context = createClipboardPreviewContext("x".repeat(200));
+
+    expect(context?.clipboardPreview).toHaveLength(163);
+    expect(context?.clipboardPreview?.endsWith("...")).toBe(true);
+  });
+
+  test("does not create clipboard context from empty content", () => {
+    expect(createClipboardPreviewContext("   ")).toBeUndefined();
+  });
+
+  test("merges dropped file and clipboard contexts without write capabilities", () => {
+    const context = createCommandContext(
+      ["~/Downloads/report.pdf"],
+      "Quarterly revenue notes",
+    );
+
+    expect(context?.selectedFiles).toEqual(["~/Downloads/report.pdf"]);
+    expect(context?.clipboardPreview).toBe("Quarterly revenue notes");
+    expect(context?.capabilities).toEqual(["file.read", "clipboard.read"]);
+  });
+
+  test("reads clipboard preview only when explicitly invoked", async () => {
+    let calls = 0;
+    const restoreNavigator = mockNavigator({
+      clipboard: {
+        readText: async () => {
+          calls += 1;
+          return " Quarterly\nrevenue\t notes ";
+        },
+      },
+    });
+
+    try {
+      expect(calls).toBe(0);
+      await expect(readClipboardPreview()).resolves.toBe(
+        "Quarterly revenue notes",
+      );
+      expect(calls).toBe(1);
+    } finally {
+      restoreNavigator();
+    }
+  });
+
+  test("returns empty clipboard preview when read access fails", async () => {
+    const restoreNavigator = mockNavigator({
+      clipboard: {
+        readText: async () => {
+          throw new Error("permission denied");
+        },
+      },
+    });
+
+    try {
+      await expect(readClipboardPreview()).resolves.toBe("");
+    } finally {
+      restoreNavigator();
+    }
+  });
+});
+
 function renderPreviewActions(
   commandPreview: DesktopCommandPreview,
   isApproved = false,
@@ -141,5 +219,23 @@ function preview(patch: Partial<DesktopCommandPreview>): DesktopCommandPreview {
     expiresAt: "2026-08-07T00:05:00Z",
     executionStatus: "previewed",
     ...patch,
+  };
+}
+
+function mockNavigator(value: Partial<Navigator>) {
+  const descriptor = Object.getOwnPropertyDescriptor(globalThis, "navigator");
+
+  Object.defineProperty(globalThis, "navigator", {
+    configurable: true,
+    value,
+  });
+
+  return () => {
+    if (descriptor) {
+      Object.defineProperty(globalThis, "navigator", descriptor);
+      return;
+    }
+
+    delete (globalThis as Partial<typeof globalThis>).navigator;
   };
 }

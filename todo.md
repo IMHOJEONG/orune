@@ -84,7 +84,7 @@
 - [x] native preview policy에 context capability/scope/user-selection 검증 연결
 - [ ] native OS adapter 구현
   - [ ] selected text
-  - [ ] clipboard preview
+  - [x] clipboard preview UI
   - [x] dragged file reference UI
   - [ ] user-selected screenshot
 - [ ] Rust/TypeScript command-preview policy unification 방향 결정

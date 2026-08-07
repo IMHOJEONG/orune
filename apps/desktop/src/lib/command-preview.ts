@@ -183,10 +183,10 @@ function createBrowserCapabilities(
   contextOverride?: CommandContextSnapshot,
 ): PreviewContext["capabilities"] {
   const hasDroppedFileContext = Boolean(contextOverride?.selectedFiles?.length);
+  const hasClipboardPreviewContext = Boolean(contextOverride?.clipboardPreview);
 
   return [
-    "clipboard.read",
-    "clipboard.write",
+    ...(hasClipboardPreviewContext ? [] : (["clipboard.write"] as const)),
     "file.read",
     ...(hasDroppedFileContext ? [] : (["file.write"] as const)),
     "screen.capture.user-selected",

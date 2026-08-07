@@ -24,6 +24,7 @@ export function CommandPalette({ shortcutSignal }: CommandPaletteProps) {
   const [status, setStatus] = useState("Waiting for a Moment");
   const [preview, setPreview] = useState<DesktopCommandPreview | null>(null);
   const [droppedFiles, setDroppedFiles] = useState<string[]>([]);
+  const [clipboardPreview, setClipboardPreview] = useState<string | null>(null);
   const [isDragActive, setIsDragActive] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const instructionRef = useRef<HTMLTextAreaElement>(null);
@@ -54,7 +55,7 @@ export function CommandPalette({ shortcutSignal }: CommandPaletteProps) {
     try {
       const nextPreview = await requestCommandPreview(
         instruction,
-        createDroppedFileContext(droppedFiles),
+        createCommandContext(droppedFiles, clipboardPreview),
       );
       setPreview(nextPreview);
       setStatus(getPreviewStatus(nextPreview));
@@ -97,6 +98,21 @@ export function CommandPalette({ shortcutSignal }: CommandPaletteProps) {
     }
 
     setStatus(result.reason);
+  }
+
+  async function attachClipboardPreview() {
+    setPreview(null);
+
+    const nextPreview = await readClipboardPreview();
+
+    if (!nextPreview) {
+      setClipboardPreview(null);
+      setStatus("Clipboard context unavailable");
+      return;
+    }
+
+    setClipboardPreview(nextPreview);
+    setStatus("Clipboard context attached");
   }
 
   return (
@@ -145,23 +161,27 @@ export function CommandPalette({ shortcutSignal }: CommandPaletteProps) {
         }}
       />
 
-      {droppedFiles.length ? (
-        <div className="context-strip" aria-label="Attached file context">
+      {droppedFiles.length || clipboardPreview ? (
+        <div className="context-strip" aria-label="Attached context">
           <span>Context</span>
           <ul>
             {droppedFiles.map((file) => (
               <li key={file}>{formatFileReference(file)}</li>
             ))}
+            {clipboardPreview ? (
+              <li title={clipboardPreview}>Clipboard: {clipboardPreview}</li>
+            ) : null}
           </ul>
           <button
             type="button"
             className="context-clear"
             onClick={() => {
               setDroppedFiles([]);
+              setClipboardPreview(null);
               setPreview(null);
               setStatus("Waiting for a Moment");
             }}
-            aria-label="Clear attached file context"
+            aria-label="Clear attached context"
           >
             Clear
           </button>
@@ -178,11 +198,28 @@ export function CommandPalette({ shortcutSignal }: CommandPaletteProps) {
       ) : null}
 
       <div className="command-actions">
+        <button
+          type="button"
+          className="utility-action"
+          onClick={attachClipboardPreview}
+        >
+          Clipboard
+        </button>
         <button type="button" onClick={previewCommand} disabled={!canRun}>
           {isLoading ? "Previewing" : "Preview Act"}
         </button>
       </div>
     </div>
+  );
+}
+
+export function createCommandContext(
+  selectedFiles: string[],
+  clipboardPreview: string | null,
+): CommandContextSnapshot | undefined {
+  return mergeCommandContexts(
+    createDroppedFileContext(selectedFiles),
+    createClipboardPreviewContext(clipboardPreview),
   );
 }
 
@@ -203,11 +240,85 @@ export function createDroppedFileContext(
   };
 }
 
+export function createClipboardPreviewContext(
+  clipboardPreview: string | null,
+): CommandContextSnapshot | undefined {
+  const preview = truncateContextPreview(clipboardPreview?.trim() ?? "");
+
+  if (!preview) {
+    return undefined;
+  }
+
+  return {
+    clipboardPreview: preview,
+    capabilities: ["clipboard.read"],
+    captureNotes: [
+      "User-triggered clipboard preview; full clipboard content was not stored.",
+    ],
+  };
+}
+
+function mergeCommandContexts(
+  ...contexts: Array<CommandContextSnapshot | undefined>
+): CommandContextSnapshot | undefined {
+  const activeContexts = contexts.filter((context) => context !== undefined);
+
+  if (!activeContexts.length) {
+    return undefined;
+  }
+
+  return activeContexts.reduce<CommandContextSnapshot>(
+    (merged, context) => ({
+      ...merged,
+      ...context,
+      selectedFiles: context.selectedFiles ?? merged.selectedFiles,
+      capabilities: mergeUnique(merged.capabilities, context.capabilities),
+      allowedFileScopes: mergeUnique(
+        merged.allowedFileScopes,
+        context.allowedFileScopes,
+      ),
+      captureNotes: mergeUnique(merged.captureNotes, context.captureNotes),
+    }),
+    {},
+  );
+}
+
+export async function readClipboardPreview() {
+  if (
+    typeof navigator === "undefined" ||
+    !navigator.clipboard ||
+    typeof navigator.clipboard.readText !== "function"
+  ) {
+    return "";
+  }
+
+  try {
+    const text = await navigator.clipboard.readText();
+    return truncateContextPreview(text ?? "");
+  } catch {
+    return "";
+  }
+}
+
+function truncateContextPreview(value: string) {
+  const maxLength = 160;
+  const normalized = value.trim().replace(/\s+/g, " ");
+
+  return normalized.length > maxLength
+    ? `${normalized.slice(0, maxLength)}...`
+    : normalized;
+}
+
 function normalizeDroppedFiles(files: FileList) {
   return Array.from(files)
     .map(normalizeDroppedFile)
     .filter((file) => file.length > 0)
     .slice(0, 1);
+}
+
+function mergeUnique<T>(base?: T[], override?: T[]) {
+  const merged = [...(base ?? []), ...(override ?? [])];
+  return merged.length ? [...new Set(merged)] : undefined;
 }
 
 function normalizeDroppedFile(file: File) {
