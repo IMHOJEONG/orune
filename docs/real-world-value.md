@@ -33,7 +33,7 @@ Orune의 현실 사용 가치는 단순히 더 많은 command를 붙이는 데�
 
    `Rewrite selected text clearly`, `Summarize clipboard`, `Make this more polite` 같은 command가 실행된 뒤 결과 영역을 보여줍니다.
 
-   이 단계의 목표는 provider 품질보다 제품 loop를 먼저 닫는 것입니다.
+   이 단계의 목표는 provider 품질보다 제품 loop를 먼저 닫는 것입니다. 현재는 무료/오프라인 `local-draft` provider를 사용하고, 실제 무료 모델 후보는 도입 직전에 다시 검토합니다.
 
 2. `Result action bar`
 

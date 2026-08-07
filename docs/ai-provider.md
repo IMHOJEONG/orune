@@ -1,0 +1,49 @@
+# AI Provider Strategy
+
+현재 Orune의 text result는 실제 외부 모델이 아니라 `local-draft` provider로 생성합니다.
+
+이 provider는 무료이며 API key가 필요 없고, 테스트가 항상 같은 결과를 내도록 만든 deterministic fallback입니다. 목적은 모델 품질 검증이 아니라 제품 흐름 검증입니다.
+
+```text
+Preview Act
+-> Run Preview
+-> generateTextResult
+-> Result surface
+-> Copy / Notify action
+```
+
+## Why Local Draft First
+
+- API key 없이 누구나 개발 흐름을 확인할 수 있다.
+- 테스트가 외부 네트워크, rate limit, 무료 tier 정책 변화에 흔들리지 않는다.
+- prompt, raw response, selected text, clipboard text가 audit/history/harness에 섞이는지 먼저 막을 수 있다.
+- 실제 provider를 붙일 때도 UI와 policy boundary를 다시 만들 필요가 없다.
+
+## Provider Contract
+
+초기 contract는 다음 원칙을 지킵니다.
+
+- provider input은 runtime 내부에서만 사용한다.
+- raw prompt와 raw model response는 audit, harness trace, persistent history에 저장하지 않는다.
+- result surface에는 사용자가 볼 최종 result만 둔다.
+- Copy action은 source context를 재사용하지 않고 `clipboardPayloadPreview`를 통해서만 실행한다.
+- Provider failure는 result panel의 `failed` 상태로 보여주고, raw failure payload는 저장하지 않는다.
+
+## Free Model Direction
+
+현재는 무료 모델 사용 가능성을 열어두고 고민하는 단계입니다.
+
+도입 후보는 특정 모델명보다 provider category로 관리합니다.
+
+- `local-draft`: 현재 기본값. 무료, 오프라인, deterministic.
+- `ollama-planned`: 로컬 모델 실행 후보. 사용자의 기기 성능과 설치 상태에 의존한다.
+- `openai-compatible-planned`: OpenAI-compatible endpoint 후보. 무료 tier나 무료 모델 정책은 변동 가능성이 높다.
+
+특정 무료 모델명, 무료 tier 조건, rate limit은 도입 직전에 공식 문서를 다시 확인하고 결정합니다.
+
+## Next Checks
+
+- provider response raw 저장 금지 테스트를 더 넓힌다.
+- provider failure/partial result 상태를 UI 테스트로 고정한다.
+- Settings UI에서 active provider와 planned provider를 표시한다.
+- 실제 provider를 붙이기 전 API key 저장 정책을 별도 문서로 결정한다.

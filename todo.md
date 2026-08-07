@@ -170,9 +170,11 @@
   - [x] Copy action은 `clipboard.write` grant UI와 `clipboardPayloadPreview` 이후에만 연다.
   - [x] Notify action은 execution lifecycle notification과 연결한다.
   - [x] source context(`selectedText`, `clipboardPreview`)와 execution payload(`clipboardPayloadPreview`)를 분리한다.
-- [ ] AI provider abstraction과 result generation을 연결한다.
-  - [ ] provider response raw 저장 금지 규칙을 테스트로 고정한다.
-  - [ ] failed/partial result 상태를 UI에 표시한다.
+- [x] AI provider abstraction과 result generation을 연결한다.
+  - [x] `local-draft` provider를 무료/오프라인 deterministic fallback으로 둔다.
+  - [x] provider response raw 저장 금지 규칙을 테스트로 고정한다.
+  - [x] failed/partial result 상태를 UI contract로 추가한다.
+  - [ ] 실제 무료/로컬 모델 후보는 도입 직전에 공식 문서 기준으로 재검토한다.
 - [ ] local history persistence UI에서 result 저장 정책을 명시적으로 선택하게 한다.
   - [ ] 기본값은 raw result 미저장이다.
   - [ ] export/delete allowlist에 result 전문이 포함되지 않는지 검증한다.
