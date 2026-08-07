@@ -2,8 +2,12 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import {
   capabilityNames,
+  commandExecutionModes,
+  commandExecutionPhases,
+  commandExecutionTargetRefKinds,
   commandExecutionStatuses,
   commandPolicyContracts,
+  commandProductionExecutionStatuses,
   commandPreviewExecutionStatuses,
   commandRequiredCapabilities,
   commandRiskLevels,
@@ -27,6 +31,7 @@ const schema = {
     commandPreview: { $ref: "#/$defs/CommandPreview" },
     commandPreviewRecord: { $ref: "#/$defs/CommandPreviewRecord" },
     commandContextSnapshot: { $ref: "#/$defs/CommandContextSnapshot" },
+    commandExecutionRequest: { $ref: "#/$defs/CommandExecutionRequest" },
     commandExecutionResult: { $ref: "#/$defs/CommandExecutionResult" },
     commandPolicyContract: { $ref: "#/$defs/CommandPolicyContract" },
     commandRiskContract: { $ref: "#/$defs/CommandRiskContract" },
@@ -37,6 +42,7 @@ const schema = {
     "commandPreview",
     "commandPreviewRecord",
     "commandContextSnapshot",
+    "commandExecutionRequest",
     "commandExecutionResult",
     "commandPolicyContract",
     "commandRiskContract",
@@ -46,6 +52,12 @@ const schema = {
     RiskLevel: enumSchema(riskLevels),
     CommandType: enumSchema(commandTypes),
     CapabilityName: enumSchema(capabilityNames),
+    CommandExecutionMode: enumSchema(commandExecutionModes),
+    CommandExecutionPhase: enumSchema(commandExecutionPhases),
+    CommandProductionExecutionStatus: enumSchema(
+      commandProductionExecutionStatuses,
+    ),
+    CommandExecutionTargetRefKind: enumSchema(commandExecutionTargetRefKinds),
     CommandPreviewExecutionStatus: enumSchema(commandPreviewExecutionStatuses),
     CommandExecutionStatus: enumSchema(commandExecutionStatuses),
     CommandPreview: objectSchema(
@@ -108,15 +120,45 @@ const schema = {
       },
       ["id", "instruction", "context", "expected"],
     ),
+    CommandExecutionTargetRef: objectSchema(
+      {
+        kind: { $ref: "#/$defs/CommandExecutionTargetRefKind" },
+        hash: stringSchema(),
+      },
+      ["kind"],
+    ),
+    CommandExecutionRequest: objectSchema(
+      {
+        mode: { $ref: "#/$defs/CommandExecutionMode" },
+        previewId: stringSchema(),
+        instructionHash: stringSchema(),
+        command: { $ref: "#/$defs/CommandType" },
+        risk: { $ref: "#/$defs/RiskLevel" },
+        idempotencyKey: stringSchema(),
+        approvalToken: stringSchema(),
+        targetRef: { $ref: "#/$defs/CommandExecutionTargetRef" },
+      },
+      [
+        "mode",
+        "previewId",
+        "instructionHash",
+        "command",
+        "risk",
+        "idempotencyKey",
+      ],
+    ),
     CommandExecutionResult: objectSchema(
       {
-        mode: { const: "dry-run" },
+        mode: { $ref: "#/$defs/CommandExecutionMode" },
+        phase: { $ref: "#/$defs/CommandExecutionPhase" },
         command: { $ref: "#/$defs/CommandType" },
         status: { $ref: "#/$defs/CommandExecutionStatus" },
+        actualStatus: { $ref: "#/$defs/CommandProductionExecutionStatus" },
         wouldExecute: booleanSchema(),
+        idempotencyKey: stringSchema(),
         reason: stringSchema(),
       },
-      ["mode", "command", "status", "wouldExecute", "reason"],
+      ["mode", "phase", "command", "status", "wouldExecute", "reason"],
     ),
     CommandPolicyContractEntry: objectSchema(
       {

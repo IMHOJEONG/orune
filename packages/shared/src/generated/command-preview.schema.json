@@ -17,6 +17,9 @@
     "commandContextSnapshot": {
       "$ref": "#/$defs/CommandContextSnapshot"
     },
+    "commandExecutionRequest": {
+      "$ref": "#/$defs/CommandExecutionRequest"
+    },
     "commandExecutionResult": {
       "$ref": "#/$defs/CommandExecutionResult"
     },
@@ -35,6 +38,7 @@
     "commandPreview",
     "commandPreviewRecord",
     "commandContextSnapshot",
+    "commandExecutionRequest",
     "commandExecutionResult",
     "commandPolicyContract",
     "commandRiskContract",
@@ -80,6 +84,41 @@
         "screen.capture.user-selected",
         "notification.send",
         "external.write"
+      ]
+    },
+    "CommandExecutionMode": {
+      "type": "string",
+      "enum": [
+        "dry-run",
+        "production"
+      ]
+    },
+    "CommandExecutionPhase": {
+      "type": "string",
+      "enum": [
+        "dry-run-review",
+        "approval-gate",
+        "runtime-adapter"
+      ]
+    },
+    "CommandProductionExecutionStatus": {
+      "type": "string",
+      "enum": [
+        "executed",
+        "failed",
+        "cancelled",
+        "skipped",
+        "adapter-unavailable"
+      ]
+    },
+    "CommandExecutionTargetRefKind": {
+      "type": "string",
+      "enum": [
+        "none",
+        "clipboard",
+        "file",
+        "screenshot",
+        "external"
       ]
     },
     "CommandPreviewExecutionStatus": {
@@ -263,12 +302,68 @@
         "expected"
       ]
     },
+    "CommandExecutionTargetRef": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "$ref": "#/$defs/CommandExecutionTargetRefKind"
+        },
+        "hash": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind"
+      ]
+    },
+    "CommandExecutionRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "mode": {
+          "$ref": "#/$defs/CommandExecutionMode"
+        },
+        "previewId": {
+          "type": "string"
+        },
+        "instructionHash": {
+          "type": "string"
+        },
+        "command": {
+          "$ref": "#/$defs/CommandType"
+        },
+        "risk": {
+          "$ref": "#/$defs/RiskLevel"
+        },
+        "idempotencyKey": {
+          "type": "string"
+        },
+        "approvalToken": {
+          "type": "string"
+        },
+        "targetRef": {
+          "$ref": "#/$defs/CommandExecutionTargetRef"
+        }
+      },
+      "required": [
+        "mode",
+        "previewId",
+        "instructionHash",
+        "command",
+        "risk",
+        "idempotencyKey"
+      ]
+    },
     "CommandExecutionResult": {
       "type": "object",
       "additionalProperties": false,
       "properties": {
         "mode": {
-          "const": "dry-run"
+          "$ref": "#/$defs/CommandExecutionMode"
+        },
+        "phase": {
+          "$ref": "#/$defs/CommandExecutionPhase"
         },
         "command": {
           "$ref": "#/$defs/CommandType"
@@ -276,8 +371,14 @@
         "status": {
           "$ref": "#/$defs/CommandExecutionStatus"
         },
+        "actualStatus": {
+          "$ref": "#/$defs/CommandProductionExecutionStatus"
+        },
         "wouldExecute": {
           "type": "boolean"
+        },
+        "idempotencyKey": {
+          "type": "string"
         },
         "reason": {
           "type": "string"
@@ -285,6 +386,7 @@
       },
       "required": [
         "mode",
+        "phase",
         "command",
         "status",
         "wouldExecute",

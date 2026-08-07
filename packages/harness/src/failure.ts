@@ -19,6 +19,7 @@ export function createFailedHarnessResult(
     },
     execution: {
       mode: "dry-run",
+      phase: "dry-run-review",
       command: "unsupported_intent",
       status: "blocked",
       wouldExecute: false,

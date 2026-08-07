@@ -49,7 +49,10 @@ function requireLatestMessage(inbox: AgentMessage<CommandPreview>[]) {
     throw new Error("executor agent received an empty inbox.");
   }
 
-  if (message.from !== "policy-reviewer" || message.type !== "policy.reviewed") {
+  if (
+    message.from !== "policy-reviewer" ||
+    message.type !== "policy.reviewed"
+  ) {
     throw new Error(
       `executor agent rejected unexpected message ${message.from}:${message.type}`,
     );
@@ -63,6 +66,7 @@ function dryRunExecution(preview: CommandPreview): CommandExecutionResult {
 
   return {
     mode: "dry-run",
+    phase: "dry-run-review",
     command: preview.command,
     status,
     wouldExecute: status === "would-execute",

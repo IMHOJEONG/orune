@@ -9,6 +9,7 @@ Orune은 컴퓨터의 현재 맥락을 이해하고, 사용자가 허용한 범�
 - [architecture.md](./architecture.md): 시스템 구조와 기술 설계
 - [security.md](./security.md): 권한, 보안, 승인 정책
 - [local-history.md](./local-history.md): SQLite local history schema, retention, export/delete 정책
+- [execute-runtime.md](./execute-runtime.md): preview approval 이후 production execution runtime 경계
 - [roadmap.md](./roadmap.md): 단계별 개발 범위
 - [glossary.md](./glossary.md): 사용자 용어와 내부 구현 용어
 - [harness.md](./harness.md): 하네스 엔지니어링과 시나리오 검증

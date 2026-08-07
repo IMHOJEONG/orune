@@ -1,7 +1,11 @@
 import { describe, expect, test } from "bun:test";
 import {
   capabilityNames,
+  commandExecutionModes,
+  commandExecutionPhases,
+  commandExecutionTargetRefKinds,
   commandPolicyContracts,
+  commandProductionExecutionStatuses,
   commandRequiredCapabilities,
   commandPreviewFixtures,
   commandPreviewSchema,
@@ -16,6 +20,21 @@ describe("command preview generated schema", () => {
     expect(commandPreviewSchema.$defs.CommandType.enum).toEqual(commandTypes);
     expect(commandPreviewSchema.$defs.CapabilityName.enum).toEqual(
       capabilityNames,
+    );
+    expect(commandPreviewSchema.$defs.CommandExecutionMode.enum).toEqual(
+      commandExecutionModes,
+    );
+    expect(commandPreviewSchema.$defs.CommandExecutionPhase.enum).toEqual(
+      commandExecutionPhases,
+    );
+    expect(
+      commandPreviewSchema.$defs.CommandProductionExecutionStatus.enum,
+    ).toEqual(commandProductionExecutionStatuses);
+    expect(
+      commandPreviewSchema.$defs.CommandExecutionTargetRefKind.enum,
+    ).toEqual(commandExecutionTargetRefKinds);
+    expect(commandPreviewSchema.properties.commandExecutionRequest.$ref).toBe(
+      "#/$defs/CommandExecutionRequest",
     );
     expect(
       Object.keys(

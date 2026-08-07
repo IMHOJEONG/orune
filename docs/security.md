@@ -164,6 +164,8 @@ Requires approval: Yes
 - Tauri runtime의 native `execute_command`도 instruction만 재분류하지 않고 `previewId` 기반 registry record를 검증합니다.
 - 현재 단계의 execution은 실제 OS 실행이 아니라 staging과 audit event 반환 상태입니다.
 
+Production execute runtime은 [Execute Runtime](./execute-runtime.md)을 따릅니다. OS/provider adapter는 policy를 판단하지 않고, approval gate를 통과한 preview record에서 파생된 bounded primitive만 실행합니다. Adapter는 hidden capability 요청, 자동 context recapture, command 재해석, audit bypass를 할 수 없습니다.
+
 ## Audit Log
 
 모든 권한 사용과 실행은 기록합니다.

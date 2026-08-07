@@ -33,6 +33,30 @@ export const commandExecutionStatuses = [
   "blocked",
 ] as const;
 
+export const commandExecutionModes = ["dry-run", "production"] as const;
+
+export const commandExecutionPhases = [
+  "dry-run-review",
+  "approval-gate",
+  "runtime-adapter",
+] as const;
+
+export const commandProductionExecutionStatuses = [
+  "executed",
+  "failed",
+  "cancelled",
+  "skipped",
+  "adapter-unavailable",
+] as const;
+
+export const commandExecutionTargetRefKinds = [
+  "none",
+  "clipboard",
+  "file",
+  "screenshot",
+  "external",
+] as const;
+
 export const commandTypes = [
   "transform_text",
   "copy_to_clipboard",

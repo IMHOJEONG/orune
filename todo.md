@@ -115,9 +115,16 @@
   - [x] session audit log와 persistent history 경계를 정의한다.
   - [x] 민감정보 미저장, retention, export/delete 정책을 문서화한다.
   - [x] local history migration/test 전략을 잡는다.
-- [ ] 실제 execute command runtime 설계
-  - [ ] previewId approval gate 이후 command runtime boundary를 정의한다.
-  - [ ] dry-run executor와 production executor의 공통 contract를 분리한다.
+- [x] 실제 execute command runtime 설계
+  - [x] previewId approval gate 이후 command runtime boundary를 정의한다.
+  - [x] dry-run executor와 production executor의 공통 contract를 분리한다.
+- [ ] production runtime fake adapter 도입
+  - [ ] native execution runtime module을 추가한다.
+  - [ ] fake production adapter가 approval-gate 이후에만 호출되는지 테스트한다.
+  - [ ] consumed preview가 같은 `previewId`로 재실행되지 않는지 테스트한다.
+  - [ ] 같은 idempotency key 재시도가 adapter effect를 반복하지 않는지 테스트한다.
+  - [ ] production adapter allowlist와 `adapter-unavailable` 결과를 정의한다.
+  - [ ] adapter failure audit metadata가 민감 원문을 저장하지 않는지 테스트한다.
 - [ ] OS adapter별 최소 실행 command 정의
   - [ ] actual macOS selected text adapter
   - [ ] actual screenshot pixel capture adapter

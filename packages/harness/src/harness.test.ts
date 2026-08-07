@@ -161,6 +161,8 @@ describe("dry-run executor invariants", () => {
 
     const result = runExecutorAgent([message], 2);
 
+    expect(result.outbox[0]?.payload.execution.mode).toBe("dry-run");
+    expect(result.outbox[0]?.payload.execution.phase).toBe("dry-run-review");
     expect(result.outbox[0]?.payload.execution.status).toBe("needs-approval");
     expect(result.outbox[0]?.payload.execution.wouldExecute).toBe(false);
   });
@@ -185,6 +187,8 @@ describe("dry-run executor invariants", () => {
 
     const result = runExecutorAgent([message], 2);
 
+    expect(result.outbox[0]?.payload.execution.mode).toBe("dry-run");
+    expect(result.outbox[0]?.payload.execution.phase).toBe("dry-run-review");
     expect(result.outbox[0]?.payload.execution.status).toBe("needs-approval");
     expect(result.outbox[0]?.payload.execution.wouldExecute).toBe(false);
   });

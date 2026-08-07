@@ -82,12 +82,14 @@ Status: done for the schema contract stage.
 
 ### 4. Production Execute Runtime
 
+Status: done for the boundary and shared result contract stage.
+
 실제 실행은 가장 마지막에 붙인다. preview, approval, audit, capability, history가 먼저 안정되어야 한다.
 
 해야 할 일:
 
-- dry-run executor와 production executor contract 분리
-- command runtime boundary 정의
+- dry-run executor와 production executor contract 분리 완료
+- command runtime boundary 정의 완료
 - approval token/previewId 관계 결정
 - 실패 시 audit event 정의
 
@@ -96,6 +98,15 @@ Status: done for the schema contract stage.
 - execute contract tests
 - approval bypass regression tests
 - harness dry-run invariant 유지
+
+배운 점:
+
+- `execute_command`는 아직 실제 OS 실행이 아니라 preview registry gate와 staging이다.
+- Production adapter는 policy를 판단하지 않고 approval-gate를 통과한 bounded primitive만 수행해야 한다.
+- shared `CommandExecutionResult`에는 `mode`와 `phase`가 있어야 dry-run review와 production adapter 결과를 같은 shape로 비교할 수 있다.
+- Production result에는 dry-run의 `would-execute`와 별개로 `executed`, `failed`, `cancelled`, `skipped`, `adapter-unavailable` 같은 actual status가 필요하다.
+- 실제 OS effect는 one-shot preview consumption과 idempotency key 없이는 붙이면 안 된다.
+- 실제 OS adapter 전에 fake production adapter로 call order와 failure audit를 먼저 테스트해야 한다.
 
 ### 5. OS Adapters
 

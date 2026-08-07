@@ -2,8 +2,12 @@ import commandPreviewCasesData from "./fixtures/command-preview-cases.json";
 import commandPreviewSchemaData from "./generated/command-preview.schema.json";
 import {
   capabilityNames,
+  commandExecutionModes,
+  commandExecutionPhases,
+  commandExecutionTargetRefKinds,
   commandPolicyContractEntries,
   commandPolicyContracts,
+  commandProductionExecutionStatuses,
   commandExecutionStatuses,
   commandPreviewExecutionStatuses,
   commandRequiredCapabilities,
@@ -14,8 +18,12 @@ import {
 } from "./contracts";
 export {
   capabilityNames,
+  commandExecutionModes,
+  commandExecutionPhases,
+  commandExecutionTargetRefKinds,
   commandPolicyContractEntries,
   commandPolicyContracts,
+  commandProductionExecutionStatuses,
   commandExecutionStatuses,
   commandPreviewExecutionStatuses,
   commandRequiredCapabilities,
@@ -84,12 +92,37 @@ export const commandPreviewSchema = commandPreviewSchemaData;
 export const commandPolicyContractList = commandPolicyContractEntries;
 
 export type CommandExecutionStatus = (typeof commandExecutionStatuses)[number];
+export type CommandExecutionMode = (typeof commandExecutionModes)[number];
+export type CommandExecutionPhase = (typeof commandExecutionPhases)[number];
+export type CommandProductionExecutionStatus =
+  (typeof commandProductionExecutionStatuses)[number];
+export type CommandExecutionTargetRefKind =
+  (typeof commandExecutionTargetRefKinds)[number];
+
+export type CommandExecutionTargetRef = {
+  kind: CommandExecutionTargetRefKind;
+  hash?: string;
+};
+
+export type CommandExecutionRequest = {
+  mode: CommandExecutionMode;
+  previewId: string;
+  instructionHash: string;
+  command: CommandType;
+  risk: RiskLevel;
+  idempotencyKey: string;
+  approvalToken?: string;
+  targetRef?: CommandExecutionTargetRef;
+};
 
 export type CommandExecutionResult = {
-  mode: "dry-run";
+  mode: CommandExecutionMode;
+  phase: CommandExecutionPhase;
   command: CommandType;
   status: CommandExecutionStatus;
+  actualStatus?: CommandProductionExecutionStatus;
   wouldExecute: boolean;
+  idempotencyKey?: string;
   reason: string;
 };
 
