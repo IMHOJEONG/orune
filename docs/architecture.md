@@ -184,7 +184,7 @@ Rust native mirror는 [apps/desktop/src-tauri/src/commands/mod.rs](../apps/deskt
 
 P2의 첫 단계는 실제 OS 권한을 열기 전에 context contract와 policy 연결을 고정하는 것입니다.
 
-Native `capture_context`는 `selectedText`, `clipboardPreview`, `selectedFiles`, `activeApplication`, `screenshotSelected`, `capabilities`, `allowedFileScopes`, `captureNotes` 형태의 `ContextSnapshot`을 반환합니다. 현재 구현은 안전한 manual snapshot이며 clipboard, screen, file content를 자동 수집하지 않습니다.
+Native `capture_context`는 `selectedText`, `clipboardPreview`, `selectedFiles`, `activeApplication`, `screenshotSelected`, `capabilities`, `allowedFileScopes`, `captureNotes` 형태의 `ContextSnapshot`을 반환합니다. 기본 snapshot은 안전한 manual snapshot이며 clipboard, screen, selected text, file content를 자동 수집하지 않습니다.
 
 Tauri `preview_command(instruction, context?)`는 이 context를 사용해 다음을 검증합니다.
 
@@ -193,9 +193,9 @@ Tauri `preview_command(instruction, context?)`는 이 context를 사용해 다�
 - user-selected screenshot 여부
 - notification/external write capability
 
-Desktop UI는 이 contract 위에서 사용자 액션 기반 context를 조금씩 붙입니다. 현재 selected text는 `Selection` 버튼을 누른 경우에만 짧은 preview로 연결하고, dropped file은 file content를 읽지 않는 reference context로 연결합니다. clipboard는 `Clipboard` 버튼을 누른 경우에만 짧은 preview와 `clipboard.read` capability를 전달합니다. screenshot은 `Screenshot` 버튼을 누른 경우에만 user-selected reference와 `screen.capture.user-selected` capability를 전달합니다. selected text context는 write capability를 부여하지 않고, clipboard preview context는 `clipboard.write`를 부여하지 않습니다. screenshot reference context도 clipboard/file write capability를 부여하지 않습니다.
+Desktop UI는 이 contract 위에서 사용자 액션 기반 context를 조금씩 붙입니다. 현재 selected text는 `Selection` 버튼을 누른 경우에만 native `capture_selected_text`로 짧은 preview를 연결하고, dropped file은 file content를 읽지 않는 reference context로 연결합니다. clipboard는 `Clipboard` 버튼을 누른 경우에만 짧은 preview와 `clipboard.read` capability를 전달합니다. screenshot은 `Screenshot` 버튼을 누른 경우에만 user-selected reference와 `screen.capture.user-selected` capability를 전달합니다. selected text context는 write capability를 부여하지 않고, clipboard preview context는 `clipboard.write`를 부여하지 않습니다. screenshot reference context도 clipboard/file write capability를 부여하지 않습니다.
 
-실제 macOS 전역 selected text adapter, full clipboard OS adapter, screenshot pixel capture adapter는 이 contract 위에 별도 slice로 연결합니다.
+macOS selected text adapter는 context-capture adapter입니다. 실행 runtime allowlist가 아니라 명시 UI 액션에서만 호출되며, 현재 clipboard를 snapshot한 뒤 `Command+C`로 선택 텍스트 preview를 읽고 원래 clipboard를 복원합니다. Clipboard write adapter는 별도 runtime adapter로 payloadRef 검증 뒤에만 실행됩니다. Screenshot pixel capture adapter는 아직 별도 slice로 남아 있습니다.
 
 ### Preview Registry
 

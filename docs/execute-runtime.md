@@ -175,7 +175,7 @@ Native adapter definitions live in `apps/desktop/src-tauri/src/os/mod.rs`.
 
 Current definition status:
 
-- `summarize_selected_text`: planned `macos-selected-text` context capture
+- `summarize_selected_text`: production `macos-selected-text` context capture
 - `analyze_user_selected_screenshot`: planned `macos-screenshot` context capture
 - `read_clipboard`: planned `macos-clipboard` context capture
 - `copy_to_clipboard`: production `macos-clipboard` runtime adapter
@@ -205,6 +205,21 @@ Safe production criteria for clipboard write:
 - one-shot preview consumption and idempotency retry semantics
 - no automatic clipboard read as part of write execution
 - audit metadata limited to command, risk, preview id, phase, detail code, target ref, and payload hash/length
+
+## Selected Text Adapter Decision
+
+`summarize_selected_text` now has a production context-capture adapter, not a production runtime adapter.
+
+The desktop UI calls native `capture_selected_text` only from the explicit `Selection` action. The default `capture_context` command remains manual and does not auto-capture selected text, clipboard content, files, or screenshot pixels. On macOS the adapter snapshots the current clipboard, sends `Command+C` through System Events, reads a short text preview through `pbpaste`, and restores the previous clipboard.
+
+Safe production criteria for selected text capture:
+
+- explicit user action before capture
+- no automatic capture from shortcut open, preview render, approval, or execution
+- short preview only, not full raw text persistence
+- no `clipboard.write`, file, screenshot, or external capability grant
+- runtime execution allowlist still excludes `summarize_selected_text`
+- audit/history/execution request do not store raw selected text
 
 ## Failure Policy
 
@@ -250,10 +265,8 @@ Native tests now cover:
 
 Implement real OS adapters against the definition catalog one at a time.
 
-The first real adapters should be attached one at a time:
+The next real adapters should be attached one at a time:
 
-- selected text read adapter
 - user-selected screenshot reference/pixel adapter
-- clipboard read/write adapter
-- notification adapter
+- clipboard read adapter
 - external-write adapter only after provider-specific policy exists
