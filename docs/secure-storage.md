@@ -197,6 +197,8 @@ trait CredentialStore {
 - production 기본 store는 `secure-store-unavailable`로 degrade하며 plaintext fallback을 만들지 않는다.
 - test fake store는 save/status/delete contract 검증용으로만 사용한다.
 - provider credential read helper는 preview id와 provider kind가 network consent token과 맞을 때만 store read를 수행한다.
+- Settings UI는 status/check/save/delete command를 호출하지만, 현재 production store에서는 `Secure store unavailable`을 표시한다.
+- Settings UI의 API key 입력은 controlled React state에 넣지 않고, save 시도 후 입력 필드를 비운다. command result에는 key 원문이 포함되지 않는다.
 
 ## Tests Required Before Enabling Save
 
@@ -215,6 +217,8 @@ trait CredentialStore {
 - invalid request가 사용자 입력을 echo하지 않는다.
 - credential read는 matching network consent 전에는 store read를 수행하지 않는다.
 - matching network consent 이후에만 provider adapter가 credential read helper를 사용할 수 있다.
+- Settings UI는 unavailable 상태에서 `Saved in OS secure storage`나 `Use provider`를 렌더링하지 않는다.
+- frontend credential command wrapper는 browser preview에서도 raw key를 result로 반환하지 않는다.
 
 ## Sources
 

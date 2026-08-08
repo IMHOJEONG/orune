@@ -26,12 +26,31 @@ describe("SettingsPanel", () => {
     expect(localModelCard).toContain('disabled=""');
 
     expect(externalModelCard).toContain("Requires consent");
-    expect(externalModelCard).toContain("Not configured");
+    expect(externalModelCard).toContain("Secure store unavailable");
     expect(externalModelCard).toContain("Required before call");
     expect(externalModelCard).toContain("Planned OpenAI-compatible provider");
     expect(externalModelCard).toContain("Planned");
     expect(externalModelCard).toContain('disabled=""');
     expect(externalModelCard).not.toContain("Sent to provider");
+  });
+
+  test("renders external credential controls without claiming provider readiness", () => {
+    const markup = renderToStaticMarkup(<SettingsPanel />);
+    const externalModelCard = getProviderCardMarkup(markup, "External model");
+
+    expect(externalModelCard).toContain(
+      'aria-label="External provider credential"',
+    );
+    expect(externalModelCard).toContain('type="password"');
+    expect(externalModelCard).toContain("Check");
+    expect(externalModelCard).toContain("Save");
+    expect(externalModelCard).toContain("Delete");
+    expect(externalModelCard).toContain(
+      "Secure store unavailable. Plaintext fallback disabled.",
+    );
+    expect(externalModelCard).toContain("External calls still require approval");
+    expect(externalModelCard).not.toContain("Saved in OS secure storage");
+    expect(externalModelCard).not.toContain("Use provider");
   });
 
   test("renders network-disabled local draft fallback state", () => {
@@ -62,6 +81,6 @@ function getProviderCardMarkup(markup: string, providerName: string) {
     throw new Error(`Missing provider card for ${providerName}.`);
   }
 
-  const next = markup.indexOf('aria-label="', start + marker.length);
+  const next = markup.indexOf('<article aria-label="', start + marker.length);
   return next < 0 ? markup.slice(start) : markup.slice(start, next);
 }

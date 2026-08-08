@@ -77,7 +77,7 @@ Orune은 단순한 AI command palette가 아니라, 사용자가 붙인 맥락�
 - [x] credential save/delete/status command를 raw key 금지 테스트와 함께 구현한다.
 - [x] provider credential read가 network consent 이전에 발생하지 않는지 테스트로 고정한다.
 - [x] keychain unavailable 상태에서 plaintext fallback 없이 external provider를 비활성화한다.
-- [ ] credential command를 Settings UI에 연결하되, 실제 keyring adapter 전에는 unavailable 상태를 명확히 보여준다.
+- [x] credential command를 Settings UI에 연결하되, 실제 keyring adapter 전에는 unavailable 상태를 명확히 보여준다.
 - [ ] 실제 OS keyring adapter dependency를 추가하기 전 crate/API/권한 review를 진행한다.
 
 ## P3: Product Value Loops
@@ -114,3 +114,4 @@ Orune은 단순한 AI command palette가 아니라, 사용자가 붙인 맥락�
 - [x] model adapter helper raw leak, consent gate, partial/retry contract 테스트 통과
 - [x] OS secure storage 방식 조사 및 문서화
 - [x] native credential save/status/delete command metadata-only contract 추가
+- [x] Settings UI credential check/save/delete 연결 및 unavailable UX 테스트 추가

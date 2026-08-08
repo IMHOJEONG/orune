@@ -1,8 +1,22 @@
 import {
+  useEffect,
+  useRef,
+  useState,
+  type FormEvent,
+  type RefObject,
+} from "react";
+import {
   getTextResultProviderBoundary,
   type TextResultProviderFallbackReason,
   type TextResultProviderKind,
 } from "../../lib/text-result-provider";
+import {
+  createUnavailableProviderCredentialResult,
+  deleteProviderCredential,
+  getProviderCredentialStatus,
+  saveProviderCredential,
+  type ProviderCredentialCommandResult,
+} from "../../lib/provider-credentials";
 
 type ProviderOption = {
   kind: TextResultProviderKind;
@@ -57,11 +71,91 @@ export function SettingsPanel({
   fallbackReason,
   onProviderSelect,
 }: SettingsPanelProps) {
+  const apiKeyInputRef = useRef<HTMLInputElement>(null);
+  const [credentialStatus, setCredentialStatus] =
+    useState<ProviderCredentialCommandResult>(() =>
+      createUnavailableProviderCredentialResult(),
+    );
+  const [credentialBusy, setCredentialBusy] = useState(false);
+  const [credentialNotice, setCredentialNotice] = useState(
+    "External calls still require approval.",
+  );
   const hasFallback = Boolean(
     fallbackReason && requestedProviderKind !== activeProviderKind,
   );
   const activeProviderName = getProviderOptionName(activeProviderKind);
   const requestedProviderName = getProviderOptionName(requestedProviderKind);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    getProviderCredentialStatus()
+      .then((result) => {
+        if (cancelled) {
+          return;
+        }
+
+        setCredentialStatus(result);
+        setCredentialNotice(formatCredentialCommandNotice("check", result));
+      })
+      .catch(() => {
+        if (cancelled) {
+          return;
+        }
+
+        const result = createUnavailableProviderCredentialResult();
+        setCredentialStatus(result);
+        setCredentialNotice(formatCredentialCommandNotice("check", result));
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  async function handleCredentialStatusCheck() {
+    await runCredentialCommand("check", () => getProviderCredentialStatus());
+  }
+
+  async function handleCredentialSave(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+
+    const apiKey = apiKeyInputRef.current?.value.trim() ?? "";
+
+    if (!apiKey) {
+      setCredentialNotice("Enter an API key before saving.");
+      return;
+    }
+
+    await runCredentialCommand("save", () => saveProviderCredential(apiKey));
+
+    if (apiKeyInputRef.current) {
+      apiKeyInputRef.current.value = "";
+    }
+  }
+
+  async function handleCredentialDelete() {
+    await runCredentialCommand("delete", () => deleteProviderCredential());
+  }
+
+  async function runCredentialCommand(
+    action: CredentialCommandAction,
+    command: () => Promise<ProviderCredentialCommandResult>,
+  ) {
+    setCredentialBusy(true);
+
+    try {
+      const result = await command();
+      setCredentialStatus(result);
+      setCredentialNotice(formatCredentialCommandNotice(action, result));
+    } catch {
+      const result = createUnavailableProviderCredentialResult();
+      setCredentialStatus(result);
+      setCredentialNotice(formatCredentialCommandNotice(action, result));
+    } finally {
+      setCredentialBusy(false);
+    }
+  }
 
   return (
     <section className="panel">
@@ -117,7 +211,7 @@ export function SettingsPanel({
                 </div>
                 <div>
                   <dt>Credential</dt>
-                  <dd>{option.credentialLabel}</dd>
+                  <dd>{getCredentialLabel(option, credentialStatus)}</dd>
                 </div>
                 <div>
                   <dt>Consent</dt>
@@ -125,6 +219,17 @@ export function SettingsPanel({
                 </div>
               </dl>
               <p>{option.detail}</p>
+              {option.kind === "openai-compatible-planned" ? (
+                <ExternalProviderCredentialControls
+                  apiKeyInputRef={apiKeyInputRef}
+                  busy={credentialBusy}
+                  notice={credentialNotice}
+                  status={credentialStatus}
+                  onCheck={handleCredentialStatusCheck}
+                  onDelete={handleCredentialDelete}
+                  onSave={handleCredentialSave}
+                />
+              ) : null}
               <button
                 type="button"
                 disabled={!isSelectable}
@@ -145,11 +250,136 @@ export function SettingsPanel({
   );
 }
 
+type CredentialCommandAction = "check" | "save" | "delete";
+
+type ExternalProviderCredentialControlsProps = {
+  apiKeyInputRef: RefObject<HTMLInputElement | null>;
+  busy: boolean;
+  notice: string;
+  status: ProviderCredentialCommandResult;
+  onCheck: () => void;
+  onDelete: () => void;
+  onSave: (event: FormEvent<HTMLFormElement>) => void;
+};
+
+function ExternalProviderCredentialControls({
+  apiKeyInputRef,
+  busy,
+  notice,
+  status,
+  onCheck,
+  onDelete,
+  onSave,
+}: ExternalProviderCredentialControlsProps) {
+  return (
+    <form
+      className="provider-credential-form"
+      aria-label="External provider credential"
+      onSubmit={onSave}
+    >
+      <label>
+        <span>API key</span>
+        <input
+          ref={apiKeyInputRef}
+          type="password"
+          autoComplete="off"
+          spellCheck={false}
+          placeholder="Paste API key"
+          disabled={busy}
+        />
+      </label>
+      <div className="provider-credential-actions">
+        <button type="button" disabled={busy} onClick={onCheck}>
+          Check
+        </button>
+        <button type="submit" disabled={busy}>
+          Save
+        </button>
+        <button type="button" disabled={busy} onClick={onDelete}>
+          Delete
+        </button>
+      </div>
+      <p className="provider-credential-note" role="status">
+        {formatCredentialStatusNote(status)}
+      </p>
+      <p className="provider-credential-notice" aria-live="polite">
+        {notice}
+      </p>
+    </form>
+  );
+}
+
 function getProviderOptionName(providerKind: TextResultProviderKind) {
   return (
     providerOptions.find((option) => option.kind === providerKind)?.name ??
     providerKind
   );
+}
+
+function getCredentialLabel(
+  option: ProviderOption,
+  status: ProviderCredentialCommandResult,
+) {
+  if (option.kind !== "openai-compatible-planned") {
+    return option.credentialLabel;
+  }
+
+  switch (status.status) {
+    case "configured":
+      return "Saved";
+    case "not-configured":
+      return "Not configured";
+    case "unavailable":
+      return "Secure store unavailable";
+    case "invalid":
+      return "Invalid request";
+  }
+
+  const exhaustiveStatus: never = status.status;
+  return exhaustiveStatus;
+}
+
+function formatCredentialStatusNote(status: ProviderCredentialCommandResult) {
+  switch (status.status) {
+    case "configured":
+      return "Saved in OS secure storage. Provider calls still require preview consent.";
+    case "not-configured":
+      return "No key saved. Provider calls stay disabled until consent and adapter readiness.";
+    case "unavailable":
+      return "Secure store unavailable. Plaintext fallback disabled.";
+    case "invalid":
+      return "Credential target invalid. Provider calls stay disabled.";
+  }
+
+  const exhaustiveStatus: never = status.status;
+  return exhaustiveStatus;
+}
+
+function formatCredentialCommandNotice(
+  action: CredentialCommandAction,
+  status: ProviderCredentialCommandResult,
+) {
+  if (status.status === "unavailable") {
+    return "OS secure storage is not available yet. No plaintext fallback was used.";
+  }
+
+  if (status.status === "invalid") {
+    return "Credential command rejected the provider target.";
+  }
+
+  if (action === "save" && status.status === "configured") {
+    return "Credential saved. External calls still require approval.";
+  }
+
+  if (action === "delete") {
+    return status.detailCode === "credential-deleted"
+      ? "Credential deleted."
+      : "No credential was configured.";
+  }
+
+  return status.status === "configured"
+    ? "Credential is configured."
+    : "Credential is not configured.";
 }
 
 function formatProviderFallbackNotice(
