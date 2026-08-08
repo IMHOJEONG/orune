@@ -55,6 +55,21 @@ Learning: copy target was clear, but provider comparison needed better latency n
 
 공개 가능한 기록은 source/result의 `shape`, 사용자의 `decision`, 다음 제품 판단에 필요한 `learning`만 남깁니다.
 
+## Model Comparison Record
+
+Local Model Beta를 켠 뒤에는 같은 sanitized 입력을 `local-draft`와 모델 결과로 비교합니다.
+
+| Field | Meaning |
+| --- | --- |
+| `local-draft decision` | copy, edit, use model, discard 중 무엇이었는가 |
+| `model-beta decision` | copy, edit, use baseline, retry, discard 중 무엇이었는가 |
+| `winner` | fewer edits, clearer trust, or no winner |
+| `edit bucket` | none, <=2 words, sentence rewrite, discard |
+| `trust pass` | Provider, Network, History, Copy 상태를 사용자가 이해했는가 |
+| `fail reason` | invention, wrong tone, missing action, unclear network, too much editing |
+
+모델 결과는 더 자연스러워도 입력에 없는 사실, 날짜, 담당자, 약속, 해결 시점, 사과를 만들면 hard fail입니다.
+
 ## Copy Quality Rubric
 
 `local-draft` baseline은 모델 품질을 흉내 내는 기능이 아니라, 제품 loop를 비교하기 위한 deterministic 기준입니다. 그래도 baseline이 너무 약하면 모델 비교 UI도 배울 것이 줄어듭니다.

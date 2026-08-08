@@ -338,6 +338,12 @@
   white-space: nowrap;
 }
 
+.draft-comparison-network {
+  color: #9db4b7;
+  font-size: 11px;
+  font-weight: 600;
+}
+
 .draft-comparison-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));

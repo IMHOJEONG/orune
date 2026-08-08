@@ -376,6 +376,8 @@ describe("App shortcut flow", () => {
     expect(bodyText).toContain("External model");
     expect(bodyText).toContain("Output");
     expect(bodyText).toContain("Model draft");
+    expect(bodyText).toContain("Network: Sent to provider");
+    expect(bodyText).toContain("Network: Not sent");
     expect(bodyText).toContain(
       "Model-generated draft. Review facts and tone before sending.",
     );
@@ -384,7 +386,6 @@ describe("App shortcut flow", () => {
     expect(bodyText).toContain("Network");
     expect(bodyText).toContain("Sent to provider");
     expect(bodyText).not.toContain("Local rule draft. Not model output.");
-    expect(bodyText).not.toContain("Not sent");
   });
 
   test("compares a model draft against a local draft baseline", async () => {
@@ -447,6 +448,8 @@ describe("App shortcut flow", () => {
     let bodyText = getBodyText();
     expect(bodyText).toContain("Model-only polished line.");
     expect(bodyText).toContain("Local draft baseline");
+    expect(bodyText).toContain("Network: Local only");
+    expect(bodyText).toContain("Network: Not sent");
     expect(bodyText).toContain("Polished comparison copy.");
     expect(bodyText).toContain("Model draft is current copy target.");
     expect(bodyText).toContain(
@@ -623,7 +626,7 @@ describe("App shortcut flow", () => {
 
     const textarea = getInstructionInput();
 
-    await setTextareaValue(textarea, "Rewrite: private source text");
+    await setTextareaValue(textarea, "Rewrite: __SOURCE_SENTINEL__");
     await clickButton("Preview Act");
     await waitForText("transform_text");
     await clickButton("Run Preview");

@@ -58,7 +58,7 @@ describe("text result provider", () => {
     const result = createTextTransformResult({
       previewId: "preview-provider",
       command: "transform_text",
-      instruction: "Rewrite: sensitive private sentence",
+      instruction: "Rewrite: __SOURCE_SENTINEL__",
       now: new Date("2026-08-07T00:00:00Z"),
     });
 
@@ -99,7 +99,7 @@ describe("text result provider", () => {
         {
           previewId: "preview-provider",
           command: "transform_text",
-          instruction: "Rewrite: sensitive private sentence",
+          instruction: "Rewrite: __SOURCE_SENTINEL__",
         },
         externalProvider,
       );
@@ -141,7 +141,7 @@ describe("text result provider", () => {
       {
         previewId: "preview-provider",
         command: "transform_text",
-        instruction: "Rewrite: sensitive private sentence",
+        instruction: "Rewrite: __SOURCE_SENTINEL__",
         networkConsent: {
           granted: true,
           providerKind: "openai-compatible-planned",
@@ -165,10 +165,10 @@ describe("text result provider", () => {
         capturedPrompt = input.prompt;
         const adapterResponse = {
           status: "ready",
-          title: "private raw title: customer account id 12345",
+          title: "__RAW_TITLE_SENTINEL__",
           body: "Thanks for the context. I will send a concise update.",
           rawPrompt: input.prompt,
-          rawResponse: "private raw model response",
+          rawResponse: "__RAW_RESPONSE_SENTINEL__",
         } as const;
 
         return adapterResponse;
@@ -179,7 +179,7 @@ describe("text result provider", () => {
       {
         previewId: "preview-adapter",
         command: "transform_text",
-        instruction: "Customer reply: customer account id 12345 is blocked",
+        instruction: "Customer reply: __SOURCE_SENTINEL__ is blocked",
         now: new Date("2026-08-07T00:00:00Z"),
         networkConsent: {
           granted: true,
@@ -190,7 +190,10 @@ describe("text result provider", () => {
       provider,
     );
 
-    expect(capturedPrompt).toContain("customer account id 12345");
+    expect(capturedPrompt).toContain("__SOURCE_SENTINEL__");
+    expect(capturedPrompt).toContain(
+      "Do not add facts, dates, owners, promises, or commitments",
+    );
     expect(output.status).toBe("ready");
     expect(output.result).toEqual({
       id: "result-preview-adapter",
@@ -206,9 +209,11 @@ describe("text result provider", () => {
     expect(Object.keys(output.result)).not.toContain("rawPrompt");
     expect(Object.keys(output.result)).not.toContain("rawResponse");
     expect(Object.keys(output.result)).not.toContain("sourceText");
-    expect(JSON.stringify(output.result)).not.toContain("private raw title");
-    expect(JSON.stringify(output.result)).not.toContain("customer account id");
-    expect(JSON.stringify(output.result)).not.toContain("private raw model");
+    expect(JSON.stringify(output.result)).not.toContain("__RAW_TITLE_SENTINEL__");
+    expect(JSON.stringify(output.result)).not.toContain("__SOURCE_SENTINEL__");
+    expect(JSON.stringify(output.result)).not.toContain(
+      "__RAW_RESPONSE_SENTINEL__",
+    );
   });
 
   test("does not call an external model adapter without matching consent", async () => {
@@ -232,12 +237,12 @@ describe("text result provider", () => {
       {
         previewId: "preview-no-consent",
         command: "transform_text" as const,
-        instruction: "Rewrite: private text",
+        instruction: "Rewrite: __SOURCE_SENTINEL__",
       },
       {
         previewId: "preview-no-consent",
         command: "transform_text" as const,
-        instruction: "Rewrite: private text",
+        instruction: "Rewrite: __SOURCE_SENTINEL__",
         networkConsent: {
           granted: true,
           providerKind: "openai-compatible-planned" as const,
@@ -301,20 +306,20 @@ describe("text result provider", () => {
         adapterCalls += 1;
 
         if (adapterCalls === 1) {
-          throw new Error("raw transient provider error with source text");
+          throw new Error("__TRANSIENT_PROVIDER_ERROR_SENTINEL__");
         }
 
         return {
           status: "ready",
           body: "Recovered model draft.",
-          rawResponse: "raw recovered response",
+          rawResponse: "__RAW_RECOVERED_RESPONSE_SENTINEL__",
         };
       },
     });
     const input = {
       previewId: "preview-retry-adapter",
       command: "transform_text" as const,
-      instruction: "Rewrite: sensitive retry source",
+      instruction: "Rewrite: __RETRY_SOURCE_SENTINEL__",
       now: new Date("2026-08-07T00:00:00Z"),
       networkConsent: {
         granted: true as const,
@@ -336,8 +341,12 @@ describe("text result provider", () => {
     expect(adapterCalls).toBe(2);
     expect(output.status).toBe("ready");
     expect(output.result.body).toBe("Recovered model draft.");
-    expect(JSON.stringify(output.result)).not.toContain("raw recovered");
-    expect(JSON.stringify(output.result)).not.toContain("sensitive retry");
+    expect(JSON.stringify(output.result)).not.toContain(
+      "__RAW_RECOVERED_RESPONSE_SENTINEL__",
+    );
+    expect(JSON.stringify(output.result)).not.toContain(
+      "__RETRY_SOURCE_SENTINEL__",
+    );
   });
 
   test("falls back to local draft when network is disabled for external providers", async () => {
@@ -372,7 +381,7 @@ describe("text result provider", () => {
       {
         previewId: "preview-provider",
         command: "transform_text",
-        instruction: "Rewrite: sensitive private sentence",
+        instruction: "Rewrite: __SOURCE_SENTINEL__",
       },
       resolution.activeProvider,
     );
@@ -428,7 +437,7 @@ describe("text result provider", () => {
     expect(result?.title).toBe("Customer reply draft");
     expect(result?.body).toContain("Thanks for reaching out.");
     expect(result?.body).toContain("Current update: The delivery is delayed.");
-    expect(result?.body).toContain("share a clearer update");
+    expect(result?.body).toContain("share the next confirmed update");
   });
 
   test("creates copy-ready local scenario drafts without model wording", () => {
@@ -497,7 +506,7 @@ describe("text result provider", () => {
         expectedBodyParts: [
           "Thanks for reaching out.",
           "Current update: The account review is still in progress.",
-          "share a clearer update",
+          "share the next confirmed update",
         ],
       },
       {
@@ -646,7 +655,7 @@ describe("text result provider", () => {
     const input = {
       previewId: "preview-failure",
       command: "transform_text" as const,
-      instruction: "Rewrite: private source text",
+      instruction: "Rewrite: __SOURCE_SENTINEL__",
       now: new Date("2026-08-07T00:00:00Z"),
     };
 
@@ -663,7 +672,7 @@ describe("text result provider", () => {
   test("sanitizes unexpected provider errors before UI display", () => {
     expect(
       sanitizeTextResultProviderError(
-        new Error("raw private source text from provider"),
+        new Error("__PROVIDER_ERROR_SENTINEL__"),
       ),
     ).toBe("Text result provider failed.");
 

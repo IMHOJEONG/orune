@@ -1321,6 +1321,9 @@ function DraftComparisonPanel({
             <span>{modelBoundary.providerLabel}</span>
             <strong>{modelBoundary.outputLabel}</strong>
           </div>
+          <span className="draft-comparison-network">
+            Network: {modelBoundary.networkLabel}
+          </span>
           <p>{modelResult.body}</p>
         </article>
         <article aria-label="Local draft comparison">
@@ -1328,6 +1331,9 @@ function DraftComparisonPanel({
             <span>Local draft baseline</span>
             <strong>{localBoundary.outputLabel}</strong>
           </div>
+          <span className="draft-comparison-network">
+            Network: {localBoundary.networkLabel}
+          </span>
           <p>{localDraftResult.body}</p>
           <button
             type="button"

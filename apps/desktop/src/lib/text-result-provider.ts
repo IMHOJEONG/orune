@@ -470,6 +470,7 @@ function createModelAdapterPrompt(
 ) {
   return [
     "Create a concise, directly usable draft for the user's command.",
+    "Do not add facts, dates, owners, promises, or commitments that are not present in the source.",
     `Command: ${input.command}`,
     `Instruction: ${input.instruction}`,
     `Source kind: ${source.kind}`,
@@ -643,7 +644,7 @@ function customerReplyDraft(sourceText: string) {
     "",
     `Current update: ${sentence}`,
     "",
-    "I will check the next step and share a clearer update as soon as it is ready.",
+    "I will share the next confirmed update when it is available.",
   ].join("\n");
 }
 
