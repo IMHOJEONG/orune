@@ -1,8 +1,10 @@
 import { describe, expect, test } from "bun:test";
 import {
+  createUnavailableExternalModelCallPreflightResult,
   createUnavailableProviderCredentialResult,
   deleteProviderCredential,
   getProviderCredentialStatus,
+  prepareExternalModelCall,
   providerCredentialService,
   saveProviderCredential,
 } from "./provider-credentials";
@@ -30,5 +32,20 @@ describe("provider credential command wrapper", () => {
     expect(serialized).not.toContain(rawApiKey);
     expect(serialized).not.toContain("apiKey");
     expect(serialized).not.toContain("secret");
+  });
+
+  test("keeps external model preflight closed outside Tauri preview", async () => {
+    const preflight = await prepareExternalModelCall({
+      providerKind: "openai-compatible-planned",
+      previewId: "preview-1",
+      networkConsentPreviewId: "preview-1",
+      networkConsentProviderKind: "openai-compatible-planned",
+    });
+
+    expect(preflight).toEqual(createUnavailableExternalModelCallPreflightResult());
+    expect(preflight.canCall).toBe(false);
+    expect(preflight.credentialRead).toBe(false);
+    expect(preflight.networkTransfer).toBe(true);
+    expect(preflight.networkCallStarted).toBe(false);
   });
 });

@@ -25,6 +25,34 @@ export type ProviderCredentialCommandResult = {
   detailCode: string;
 };
 
+export type ExternalModelCallPreflightStatus =
+  | "ready"
+  | "consent-required"
+  | "credential-missing"
+  | "credential-unavailable"
+  | "credential-access-failed"
+  | "invalid";
+
+export type ExternalModelCallPreflightResult = {
+  providerKind: "openai-compatible-planned" | "unsupported";
+  credentialProviderKind: ProviderCredentialProviderKind;
+  credentialSlot: ProviderCredentialSlot;
+  networkTransfer: boolean;
+  networkCallStarted: boolean;
+  credentialRead: boolean;
+  canCall: boolean;
+  status: ExternalModelCallPreflightStatus;
+  detailCode: string;
+};
+
+export type ExternalModelCallPreflightRequest = {
+  providerKind: "openai-compatible-planned";
+  credentialSlot?: "default";
+  previewId: string;
+  networkConsentPreviewId?: string;
+  networkConsentProviderKind?: "openai-compatible-planned";
+};
+
 export type ProviderCredentialTarget = {
   providerKind: Extract<ProviderCredentialProviderKind, "openai-compatible">;
   slot: Extract<ProviderCredentialSlot, "default">;
@@ -48,6 +76,22 @@ export function createUnavailableProviderCredentialResult(
     storageKind: "os-native",
     configured: false,
     status: "unavailable",
+    detailCode,
+  };
+}
+
+export function createUnavailableExternalModelCallPreflightResult(
+  detailCode = "native-preflight-unavailable",
+): ExternalModelCallPreflightResult {
+  return {
+    providerKind: "openai-compatible-planned",
+    credentialProviderKind: externalProviderCredentialTarget.providerKind,
+    credentialSlot: externalProviderCredentialTarget.slot,
+    networkTransfer: true,
+    networkCallStarted: false,
+    credentialRead: false,
+    canCall: false,
+    status: "credential-unavailable",
     detailCode,
   };
 }
@@ -97,6 +141,24 @@ export async function deleteProviderCredential(
     "delete_provider_credential",
     {
       request: target,
+    },
+  );
+}
+
+export async function prepareExternalModelCall(
+  request: ExternalModelCallPreflightRequest,
+) {
+  if (!isTauriRuntime()) {
+    return createUnavailableExternalModelCallPreflightResult();
+  }
+
+  return invokeOrune<ExternalModelCallPreflightResult>(
+    "prepare_external_model_call",
+    {
+      request: {
+        credentialSlot: "default",
+        ...request,
+      },
     },
   );
 }

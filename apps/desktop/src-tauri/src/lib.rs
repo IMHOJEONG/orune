@@ -28,7 +28,8 @@ pub fn run() {
             commands::run_command_execution,
             credentials::save_provider_credential,
             credentials::get_provider_credential_status,
-            credentials::delete_provider_credential
+            credentials::delete_provider_credential,
+            credentials::prepare_external_model_call
         ])
         .run(tauri::generate_context!())
         .expect("failed to run Orune desktop app");

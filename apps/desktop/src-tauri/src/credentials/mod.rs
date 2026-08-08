@@ -114,6 +114,30 @@ pub struct ProviderCredentialCommandResult {
     pub detail_code: &'static str,
 }
 
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ExternalModelCallPreflightRequest {
+    provider_kind: String,
+    credential_slot: String,
+    preview_id: String,
+    network_consent_preview_id: Option<String>,
+    network_consent_provider_kind: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct ExternalModelCallPreflightResult {
+    pub provider_kind: &'static str,
+    pub credential_provider_kind: &'static str,
+    pub credential_slot: &'static str,
+    pub network_transfer: bool,
+    pub network_call_started: bool,
+    pub credential_read: bool,
+    pub can_call: bool,
+    pub status: &'static str,
+    pub detail_code: &'static str,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ProviderCredentialReadGrant {
     pub preview_id: String,
@@ -305,6 +329,13 @@ pub async fn delete_provider_credential(
     delete_provider_credential_with_store(request, &OsNativeProviderCredentialStore::production())
 }
 
+#[tauri::command]
+pub async fn prepare_external_model_call(
+    request: ExternalModelCallPreflightRequest,
+) -> ExternalModelCallPreflightResult {
+    prepare_external_model_call_with_store(request, &OsNativeProviderCredentialStore::production())
+}
+
 pub fn save_provider_credential_with_store<S: ProviderCredentialStore>(
     request: ProviderCredentialSaveRequest,
     store: &S,
@@ -366,6 +397,88 @@ pub fn read_provider_credential_for_model_call<S: ProviderCredentialStore>(
     store.read_provider_credential(credential_ref)
 }
 
+pub fn prepare_external_model_call_with_store<S: ProviderCredentialStore>(
+    request: ExternalModelCallPreflightRequest,
+    store: &S,
+) -> ExternalModelCallPreflightResult {
+    let Ok((provider_kind, credential_provider_kind)) =
+        map_model_provider_to_credential_provider(&request.provider_kind)
+    else {
+        return result_external_model_preflight_invalid("model-provider-unsupported");
+    };
+    let Ok(credential_ref) =
+        parse_provider_credential_ref(credential_provider_kind, &request.credential_slot)
+    else {
+        return result_external_model_preflight_invalid("provider-credential-target-invalid");
+    };
+
+    let Some(network_consent_preview_id) = request.network_consent_preview_id else {
+        return result_external_model_preflight(
+            provider_kind,
+            credential_provider_kind,
+            credential_ref,
+            false,
+            false,
+            "consent-required",
+            "network-consent-required",
+        );
+    };
+    let Some(network_consent_provider_kind) = request.network_consent_provider_kind else {
+        return result_external_model_preflight(
+            provider_kind,
+            credential_provider_kind,
+            credential_ref,
+            false,
+            false,
+            "consent-required",
+            "network-consent-required",
+        );
+    };
+
+    let has_matching_consent = network_consent_preview_id == request.preview_id
+        && network_consent_provider_kind == request.provider_kind;
+
+    if !has_matching_consent {
+        return result_external_model_preflight(
+            provider_kind,
+            credential_provider_kind,
+            credential_ref,
+            false,
+            false,
+            "consent-required",
+            "network-consent-mismatch",
+        );
+    }
+
+    let grant = ProviderCredentialReadGrant {
+        preview_id: request.preview_id,
+        provider_kind: credential_provider_kind.into(),
+        network_consent_preview_id,
+        network_consent_provider_kind: credential_provider_kind.into(),
+    };
+
+    match read_provider_credential_for_model_call(credential_ref, grant, store) {
+        Ok(secret) => {
+            drop(secret);
+            result_external_model_preflight(
+                provider_kind,
+                credential_provider_kind,
+                credential_ref,
+                true,
+                true,
+                "ready",
+                "model-call-ready",
+            )
+        }
+        Err(error) => result_external_model_preflight_from_credential_error(
+            provider_kind,
+            credential_provider_kind,
+            credential_ref,
+            error,
+        ),
+    }
+}
+
 fn validate_read_grant(
     credential_ref: ProviderCredentialRef,
     grant: ProviderCredentialReadGrant,
@@ -380,6 +493,95 @@ fn validate_read_grant(
     Err(ProviderCredentialError::InvalidRequest(
         "network-consent-mismatch",
     ))
+}
+
+fn map_model_provider_to_credential_provider(
+    provider_kind: &str,
+) -> Result<(&'static str, &'static str), ProviderCredentialError> {
+    match provider_kind {
+        "openai-compatible-planned" => Ok(("openai-compatible-planned", "openai-compatible")),
+        _ => Err(ProviderCredentialError::InvalidRequest(
+            "model-provider-unsupported",
+        )),
+    }
+}
+
+fn result_external_model_preflight(
+    provider_kind: &'static str,
+    credential_provider_kind: &'static str,
+    credential_ref: ProviderCredentialRef,
+    credential_read: bool,
+    can_call: bool,
+    status: &'static str,
+    detail_code: &'static str,
+) -> ExternalModelCallPreflightResult {
+    ExternalModelCallPreflightResult {
+        provider_kind,
+        credential_provider_kind,
+        credential_slot: credential_ref.slot.as_str(),
+        network_transfer: true,
+        network_call_started: false,
+        credential_read,
+        can_call,
+        status,
+        detail_code,
+    }
+}
+
+fn result_external_model_preflight_invalid(
+    detail_code: &'static str,
+) -> ExternalModelCallPreflightResult {
+    ExternalModelCallPreflightResult {
+        provider_kind: "unsupported",
+        credential_provider_kind: "unsupported",
+        credential_slot: "unsupported",
+        network_transfer: false,
+        network_call_started: false,
+        credential_read: false,
+        can_call: false,
+        status: "invalid",
+        detail_code,
+    }
+}
+
+fn result_external_model_preflight_from_credential_error(
+    provider_kind: &'static str,
+    credential_provider_kind: &'static str,
+    credential_ref: ProviderCredentialRef,
+    error: ProviderCredentialError,
+) -> ExternalModelCallPreflightResult {
+    match error {
+        ProviderCredentialError::CredentialMissing => result_external_model_preflight(
+            provider_kind,
+            credential_provider_kind,
+            credential_ref,
+            true,
+            false,
+            "credential-missing",
+            "credential-not-configured",
+        ),
+        ProviderCredentialError::SecureStoreUnavailable => result_external_model_preflight(
+            provider_kind,
+            credential_provider_kind,
+            credential_ref,
+            true,
+            false,
+            "credential-unavailable",
+            "secure-store-unavailable",
+        ),
+        ProviderCredentialError::CredentialAccessFailed => result_external_model_preflight(
+            provider_kind,
+            credential_provider_kind,
+            credential_ref,
+            true,
+            false,
+            "credential-access-failed",
+            "credential-access-failed",
+        ),
+        ProviderCredentialError::InvalidRequest(detail_code) => {
+            result_external_model_preflight_invalid(detail_code)
+        }
+    }
 }
 
 fn status_for_store<S: ProviderCredentialStore>(
@@ -771,6 +973,140 @@ mod tests {
             ProviderCredentialError::InvalidRequest("network-consent-mismatch")
         );
         assert_eq!(store.read_count(), 0);
+    }
+
+    #[test]
+    fn external_model_preflight_requires_consent_before_credential_read() {
+        let store = FakeProviderCredentialStore::default();
+
+        save_provider_credential_with_store(save_request(SECRET), &store);
+
+        let result = prepare_external_model_call_with_store(
+            ExternalModelCallPreflightRequest {
+                provider_kind: "openai-compatible-planned".into(),
+                credential_slot: "default".into(),
+                preview_id: "preview-1".into(),
+                network_consent_preview_id: None,
+                network_consent_provider_kind: None,
+            },
+            &store,
+        );
+
+        assert_eq!(result.status, "consent-required");
+        assert_eq!(result.detail_code, "network-consent-required");
+        assert!(!result.can_call);
+        assert!(!result.credential_read);
+        assert!(!result.network_call_started);
+        assert_eq!(store.read_count(), 0);
+    }
+
+    #[test]
+    fn external_model_preflight_rejects_mismatched_consent_before_credential_read() {
+        let store = FakeProviderCredentialStore::default();
+
+        save_provider_credential_with_store(save_request(SECRET), &store);
+
+        let result = prepare_external_model_call_with_store(
+            ExternalModelCallPreflightRequest {
+                provider_kind: "openai-compatible-planned".into(),
+                credential_slot: "default".into(),
+                preview_id: "preview-1".into(),
+                network_consent_preview_id: Some("preview-2".into()),
+                network_consent_provider_kind: Some("openai-compatible-planned".into()),
+            },
+            &store,
+        );
+
+        assert_eq!(result.status, "consent-required");
+        assert_eq!(result.detail_code, "network-consent-mismatch");
+        assert!(!result.can_call);
+        assert!(!result.credential_read);
+        assert!(!result.network_call_started);
+        assert_eq!(store.read_count(), 0);
+    }
+
+    #[test]
+    fn external_model_preflight_reads_credential_only_after_matching_consent() {
+        let store = FakeProviderCredentialStore::default();
+
+        save_provider_credential_with_store(save_request(SECRET), &store);
+
+        let result = prepare_external_model_call_with_store(
+            ExternalModelCallPreflightRequest {
+                provider_kind: "openai-compatible-planned".into(),
+                credential_slot: "default".into(),
+                preview_id: "preview-1".into(),
+                network_consent_preview_id: Some("preview-1".into()),
+                network_consent_provider_kind: Some("openai-compatible-planned".into()),
+            },
+            &store,
+        );
+
+        assert_eq!(result.provider_kind, "openai-compatible-planned");
+        assert_eq!(result.credential_provider_kind, "openai-compatible");
+        assert_eq!(result.credential_slot, "default");
+        assert_eq!(result.status, "ready");
+        assert_eq!(result.detail_code, "model-call-ready");
+        assert!(result.network_transfer);
+        assert!(!result.network_call_started);
+        assert!(result.credential_read);
+        assert!(result.can_call);
+        assert_eq!(store.read_count(), 1);
+
+        let serialized = serde_json::to_string(&result).expect("preflight result serializes");
+        assert!(!serialized.contains(SECRET));
+        assert!(!serialized.contains("apiKey"));
+        assert!(!serialized.contains("secret"));
+    }
+
+    #[test]
+    fn external_model_preflight_maps_missing_credential_without_raw_detail() {
+        let store = FakeProviderCredentialStore::default();
+
+        let result = prepare_external_model_call_with_store(
+            ExternalModelCallPreflightRequest {
+                provider_kind: "openai-compatible-planned".into(),
+                credential_slot: "default".into(),
+                preview_id: "preview-1".into(),
+                network_consent_preview_id: Some("preview-1".into()),
+                network_consent_provider_kind: Some("openai-compatible-planned".into()),
+            },
+            &store,
+        );
+
+        assert_eq!(result.status, "credential-missing");
+        assert_eq!(result.detail_code, "credential-not-configured");
+        assert!(result.credential_read);
+        assert!(!result.can_call);
+        assert!(!result.network_call_started);
+        assert_eq!(store.read_count(), 1);
+    }
+
+    #[test]
+    fn external_model_preflight_maps_unavailable_store_without_plaintext_fallback() {
+        let store = UnavailableProviderCredentialStore;
+
+        let result = prepare_external_model_call_with_store(
+            ExternalModelCallPreflightRequest {
+                provider_kind: "openai-compatible-planned".into(),
+                credential_slot: "default".into(),
+                preview_id: "preview-1".into(),
+                network_consent_preview_id: Some("preview-1".into()),
+                network_consent_provider_kind: Some("openai-compatible-planned".into()),
+            },
+            &store,
+        );
+
+        assert_eq!(result.status, "credential-unavailable");
+        assert_eq!(result.detail_code, "secure-store-unavailable");
+        assert!(result.credential_read);
+        assert!(!result.can_call);
+        assert!(!result.network_call_started);
+
+        let serialized = serde_json::to_string(&result).expect("preflight result serializes");
+        assert!(!serialized.contains(SECRET));
+        assert!(!serialized.contains("plaintext"));
+        assert!(!serialized.contains("fallback"));
     }
 
     #[test]

@@ -45,6 +45,8 @@ adapter가 runtime에서 raw prompt, raw response, source text 같은 extra fiel
 
 외부 provider kind는 이 wrapper를 쓰더라도 matching `networkConsent` token 없이는 adapter 함수가 호출되지 않아야 합니다. Preview id가 다른 consent token도 무효이며, 이 경우 adapter function 자체가 실행되지 않아야 합니다.
 
+OpenAI-compatible external provider는 `createOpenAiCompatibleTextResultProvider`를 통해 붙입니다. 이 helper는 실제 adapter를 호출하기 전에 native `prepare_external_model_call` preflight를 호출합니다. preflight가 `canCall`을 반환하지 않으면 실제 adapter는 실행되지 않습니다.
+
 Adapter가 `partial`을 반환하면 실패로 취급하지 않습니다. Result surface는 사용 가능한 초안으로 보여주되, UI는 계속 partial 상태와 검토 필요성을 표시해야 합니다. Adapter failure는 raw error를 직접 노출하지 않고 sanitized failed state로만 올라옵니다.
 
 ## Diagnostic Provider
@@ -193,6 +195,7 @@ Native credential command는 먼저 metadata-only contract로 추가합니다.
 - `save_provider_credential`
 - `get_provider_credential_status`
 - `delete_provider_credential`
+- `prepare_external_model_call`
 
 이 command들은 raw API key를 frontend로 반환하지 않습니다. production store는 `keyring = "4"`의 `v1` feature로 OS native keyring에 저장합니다. OS store가 없으면 `secure-store-unavailable`, OS store 접근이 거부되거나 잠긴 경우에는 `credential-access-failed`로 응답합니다. plaintext file이나 app config fallback은 만들지 않습니다. test fake store는 save/status/delete contract 검증용으로만 사용합니다.
 
@@ -206,9 +209,44 @@ Settings UI는 이 command surface에 연결되어 있습니다.
 - unavailable 상태에서는 `Saved in OS secure storage`나 `Use provider`를 표시하지 않는다.
 - configured 상태에서도 provider adapter와 network consent가 별도로 준비되기 전에는 `Use provider`를 표시하지 않는다.
 
+## Native Model Preflight
+
+첫 external model adapter는 실제 네트워크 호출 전에 Rust native preflight를 통과해야 합니다.
+
+`prepare_external_model_call`은 모델 호출 자체가 아니라 호출 가능 여부를 확인하는 metadata-only command입니다.
+
+입력 경계:
+
+- model provider kind: 현재 `openai-compatible-planned`
+- credential slot: 현재 `default`
+- preview id
+- network consent preview id
+- network consent provider kind
+
+동작 경계:
+
+- consent preview id와 provider kind가 맞지 않으면 OS credential store를 읽지 않는다.
+- consent가 없거나 mismatch이면 `consent-required`를 반환한다.
+- matching consent 이후에만 `read_provider_credential_for_model_call` helper를 통해 key read를 시도한다.
+- key가 있어도 raw key는 반환하지 않고 `canCall: true`, `credentialRead: true`, `networkCallStarted: false` 같은 metadata만 반환한다.
+- key가 없으면 `credential-not-configured`, OS store가 없으면 `secure-store-unavailable`, OS 접근 실패는 `credential-access-failed`로 반환한다.
+- command 자체는 실제 provider HTTP 요청을 시작하지 않는다.
+- frontend provider helper는 browser preview fallback을 call-ready로 믿지 않는다.
+- credential missing/unavailable/access-failed는 사용자 조치가 가능한 고정 메시지로만 UI에 전달하고, 예상하지 못한 provider error는 generic message로 sanitization한다.
+
+이 preflight의 역할은 “external provider가 준비됐다”를 Settings UI에 표시하는 것이 아니라, 실제 adapter가 붙을 때 model call 직전의 native credential boundary를 고정하는 것입니다.
+
+Frontend provider wrapper는 `createOpenAiCompatibleTextResultProvider`로 분리했습니다. 이 wrapper는 기존 `generateTextResult`의 network consent gate를 먼저 통과한 뒤 native preflight를 호출합니다. Native preflight가 다음 조건을 모두 만족할 때만 실제 model adapter function을 실행합니다.
+
+- `canCall: true`
+- `credentialRead: true`
+- `networkTransfer: true`
+- `networkCallStarted: false`
+
+따라서 preflight가 success처럼 보이더라도 이미 network call을 시작했다고 표시하거나 credential read metadata가 닫혀 있으면 adapter는 실행되지 않습니다.
+
 ## Next Checks
 
 - provider result comparison UI를 `local-draft`와 실제 adapter provider 결과에 맞춰 설계한다.
-- macOS Keychain에 실제 entry 생성/삭제가 되는지 manual check를 진행한다.
 - Linux Secret Service unavailable case를 manual check한다.
-- model provider call path에서 key read가 network consent token 이후에만 발생하도록 통합 테스트를 확장한다.
+- `createOpenAiCompatibleTextResultProvider`에 실제 OpenAI-compatible HTTP adapter를 붙이기 전 request/response sanitization contract를 설계한다.

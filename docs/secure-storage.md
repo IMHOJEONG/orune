@@ -200,6 +200,7 @@ trait CredentialStore {
 현재 구현 상태:
 
 - `save_provider_credential`, `get_provider_credential_status`, `delete_provider_credential` Tauri command가 추가되었다.
+- `prepare_external_model_call` Tauri command가 추가되었다. 이 command는 실제 provider network call을 만들지 않고, matching network consent 이후에만 credential read 가능 여부를 metadata로 확인한다.
 - command response는 `providerKind`, `slot`, `service`, `storageKind`, `configured`, `status`, `detailCode`만 반환한다.
 - API key request type은 deserialize-only이며 command response로 serialize되지 않는다.
 - `keyring = "4"`의 `v1` feature를 desktop crate에만 추가했다.
@@ -208,6 +209,9 @@ trait CredentialStore {
 - OS store가 잠겼거나 접근 거부/플랫폼 오류가 발생하면 `credential-access-failed`로 degrade하며 platform error string을 UI result에 포함하지 않는다.
 - test fake store는 save/status/delete contract 검증용으로만 사용한다.
 - provider credential read helper는 preview id와 provider kind가 network consent token과 맞을 때만 store read를 수행한다.
+- model preflight command는 consent가 없거나 mismatch이면 store read를 하지 않는다.
+- model preflight command는 key를 읽을 수 있어도 raw key 대신 `canCall`, `credentialRead`, `networkCallStarted: false`, `detailCode` 같은 metadata만 반환한다.
+- frontend external model provider helper는 preflight `canCall` 이후에만 실제 adapter 함수를 호출한다.
 - Settings UI는 status/check/save/delete command를 호출한다.
 - Settings UI의 API key 입력은 controlled React state에 넣지 않고, save 시도 후 입력 필드를 비운다. command result에는 key 원문이 포함되지 않는다.
 - macOS에서는 test-only service를 사용한 manual smoke test로 save/read/delete roundtrip을 확인했다. production credential account는 건드리지 않았다.
@@ -231,6 +235,8 @@ trait CredentialStore {
 - invalid request가 사용자 입력을 echo하지 않는다.
 - credential read는 matching network consent 전에는 store read를 수행하지 않는다.
 - matching network consent 이후에만 provider adapter가 credential read helper를 사용할 수 있다.
+- external model preflight는 consent 전에는 credential read를 수행하지 않고, success/error result에도 raw key를 포함하지 않는다.
+- external model provider factory는 native preflight가 `canCall`을 반환할 때만 adapter를 호출한다.
 - Settings UI는 unavailable 상태에서 `Saved in OS secure storage`나 `Use provider`를 렌더링하지 않는다.
 - Settings UI는 configured 상태에서도 external provider를 `Ready`로 승격하지 않는다.
 - frontend credential command wrapper는 browser preview에서도 raw key를 result로 반환하지 않는다.

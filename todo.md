@@ -82,6 +82,8 @@ Orune은 단순한 AI command palette가 아니라, 사용자가 붙인 맥락�
 - [x] Rust direct keyring adapter를 production credential store로 연결한다.
 - [x] keyring unavailable과 access failed를 분리하고 platform error string을 숨긴다.
 - [x] macOS Keychain test-only service entry 생성/조회/삭제 manual smoke test를 진행한다.
+- [x] external model native preflight command가 consent 이후에만 credential read를 시도하도록 고정한다.
+- [x] OpenAI-compatible provider wrapper가 native preflight success 이후에만 adapter를 실행하도록 고정한다.
 - [ ] Linux Secret Service unavailable/access-failed manual check를 진행한다.
 
 ## P3: Product Value Loops
@@ -106,7 +108,7 @@ Orune은 단순한 AI command palette가 아니라, 사용자가 붙인 맥락�
 - 무료 모델을 기본값으로 둘 경우 rate limit, latency, privacy notice를 어디에 보여줄지?
 - provider prompt는 runtime 내부에서만 만들지, preview에 sanitized prompt summary를 보여줄지?
 - 사용자가 model call을 승인해야 하는 기준은 network 전송 여부인지, provider 종류인지?
-- 첫 실제 provider adapter는 credential read helper를 어떻게 호출할지?
+- OpenAI-compatible HTTP adapter는 request body, response body, provider error를 어디까지 sanitize할지?
 
 ## Current Verification
 
@@ -121,3 +123,5 @@ Orune은 단순한 AI command palette가 아니라, 사용자가 붙인 맥락�
 - [x] Settings UI credential check/save/delete 연결 및 unavailable UX 테스트 추가
 - [x] Rust keyring v4/v1 dependency review 및 production adapter 연결
 - [x] macOS OS native credential store manual smoke test 통과
+- [x] native external model preflight consent/key-read boundary 추가
+- [x] external model provider wrapper preflight gate 테스트 추가

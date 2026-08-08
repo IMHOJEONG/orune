@@ -14,6 +14,7 @@
 6. [06-next-work-candidates.md](./06-next-work-candidates.md)는 다음 작업 후보를 고를 때 사용한다.
 7. [07-provider-credential-storage.md](./07-provider-credential-storage.md)는 API key와 provider credential 저장 경계를 바꿀 때 사용한다.
 8. [08-os-keyring-adapter.md](./08-os-keyring-adapter.md)는 OS native keyring adapter를 추가하거나 수정할 때 사용한다.
+9. [09-model-provider-preflight.md](./09-model-provider-preflight.md)는 external model provider call 전 credential/consent preflight를 바꿀 때 사용한다.
 
 ## 최소 완료 기준
 

@@ -87,6 +87,7 @@ export type TextResultModelAdapterInput = {
   sourceKind: TextResultSourceKind;
   sourceText: string;
   prompt: string;
+  networkConsent?: TextResultProviderConsent;
   now?: Date;
 };
 
@@ -194,6 +195,7 @@ export function createModelAdapterTextResultProvider({
         sourceKind: source.kind,
         sourceText: source.text,
         prompt: createModelAdapterPrompt(input, source),
+        networkConsent: input.networkConsent,
         now: input.now,
       });
       const body = adapterOutput.body.trim();
@@ -266,6 +268,18 @@ export function sanitizeTextResultProviderError(error: unknown) {
   }
 
   if (message === "Network consent required before provider call.") {
+    return message;
+  }
+
+  if (message === "Provider credential is not configured.") {
+    return message;
+  }
+
+  if (message === "Provider credential store is unavailable.") {
+    return message;
+  }
+
+  if (message === "Provider credential access failed.") {
     return message;
   }
 
