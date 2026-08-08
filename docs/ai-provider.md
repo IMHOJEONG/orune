@@ -53,6 +53,8 @@ Frontend default adapter는 native `run_openai_compatible_text_model` command를
 
 Local Model Beta는 `createOllamaTextResultProvider`와 native `run_ollama_text_model` command로 분리합니다. 이 command는 external preflight, network consent, OS credential store를 사용하지 않습니다. 대신 endpoint kind를 `ollama-local`로 고정하고, native 내부 endpoint를 `http://127.0.0.1:11434/api/chat`로 제한합니다. Frontend가 임의 endpoint를 넘겨 외부 host로 prompt를 보내는 구조를 만들지 않습니다.
 
+Settings의 `Check Ollama`는 native `get_ollama_model_status` command를 호출합니다. 이 command도 endpoint URL을 frontend에서 받지 않고 native 내부 `http://127.0.0.1:11434/api/tags`로 고정합니다. 목적은 모델 실행 전에 Ollama 서버가 켜져 있고 `llama3.2`가 설치되어 있는지 metadata만 확인하는 것입니다. 설치된 모델 이름 목록은 readiness 판단에만 쓰고 audit/history/result에는 저장하지 않습니다.
+
 Adapter가 `partial`을 반환하면 실패로 취급하지 않습니다. Result surface는 사용 가능한 초안으로 보여주되, UI는 계속 partial 상태와 검토 필요성을 표시해야 합니다. Adapter failure는 raw error를 직접 노출하지 않고 sanitized failed state로만 올라옵니다.
 
 ## Diagnostic Provider
@@ -83,6 +85,7 @@ Adapter가 `partial`을 반환하면 실패로 취급하지 않습니다. Result
 
 - [Ollama API introduction](https://docs.ollama.com/api/introduction)
 - [Ollama chat API](https://docs.ollama.com/api/chat)
+- [Ollama list local models API](https://github.com/ollama/ollama/blob/main/docs/api.md#list-local-models)
 - [OpenAI open-weight models, gpt-oss](https://help.openai.com/en/articles/11870455-openai-open-weight-models-gpt-oss)
 
 ## First Real Provider Boundary
@@ -314,10 +317,11 @@ Native result contract:
 
 - command는 Tauri invoke handler에 등록되어 있다.
 - Settings UI에서 `Local Model Beta`를 선택하면 frontend provider가 이 command를 호출한다.
+- Settings UI에서 `Check Ollama`를 누르면 native `get_ollama_model_status` command가 `/api/tags`로 readiness를 확인한다.
 - production HTTP client는 `reqwest` blocking client를 사용하지만 endpoint는 native 내부 `127.0.0.1:11434/api/chat`로 고정한다.
 - frontend는 endpoint URL을 넘기지 않고 `endpointKind: "ollama-local"` metadata만 넘긴다.
 - external network consent, OS credential store, API key preflight를 사용하지 않는다.
-- fake HTTP client test로 request construction, unavailable, missing model, partial, error redaction을 검증한다.
+- fake HTTP client test로 status check, request construction, unavailable, missing model, partial, error redaction을 검증한다.
 
 이 command가 external provider와 분리되어야 하는 이유는 “로컬 서버 요청”과 “외부 provider 전송”의 사용자 의미가 다르기 때문입니다. Ollama 호출은 앱 프로세스 밖의 로컬 프로세스로 prompt를 보내지만, 외부 provider로 보내지는 않습니다. UI 문구는 이 둘을 섞지 않아야 합니다.
 
@@ -332,6 +336,17 @@ Ollama request contract:
 - request body에는 model, messages, `stream: false`, bounded options만 넣는다.
 - native result에는 request body, prompt, source text, raw Ollama JSON, raw provider error body를 넣지 않는다.
 - request/response Debug output은 prompt와 assistant body를 redaction한다.
+
+Ollama readiness contract:
+
+- provider kind는 `ollama-planned`만 허용한다.
+- endpoint kind는 `ollama-local`만 허용한다.
+- 실제 status endpoint는 native 내부 `http://127.0.0.1:11434/api/tags`로 고정한다.
+- model name은 chat request와 같은 reviewed allowlist를 사용한다.
+- `llama3.2`와 `llama3.2:latest`는 같은 설치 모델로 판단한다.
+- success는 `ready`, missing model은 `model-missing`, 서버 미실행/timeout/invalid response는 `unavailable`로 표시한다.
+- native result에는 설치된 모델 이름 목록, raw tags response, raw error body를 넣지 않는다.
+- frontend는 malformed status metadata를 readiness로 받아들이지 않는다.
 
 Ollama result contract:
 

@@ -2,6 +2,8 @@ import { describe, expect, test } from "bun:test";
 import type { CommandContextSnapshot } from "@orune/shared";
 import {
   createOllamaTextResultProvider,
+  getOllamaModelStatus,
+  nativeOllamaModelStatusFromResult,
   nativeOllamaTextModelOutputFromResult,
   runOllamaTextModel,
 } from "./ollama-model-provider";
@@ -56,6 +58,48 @@ describe("ollama model provider", () => {
         prompt: "Transform this source text.",
       }),
     ).rejects.toThrow("Local model runtime is unavailable.");
+  });
+
+  test("keeps status check closed outside Tauri preview", async () => {
+    await expect(getOllamaModelStatus()).resolves.toMatchObject({
+      providerKind: "ollama-planned",
+      status: "unavailable",
+      detailCode: "desktop-runtime-unavailable",
+      model: "llama3.2",
+      installed: false,
+      networkTransfer: false,
+      localCallStarted: false,
+      credentialRead: false,
+    });
+  });
+
+  test("rejects malformed native status metadata before claiming readiness", () => {
+    expect(() =>
+      nativeOllamaModelStatusFromResult({
+        providerKind: "ollama-planned",
+        status: "ready",
+        detailCode: "local-model-ready",
+        model: "llama3.2",
+        installed: true,
+        localModel: true,
+        networkTransfer: true,
+        localCallStarted: true,
+        credentialRead: false,
+      }),
+    ).toThrow("Local model status check failed.");
+    expect(() =>
+      nativeOllamaModelStatusFromResult({
+        providerKind: "ollama-planned",
+        status: "model-missing",
+        detailCode: "ollama-model-missing",
+        model: "llama3.2",
+        installed: true,
+        localModel: true,
+        networkTransfer: false,
+        localCallStarted: true,
+        credentialRead: false,
+      }),
+    ).toThrow("Local model status check failed.");
   });
 
   test("rejects malformed native success metadata before exposing model output", () => {

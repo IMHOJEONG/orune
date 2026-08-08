@@ -24,6 +24,14 @@ describe("SettingsPanel", () => {
     expect(localModelCard).toContain("llama3.2 model");
     expect(localModelCard).toContain("No API key");
     expect(localModelCard).toContain("No external provider consent");
+    expect(localModelCard).toContain('aria-label="Ollama local status"');
+    expect(localModelCard).toContain("Check Ollama");
+    expect(localModelCard).toContain(
+      "Check Ollama to verify llama3.2 on this computer.",
+    );
+    expect(localModelCard).toContain(
+      "Check local setup before running Local Model Beta.",
+    );
     expect(localModelCard).toContain("Beta");
     expect(localModelCard).toContain("Use provider");
     expect(localModelCard).not.toContain('disabled=""');

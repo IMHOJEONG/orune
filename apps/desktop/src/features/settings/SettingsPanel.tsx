@@ -17,6 +17,11 @@ import {
   saveProviderCredential,
   type ProviderCredentialCommandResult,
 } from "../../lib/provider-credentials";
+import {
+  getOllamaModelStatus,
+  OLLAMA_DEFAULT_MODEL,
+  type NativeOllamaModelStatusResult,
+} from "../../lib/ollama-model-provider";
 
 type ProviderOption = {
   kind: TextResultProviderKind;
@@ -36,6 +41,15 @@ type SettingsPanelProps = {
   initialCredentialStatus?: ProviderCredentialCommandResult;
   onProviderSelect?: (providerKind: TextResultProviderKind) => void;
 };
+
+type OllamaStatusView =
+  | NativeOllamaModelStatusResult
+  | {
+      status: "unchecked";
+      detailCode: "not-checked";
+      model: string;
+      installed: false;
+    };
 
 const providerOptions: ProviderOption[] = [
   {
@@ -85,6 +99,16 @@ export function SettingsPanel({
   const [credentialBusy, setCredentialBusy] = useState(false);
   const [credentialNotice, setCredentialNotice] = useState(
     "External calls still require approval.",
+  );
+  const [ollamaStatus, setOllamaStatus] = useState<OllamaStatusView>({
+    status: "unchecked",
+    detailCode: "not-checked",
+    model: OLLAMA_DEFAULT_MODEL,
+    installed: false,
+  });
+  const [ollamaBusy, setOllamaBusy] = useState(false);
+  const [ollamaNotice, setOllamaNotice] = useState(
+    "Check local setup before running Local Model Beta.",
   );
   const hasFallback = Boolean(
     fallbackReason && requestedProviderKind !== activeProviderKind,
@@ -142,6 +166,22 @@ export function SettingsPanel({
 
   async function handleCredentialDelete() {
     await runCredentialCommand("delete", () => deleteProviderCredential());
+  }
+
+  async function handleOllamaStatusCheck() {
+    setOllamaBusy(true);
+
+    try {
+      const result = await getOllamaModelStatus();
+      setOllamaStatus(result);
+      setOllamaNotice(formatOllamaStatusNotice(result));
+    } catch {
+      const result = createUnavailableOllamaStatus();
+      setOllamaStatus(result);
+      setOllamaNotice(formatOllamaStatusNotice(result));
+    } finally {
+      setOllamaBusy(false);
+    }
   }
 
   async function runCredentialCommand(
@@ -234,6 +274,14 @@ export function SettingsPanel({
                   onSave={handleCredentialSave}
                 />
               ) : null}
+              {option.kind === "ollama-planned" ? (
+                <OllamaProviderStatusControls
+                  busy={ollamaBusy}
+                  notice={ollamaNotice}
+                  status={ollamaStatus}
+                  onCheck={handleOllamaStatusCheck}
+                />
+              ) : null}
               <button
                 type="button"
                 disabled={!isSelectable}
@@ -255,6 +303,36 @@ export function SettingsPanel({
 }
 
 type CredentialCommandAction = "check" | "save" | "delete";
+
+type OllamaProviderStatusControlsProps = {
+  busy: boolean;
+  notice: string;
+  status: OllamaStatusView;
+  onCheck: () => void;
+};
+
+function OllamaProviderStatusControls({
+  busy,
+  notice,
+  status,
+  onCheck,
+}: OllamaProviderStatusControlsProps) {
+  return (
+    <div className="provider-credential-form" aria-label="Ollama local status">
+      <div className="provider-credential-actions">
+        <button type="button" disabled={busy} onClick={onCheck}>
+          Check Ollama
+        </button>
+      </div>
+      <p className="provider-credential-note" role="status">
+        {formatOllamaStatusNote(status)}
+      </p>
+      <p className="provider-credential-notice" aria-live="polite">
+        {notice}
+      </p>
+    </div>
+  );
+}
 
 type ExternalProviderCredentialControlsProps = {
   apiKeyInputRef: RefObject<HTMLInputElement | null>;
@@ -341,8 +419,7 @@ function getCredentialLabel(
       return "Invalid request";
   }
 
-  const exhaustiveStatus: never = status.status;
-  return exhaustiveStatus;
+  return "Local model status unavailable.";
 }
 
 function formatCredentialStatusNote(status: ProviderCredentialCommandResult) {
@@ -359,8 +436,7 @@ function formatCredentialStatusNote(status: ProviderCredentialCommandResult) {
       return "Credential target invalid. Provider calls stay disabled.";
   }
 
-  const exhaustiveStatus: never = status.status;
-  return exhaustiveStatus;
+  return "Local model status check could not complete.";
 }
 
 function formatCredentialCommandNotice(
@@ -392,6 +468,58 @@ function formatCredentialCommandNotice(
   return status.status === "configured"
     ? "Credential is configured."
     : "Credential is not configured.";
+}
+
+function createUnavailableOllamaStatus(): OllamaStatusView {
+  return {
+    status: "unavailable",
+    detailCode: "desktop-runtime-unavailable",
+    model: OLLAMA_DEFAULT_MODEL,
+    installed: false,
+    providerKind: "ollama-planned",
+    localModel: true,
+    networkTransfer: false,
+    localCallStarted: false,
+    credentialRead: false,
+  };
+}
+
+function formatOllamaStatusNote(status: OllamaStatusView) {
+  switch (status.status) {
+    case "unchecked":
+      return `Check Ollama to verify ${status.model} on this computer.`;
+    case "ready":
+      return `${status.model} is installed. Local model calls use local Ollama only.`;
+    case "model-missing":
+      return `Install the model with: ollama pull ${status.model}`;
+    case "unavailable":
+      return status.detailCode === "desktop-runtime-unavailable"
+        ? "Desktop runtime is required to check local Ollama."
+        : "Ollama is not running on this computer.";
+    case "invalid":
+      return "Local model status request was rejected.";
+  }
+
+  return "Local model status unavailable.";
+}
+
+function formatOllamaStatusNotice(status: OllamaStatusView) {
+  switch (status.status) {
+    case "unchecked":
+      return "Check local setup before running Local Model Beta.";
+    case "ready":
+      return "Local Model Beta is ready for the selected model.";
+    case "model-missing":
+      return "Ollama is reachable, but the selected model must be pulled first.";
+    case "unavailable":
+      return status.detailCode === "desktop-runtime-unavailable"
+        ? "Open the desktop app to check local Ollama."
+        : "Start Ollama, then check again.";
+    case "invalid":
+      return "Local model settings need review before use.";
+  }
+
+  return "Local model status check could not complete.";
 }
 
 function formatProviderFallbackNotice(

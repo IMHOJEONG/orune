@@ -15,7 +15,9 @@ const OPENAI_COMPATIBLE_MAX_ATTEMPTS: u8 = 2;
 const OLLAMA_PROVIDER_KIND: &str = "ollama-planned";
 const OLLAMA_LOCAL_ENDPOINT_KIND: &str = "ollama-local";
 const OLLAMA_LOCAL_CHAT_ENDPOINT: &str = "http://127.0.0.1:11434/api/chat";
+const OLLAMA_LOCAL_TAGS_ENDPOINT: &str = "http://127.0.0.1:11434/api/tags";
 const OLLAMA_DEFAULT_TIMEOUT_MS: u64 = 20_000;
+const OLLAMA_STATUS_TIMEOUT_MS: u64 = 1_500;
 const MAX_MODEL_NAME_LENGTH: usize = 128;
 const MAX_PROMPT_LENGTH: usize = 12_000;
 const MAX_PREVIEW_ID_LENGTH: usize = 128;
@@ -59,6 +61,14 @@ pub struct OllamaTextModelRequest {
     prompt: String,
 }
 
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct OllamaModelStatusRequest {
+    provider_kind: String,
+    endpoint_kind: Option<String>,
+    model: String,
+}
+
 #[derive(Clone, Serialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
 pub struct OpenAiCompatibleTextModelResult {
@@ -88,6 +98,20 @@ pub struct OllamaTextModelResult {
     pub retryable: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub body: Option<String>,
+}
+
+#[derive(Clone, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct OllamaModelStatusResult {
+    pub provider_kind: &'static str,
+    pub status: &'static str,
+    pub detail_code: &'static str,
+    pub model: String,
+    pub installed: bool,
+    pub local_model: bool,
+    pub network_transfer: bool,
+    pub local_call_started: bool,
+    pub credential_read: bool,
 }
 
 impl std::fmt::Debug for OpenAiCompatibleTextModelResult {
@@ -125,6 +149,23 @@ impl std::fmt::Debug for OllamaTextModelResult {
     }
 }
 
+impl std::fmt::Debug for OllamaModelStatusResult {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("OllamaModelStatusResult")
+            .field("provider_kind", &self.provider_kind)
+            .field("status", &self.status)
+            .field("detail_code", &self.detail_code)
+            .field("model", &self.model)
+            .field("installed", &self.installed)
+            .field("local_model", &self.local_model)
+            .field("network_transfer", &self.network_transfer)
+            .field("local_call_started", &self.local_call_started)
+            .field("credential_read", &self.credential_read)
+            .finish()
+    }
+}
+
 #[derive(Clone)]
 pub struct OpenAiCompatibleHttpRequest {
     pub endpoint: &'static str,
@@ -138,6 +179,12 @@ pub struct OllamaHttpRequest {
     pub endpoint: &'static str,
     pub timeout_ms: u64,
     pub body: serde_json::Value,
+}
+
+#[derive(Clone)]
+pub struct OllamaModelListRequest {
+    pub endpoint: &'static str,
+    pub timeout_ms: u64,
 }
 
 impl std::fmt::Debug for OpenAiCompatibleHttpRequest {
@@ -159,6 +206,16 @@ impl std::fmt::Debug for OllamaHttpRequest {
             .field("endpoint", &self.endpoint)
             .field("timeout_ms", &self.timeout_ms)
             .field("body", &"<redacted>")
+            .finish()
+    }
+}
+
+impl std::fmt::Debug for OllamaModelListRequest {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("OllamaModelListRequest")
+            .field("endpoint", &self.endpoint)
+            .field("timeout_ms", &self.timeout_ms)
             .finish()
     }
 }
@@ -260,6 +317,8 @@ pub trait OllamaHttpClient {
     }
 
     fn send(&self, request: OllamaHttpRequest) -> Result<OllamaHttpResponse, OllamaHttpError>;
+
+    fn list_models(&self, request: OllamaModelListRequest) -> Result<Vec<String>, OllamaHttpError>;
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -289,6 +348,13 @@ impl OllamaHttpClient for UnavailableOllamaHttpClient {
     fn send(&self, _request: OllamaHttpRequest) -> Result<OllamaHttpResponse, OllamaHttpError> {
         Err(OllamaHttpError::Unavailable)
     }
+
+    fn list_models(
+        &self,
+        _request: OllamaModelListRequest,
+    ) -> Result<Vec<String>, OllamaHttpError> {
+        Err(OllamaHttpError::Unavailable)
+    }
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -309,6 +375,10 @@ pub struct ReqwestOllamaHttpClient;
 impl OllamaHttpClient for ReqwestOllamaHttpClient {
     fn send(&self, request: OllamaHttpRequest) -> Result<OllamaHttpResponse, OllamaHttpError> {
         send_reqwest_ollama_http_request(request)
+    }
+
+    fn list_models(&self, request: OllamaModelListRequest) -> Result<Vec<String>, OllamaHttpError> {
+        send_reqwest_ollama_model_list_request(request)
     }
 }
 
@@ -362,6 +432,29 @@ fn send_reqwest_ollama_http_request(
         .json::<OllamaChatResponse>()
         .map_err(map_reqwest_ollama_json_error)?
         .into_http_response()
+}
+
+fn send_reqwest_ollama_model_list_request(
+    request: OllamaModelListRequest,
+) -> Result<Vec<String>, OllamaHttpError> {
+    let client = reqwest::blocking::Client::builder()
+        .timeout(Duration::from_millis(request.timeout_ms))
+        .build()
+        .map_err(|_| OllamaHttpError::Unavailable)?;
+    let response = client
+        .get(request.endpoint)
+        .send()
+        .map_err(map_reqwest_ollama_error)?;
+    let status = response.status();
+
+    if let Some(error) = map_reqwest_ollama_status(status) {
+        return Err(error);
+    }
+
+    response
+        .json::<OllamaTagsResponse>()
+        .map_err(map_reqwest_ollama_json_error)
+        .map(OllamaTagsResponse::model_names)
 }
 
 fn map_reqwest_status(status: reqwest::StatusCode) -> Option<OpenAiCompatibleHttpError> {
@@ -506,6 +599,27 @@ struct OllamaChatMessage {
     content: String,
 }
 
+#[derive(Deserialize)]
+struct OllamaTagsResponse {
+    models: Vec<OllamaTagsModel>,
+}
+
+impl OllamaTagsResponse {
+    fn model_names(self) -> Vec<String> {
+        self.models
+            .into_iter()
+            .flat_map(|model| [Some(model.name), model.model])
+            .flatten()
+            .collect()
+    }
+}
+
+#[derive(Deserialize)]
+struct OllamaTagsModel {
+    name: String,
+    model: Option<String>,
+}
+
 #[tauri::command]
 pub async fn run_openai_compatible_text_model(
     request: OpenAiCompatibleTextModelRequest,
@@ -520,6 +634,11 @@ pub async fn run_openai_compatible_text_model(
 #[tauri::command]
 pub async fn run_ollama_text_model(request: OllamaTextModelRequest) -> OllamaTextModelResult {
     run_ollama_text_model_with_client(request, &ReqwestOllamaHttpClient)
+}
+
+#[tauri::command]
+pub async fn get_ollama_model_status(request: OllamaModelStatusRequest) -> OllamaModelStatusResult {
+    get_ollama_model_status_with_client(request, &ReqwestOllamaHttpClient)
 }
 
 pub fn run_openai_compatible_text_model_with_clients<
@@ -647,6 +766,39 @@ pub fn run_ollama_text_model_with_client<C: OllamaHttpClient>(
     }
 }
 
+pub fn get_ollama_model_status_with_client<C: OllamaHttpClient>(
+    request: OllamaModelStatusRequest,
+    http_client: &C,
+) -> OllamaModelStatusResult {
+    if request.provider_kind != OLLAMA_PROVIDER_KIND {
+        return ollama_status_invalid("model-provider-unsupported", request.model);
+    }
+
+    if request.endpoint_kind.as_deref() != Some(OLLAMA_LOCAL_ENDPOINT_KIND) {
+        return ollama_status_invalid("provider-endpoint-unsupported", request.model);
+    }
+
+    if request.model.trim().is_empty() || request.model.len() > MAX_MODEL_NAME_LENGTH {
+        return ollama_status_invalid("model-name-invalid", request.model);
+    }
+
+    if !is_allowed_ollama_model(&request.model) {
+        return ollama_status_invalid("model-name-unsupported", request.model);
+    }
+
+    if !http_client.is_available() {
+        return ollama_status_failed_unstarted("ollama-http-unavailable", request.model);
+    }
+
+    match http_client.list_models(OllamaModelListRequest {
+        endpoint: OLLAMA_LOCAL_TAGS_ENDPOINT,
+        timeout_ms: OLLAMA_STATUS_TIMEOUT_MS,
+    }) {
+        Ok(models) => ollama_status_from_model_list(&request.model, models),
+        Err(error) => ollama_status_from_http_error(error, request.model),
+    }
+}
+
 fn run_openai_compatible_http_with_retry<C: OpenAiCompatibleHttpClient>(
     request: OpenAiCompatibleHttpRequest,
     http_client: &C,
@@ -690,6 +842,35 @@ fn build_ollama_http_request(request: &OllamaTextModelRequest) -> OllamaHttpRequ
             }
         }),
     }
+}
+
+fn ollama_status_from_model_list(
+    requested_model: &str,
+    installed_models: Vec<String>,
+) -> OllamaModelStatusResult {
+    let installed = installed_models
+        .iter()
+        .any(|model| ollama_model_name_matches(requested_model, model));
+
+    OllamaModelStatusResult {
+        provider_kind: OLLAMA_PROVIDER_KIND,
+        status: if installed { "ready" } else { "model-missing" },
+        detail_code: if installed {
+            "local-model-ready"
+        } else {
+            "ollama-model-missing"
+        },
+        model: requested_model.into(),
+        installed,
+        local_model: true,
+        network_transfer: false,
+        local_call_started: true,
+        credential_read: false,
+    }
+}
+
+fn ollama_model_name_matches(requested_model: &str, installed_model: &str) -> bool {
+    installed_model == requested_model || installed_model == format!("{requested_model}:latest")
 }
 
 fn build_openai_compatible_http_request(
@@ -811,6 +992,46 @@ fn ollama_result_from_http_error(error: OllamaHttpError) -> OllamaTextModelResul
     };
 
     ollama_result_failed(detail_code, is_retryable_ollama_http_error(&error))
+}
+
+fn ollama_status_from_http_error(error: OllamaHttpError, model: String) -> OllamaModelStatusResult {
+    let detail_code = match error {
+        OllamaHttpError::Unavailable => "ollama-unavailable",
+        OllamaHttpError::ModelMissing => "ollama-model-missing",
+        OllamaHttpError::Timeout => "ollama-timeout",
+        OllamaHttpError::Network => "ollama-network-failed",
+        OllamaHttpError::BadRequest => "ollama-request-rejected",
+        OllamaHttpError::InvalidResponse => "ollama-response-invalid",
+    };
+
+    OllamaModelStatusResult {
+        provider_kind: OLLAMA_PROVIDER_KIND,
+        status: "unavailable",
+        detail_code,
+        model,
+        installed: false,
+        local_model: true,
+        network_transfer: false,
+        local_call_started: true,
+        credential_read: false,
+    }
+}
+
+fn ollama_status_failed_unstarted(
+    detail_code: &'static str,
+    model: String,
+) -> OllamaModelStatusResult {
+    OllamaModelStatusResult {
+        provider_kind: OLLAMA_PROVIDER_KIND,
+        status: "unavailable",
+        detail_code,
+        model,
+        installed: false,
+        local_model: true,
+        network_transfer: false,
+        local_call_started: false,
+        credential_read: false,
+    }
 }
 
 fn is_retryable_ollama_http_error(error: &OllamaHttpError) -> bool {
@@ -972,6 +1193,20 @@ fn ollama_result_invalid(detail_code: &'static str) -> OllamaTextModelResult {
     }
 }
 
+fn ollama_status_invalid(detail_code: &'static str, model: String) -> OllamaModelStatusResult {
+    OllamaModelStatusResult {
+        provider_kind: "unsupported",
+        status: "invalid",
+        detail_code,
+        model,
+        installed: false,
+        local_model: false,
+        network_transfer: false,
+        local_call_started: false,
+        credential_read: false,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1105,19 +1340,39 @@ mod tests {
     #[derive(Default)]
     struct FakeOllamaHttpClient {
         requests: Mutex<Vec<OllamaHttpRequest>>,
+        model_list_requests: Mutex<Vec<OllamaModelListRequest>>,
         response: Mutex<Option<Result<OllamaHttpResponse, OllamaHttpError>>>,
+        model_list_response: Mutex<Option<Result<Vec<String>, OllamaHttpError>>>,
     }
 
     impl FakeOllamaHttpClient {
         fn with_response(response: Result<OllamaHttpResponse, OllamaHttpError>) -> Self {
             Self {
                 requests: Mutex::new(Vec::new()),
+                model_list_requests: Mutex::new(Vec::new()),
                 response: Mutex::new(Some(response)),
+                model_list_response: Mutex::new(None),
+            }
+        }
+
+        fn with_model_list_response(response: Result<Vec<String>, OllamaHttpError>) -> Self {
+            Self {
+                requests: Mutex::new(Vec::new()),
+                model_list_requests: Mutex::new(Vec::new()),
+                response: Mutex::new(None),
+                model_list_response: Mutex::new(Some(response)),
             }
         }
 
         fn requests(&self) -> Vec<OllamaHttpRequest> {
             self.requests.lock().expect("fake ollama requests").clone()
+        }
+
+        fn model_list_requests(&self) -> Vec<OllamaModelListRequest> {
+            self.model_list_requests
+                .lock()
+                .expect("fake ollama model list requests")
+                .clone()
         }
     }
 
@@ -1130,6 +1385,21 @@ mod tests {
             self.response
                 .lock()
                 .expect("fake ollama response")
+                .take()
+                .unwrap_or(Err(OllamaHttpError::Unavailable))
+        }
+
+        fn list_models(
+            &self,
+            request: OllamaModelListRequest,
+        ) -> Result<Vec<String>, OllamaHttpError> {
+            self.model_list_requests
+                .lock()
+                .expect("fake ollama model list requests")
+                .push(request);
+            self.model_list_response
+                .lock()
+                .expect("fake ollama model list response")
                 .take()
                 .unwrap_or(Err(OllamaHttpError::Unavailable))
         }
@@ -1157,6 +1427,14 @@ mod tests {
             command: "transform_text".into(),
             model: "llama3.2".into(),
             prompt: PROMPT.into(),
+        }
+    }
+
+    fn ollama_status_request() -> OllamaModelStatusRequest {
+        OllamaModelStatusRequest {
+            provider_kind: "ollama-planned".into(),
+            endpoint_kind: Some("ollama-local".into()),
+            model: "llama3.2".into(),
         }
     }
 
@@ -1520,5 +1798,89 @@ mod tests {
         assert!(parsed.done);
         assert_eq!(parsed.done_reason.as_deref(), Some("stop"));
         assert!(!format!("{parsed:?}").contains("Local polished text."));
+    }
+
+    #[test]
+    fn ollama_status_checks_local_tags_without_credential_or_external_transfer() {
+        let http_client = FakeOllamaHttpClient::with_model_list_response(Ok(vec![
+            "llama3.2:latest".into(),
+            "gemma3:latest".into(),
+        ]));
+        let result = get_ollama_model_status_with_client(ollama_status_request(), &http_client);
+        let requests = http_client.model_list_requests();
+
+        assert_eq!(result.status, "ready");
+        assert_eq!(result.detail_code, "local-model-ready");
+        assert_eq!(result.model, "llama3.2");
+        assert!(result.installed);
+        assert!(result.local_model);
+        assert!(!result.network_transfer);
+        assert!(result.local_call_started);
+        assert!(!result.credential_read);
+        assert_eq!(requests.len(), 1);
+        assert_eq!(requests[0].endpoint, OLLAMA_LOCAL_TAGS_ENDPOINT);
+        assert_eq!(requests[0].timeout_ms, OLLAMA_STATUS_TIMEOUT_MS);
+    }
+
+    #[test]
+    fn ollama_status_reports_missing_model_without_running_chat_request() {
+        let http_client =
+            FakeOllamaHttpClient::with_model_list_response(Ok(vec!["gemma3:latest".into()]));
+        let result = get_ollama_model_status_with_client(ollama_status_request(), &http_client);
+
+        assert_eq!(result.status, "model-missing");
+        assert_eq!(result.detail_code, "ollama-model-missing");
+        assert_eq!(result.model, "llama3.2");
+        assert!(!result.installed);
+        assert!(http_client.requests().is_empty());
+        assert_eq!(http_client.model_list_requests().len(), 1);
+    }
+
+    #[test]
+    fn ollama_status_rejects_unsupported_endpoint_or_model_before_local_call() {
+        let http_client = FakeOllamaHttpClient::default();
+        let endpoint_result = get_ollama_model_status_with_client(
+            OllamaModelStatusRequest {
+                endpoint_kind: Some("http://example.com/api/tags".into()),
+                ..ollama_status_request()
+            },
+            &http_client,
+        );
+        let model_result = get_ollama_model_status_with_client(
+            OllamaModelStatusRequest {
+                model: "unreviewed-local-model".into(),
+                ..ollama_status_request()
+            },
+            &http_client,
+        );
+
+        assert_eq!(endpoint_result.status, "invalid");
+        assert_eq!(endpoint_result.detail_code, "provider-endpoint-unsupported");
+        assert_eq!(model_result.status, "invalid");
+        assert_eq!(model_result.detail_code, "model-name-unsupported");
+        assert!(http_client.model_list_requests().is_empty());
+    }
+
+    #[test]
+    fn ollama_tags_response_parser_extracts_only_model_names() {
+        let parsed = serde_json::from_str::<OllamaTagsResponse>(
+            r#"{
+              "models": [
+                {
+                  "name": "llama3.2:latest",
+                  "model": "llama3.2:latest",
+                  "size": 2019393189,
+                  "digest": "private-digest",
+                  "details": {
+                    "parameter_size": "3.2B"
+                  }
+                }
+              ]
+            }"#,
+        )
+        .expect("ollama tags response parses")
+        .model_names();
+
+        assert_eq!(parsed, vec!["llama3.2:latest", "llama3.2:latest"]);
     }
 }

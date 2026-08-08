@@ -93,9 +93,12 @@ Orune은 단순한 AI command palette가 아니라, 사용자가 붙인 맥락�
 - [x] Local Model Beta를 native `run_ollama_text_model` command와 frontend provider에 연결한다.
 - [x] Ollama endpoint를 native localhost 고정으로 제한하고 frontend 임의 URL 입력을 막는다.
 - [x] Ollama failure/status sanitizer와 malformed native success 거부 테스트를 추가한다.
+- [x] Settings에 `Check Ollama` readiness check를 추가한다.
+- [x] readiness check가 `/api/tags`를 native localhost 고정 endpoint로만 호출하도록 고정한다.
+- [x] malformed readiness metadata를 frontend가 ready 상태로 받아들이지 않게 테스트한다.
 - [ ] Local Model Beta manual smoke test를 진행한다.
-  - [ ] Ollama 미실행 상태: `Ollama is not running on this computer.`
-  - [ ] 모델 미설치 상태: `Ollama model is not installed.`
+  - [ ] `Check Ollama` 미실행 상태: `Ollama is not running on this computer.`
+  - [ ] `Check Ollama` 모델 미설치 상태: `Install the model with: ollama pull llama3.2`
   - [ ] `ollama pull llama3.2` 후 transform 성공
 - [ ] Linux Secret Service unavailable/access-failed manual check를 진행한다.
 
@@ -146,3 +149,4 @@ Orune은 단순한 AI command palette가 아니라, 사용자가 붙인 맥락�
 - [x] provider timeout/retry/error sanitization 테스트 추가
 - [x] native Ollama local adapter contract 테스트 추가
 - [x] Local Model Beta Settings/App 선택 흐름 테스트 추가
+- [x] Local Model Beta readiness check 테스트 추가

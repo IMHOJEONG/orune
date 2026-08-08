@@ -15,6 +15,9 @@ Local Model Beta, Ollama adapter, local model UI, localhost provider policy를 �
 - [x] Settings가 Local Model Beta를 무료 외부 API처럼 표현하지 않는가?
 - [x] Settings가 Ollama 앱과 모델 설치가 필요하다는 점을 보여주는가?
 - [x] browser preview에서 local model runtime unavailable 상태를 고정 메시지로 보여주는가?
+- [x] Settings status check가 `/api/tags`를 native localhost 고정 endpoint로만 호출하는가?
+- [x] readiness result가 설치 모델 목록이나 raw tags response를 저장/노출하지 않는가?
+- [x] malformed readiness metadata를 frontend가 ready 상태로 받아들이지 않는가?
 
 ## Required Tests
 
@@ -28,12 +31,17 @@ Local Model Beta, Ollama adapter, local model UI, localhost provider policy를 �
 - [x] frontend rejects malformed native success metadata
 - [x] frontend sanitizer allows only fixed local model error messages
 - [x] Settings renders Local Model Beta as selectable beta, not planned external provider
+- [x] Settings renders `Check Ollama` setup status without claiming readiness before check
 - [x] App lets the user select Local Model Beta from Settings
+- [x] native Ollama status check -> `/api/tags`, no credential read, no external network transfer
+- [x] native Ollama status check maps model missing without starting a chat request
+- [x] native Ollama status check rejects unsupported endpoint/model before local call
+- [x] frontend rejects malformed native readiness metadata
 
 ## Manual Smoke Tests
 
-- [ ] Run without Ollama running and confirm `Ollama is not running on this computer.`
-- [ ] Run with Ollama running but without `llama3.2` installed and confirm `Ollama model is not installed.`
+- [ ] Click `Check Ollama` without Ollama running and confirm `Ollama is not running on this computer.`
+- [ ] Click `Check Ollama` with Ollama running but without `llama3.2` installed and confirm `Install the model with: ollama pull llama3.2`
 - [ ] Run `ollama pull llama3.2`, select Local Model Beta, transform text, and confirm a real model draft appears.
 - [ ] Confirm result surface says `Local model draft. Sent only to local Ollama.`
 - [ ] Confirm audit/history do not store prompt, source text, raw model response, or local error body.

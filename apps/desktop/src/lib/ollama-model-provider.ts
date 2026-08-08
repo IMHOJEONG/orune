@@ -12,6 +12,12 @@ export type NativeOllamaTextModelStatus =
   | "failed"
   | "invalid";
 
+export type NativeOllamaModelStatus =
+  | "ready"
+  | "model-missing"
+  | "unavailable"
+  | "invalid";
+
 export type NativeOllamaTextModelResult = {
   providerKind: "ollama-planned" | "unsupported";
   status: NativeOllamaTextModelStatus;
@@ -23,6 +29,18 @@ export type NativeOllamaTextModelResult = {
   attempts: number;
   retryable: boolean;
   body?: string;
+};
+
+export type NativeOllamaModelStatusResult = {
+  providerKind: "ollama-planned" | "unsupported";
+  status: NativeOllamaModelStatus;
+  detailCode: string;
+  model: string;
+  installed: boolean;
+  localModel: boolean;
+  networkTransfer: boolean;
+  localCallStarted: boolean;
+  credentialRead: boolean;
 };
 
 export function createOllamaTextResultProvider({
@@ -64,6 +82,45 @@ export async function runOllamaTextModel(
   return nativeOllamaTextModelOutputFromResult(result);
 }
 
+export async function getOllamaModelStatus(): Promise<NativeOllamaModelStatusResult> {
+  if (!isTauriRuntime()) {
+    return {
+      providerKind: "ollama-planned",
+      status: "unavailable",
+      detailCode: "desktop-runtime-unavailable",
+      model: OLLAMA_DEFAULT_MODEL,
+      installed: false,
+      localModel: true,
+      networkTransfer: false,
+      localCallStarted: false,
+      credentialRead: false,
+    };
+  }
+
+  const result = await invokeOrune<NativeOllamaModelStatusResult>(
+    "get_ollama_model_status",
+    {
+      request: {
+        providerKind: "ollama-planned",
+        endpointKind: "ollama-local",
+        model: OLLAMA_DEFAULT_MODEL,
+      },
+    },
+  );
+
+  return nativeOllamaModelStatusFromResult(result);
+}
+
+export function nativeOllamaModelStatusFromResult(
+  result: NativeOllamaModelStatusResult,
+): NativeOllamaModelStatusResult {
+  if (isValidNativeOllamaModelStatus(result)) {
+    return result;
+  }
+
+  throw new Error("Local model status check failed.");
+}
+
 export function nativeOllamaTextModelOutputFromResult(
   result: NativeOllamaTextModelResult,
 ): { status?: "ready" | "partial"; body: string } {
@@ -75,6 +132,48 @@ export function nativeOllamaTextModelOutputFromResult(
   }
 
   throw new Error(formatNativeOllamaTextModelError(result));
+}
+
+function isValidNativeOllamaModelStatus(
+  result: NativeOllamaModelStatusResult,
+) {
+  const hasModel = typeof result.model === "string" && result.model.length > 0;
+  const localOnly =
+    result.networkTransfer === false && result.credentialRead === false;
+
+  if (result.status === "ready") {
+    return (
+      result.providerKind === "ollama-planned" &&
+      result.localModel === true &&
+      result.localCallStarted === true &&
+      result.installed === true &&
+      hasModel &&
+      localOnly
+    );
+  }
+
+  if (result.status === "model-missing" || result.status === "unavailable") {
+    return (
+      result.providerKind === "ollama-planned" &&
+      result.localModel === true &&
+      result.installed === false &&
+      hasModel &&
+      localOnly
+    );
+  }
+
+  if (result.status === "invalid") {
+    return (
+      result.providerKind === "unsupported" &&
+      result.localModel === false &&
+      result.localCallStarted === false &&
+      result.installed === false &&
+      hasModel &&
+      localOnly
+    );
+  }
+
+  return false;
 }
 
 function isValidNativeOllamaTextModelSuccess(
