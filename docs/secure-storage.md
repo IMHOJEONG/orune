@@ -212,6 +212,8 @@ trait CredentialStore {
 - model preflight command는 consent가 없거나 mismatch이면 store read를 하지 않는다.
 - model preflight command는 key를 읽을 수 있어도 raw key 대신 `canCall`, `credentialRead`, `networkCallStarted: false`, `detailCode` 같은 metadata만 반환한다.
 - frontend external model provider helper는 preflight `canCall` 이후에만 실제 adapter 함수를 호출한다.
+- `run_openai_compatible_text_model` native command는 frontend로 API key를 반환하지 않고, matching consent 이후 native 내부에서만 credential을 읽어 HTTP authorization 구성에 사용한다.
+- 현재 production HTTP client는 unavailable로 닫혀 있으며, fake HTTP client test가 request construction, retry, partial result, sanitized failure result를 검증한다.
 - Settings UI는 status/check/save/delete command를 호출한다.
 - Settings UI의 API key 입력은 controlled React state에 넣지 않고, save 시도 후 입력 필드를 비운다. command result에는 key 원문이 포함되지 않는다.
 - macOS에서는 test-only service를 사용한 manual smoke test로 save/read/delete roundtrip을 확인했다. production credential account는 건드리지 않았다.
@@ -237,6 +239,8 @@ trait CredentialStore {
 - matching network consent 이후에만 provider adapter가 credential read helper를 사용할 수 있다.
 - external model preflight는 consent 전에는 credential read를 수행하지 않고, success/error result에도 raw key를 포함하지 않는다.
 - external model provider factory는 native preflight가 `canCall`을 반환할 때만 adapter를 호출한다.
+- native model HTTP command는 consent 전 credential read와 network call을 모두 수행하지 않는다.
+- native model HTTP command result는 prompt/source/API key/raw provider error를 serialize하지 않는다.
 - Settings UI는 unavailable 상태에서 `Saved in OS secure storage`나 `Use provider`를 렌더링하지 않는다.
 - Settings UI는 configured 상태에서도 external provider를 `Ready`로 승격하지 않는다.
 - frontend credential command wrapper는 browser preview에서도 raw key를 result로 반환하지 않는다.

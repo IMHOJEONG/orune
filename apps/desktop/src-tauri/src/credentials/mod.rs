@@ -49,7 +49,7 @@ pub struct ProviderCredentialRef {
 }
 
 impl ProviderCredentialRef {
-    fn account(self) -> String {
+    pub(crate) fn account(self) -> String {
         format!("{}:{}", self.provider.as_str(), self.slot.as_str())
     }
 }
@@ -63,7 +63,7 @@ impl fmt::Debug for ProviderCredentialSecret {
 }
 
 impl ProviderCredentialSecret {
-    fn new(value: String) -> Result<Self, ProviderCredentialError> {
+    pub(crate) fn new(value: String) -> Result<Self, ProviderCredentialError> {
         if value.trim().is_empty() || value.len() > 4096 {
             return Err(ProviderCredentialError::InvalidRequest(
                 "credential-secret-invalid",
@@ -77,7 +77,7 @@ impl ProviderCredentialSecret {
         self.0.len()
     }
 
-    fn as_str(&self) -> &str {
+    pub(crate) fn as_str(&self) -> &str {
         &self.0
     }
 
@@ -224,7 +224,7 @@ pub struct OsNativeProviderCredentialStore {
 }
 
 impl OsNativeProviderCredentialStore {
-    const fn production() -> Self {
+    pub(crate) const fn production() -> Self {
         Self {
             service: PROVIDER_CREDENTIAL_SERVICE,
         }

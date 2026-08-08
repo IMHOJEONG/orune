@@ -283,6 +283,34 @@ export function sanitizeTextResultProviderError(error: unknown) {
     return message;
   }
 
+  if (message === "Provider HTTP adapter is unavailable.") {
+    return message;
+  }
+
+  if (message === "Provider credential was rejected.") {
+    return message;
+  }
+
+  if (message === "Provider rate limit reached.") {
+    return message;
+  }
+
+  if (message === "Provider request timed out.") {
+    return message;
+  }
+
+  if (message === "Provider network request failed.") {
+    return message;
+  }
+
+  if (message === "Provider request was rejected.") {
+    return message;
+  }
+
+  if (message === "Provider returned an invalid text result.") {
+    return message;
+  }
+
   return "Text result provider failed.";
 }
 

@@ -1,6 +1,10 @@
 import { describe, expect, test } from "bun:test";
 import type { CommandContextSnapshot } from "@orune/shared";
-import { createOpenAiCompatibleTextResultProvider } from "./external-model-provider";
+import {
+  createOpenAiCompatibleTextResultProvider,
+  runOpenAiCompatibleTextModel,
+} from "./external-model-provider";
+import type { ExternalModelCallPreflightResult } from "./provider-credentials";
 import {
   generateTextResult,
   sanitizeTextResultProviderError,
@@ -207,4 +211,83 @@ describe("external model provider", () => {
       ),
     ).toBe("Text result provider failed.");
   });
+
+  test("keeps the default native http adapter closed outside Tauri", async () => {
+    await expect(
+      runOpenAiCompatibleTextModel({
+        previewId: "preview-1",
+        command: "transform_text",
+        instruction: "Make this polite",
+        sourceKind: "selection",
+        sourceText: "Need a crisp reply.",
+        prompt: "Transform this source text.",
+        networkConsent: {
+          granted: true,
+          providerKind: "openai-compatible-planned",
+          previewId: "preview-1",
+        },
+      }),
+    ).rejects.toThrow("Provider HTTP adapter is unavailable.");
+  });
+
+  test("keeps native provider http errors user-actionable but sanitized", () => {
+    const allowedMessages = [
+      "Provider HTTP adapter is unavailable.",
+      "Provider credential was rejected.",
+      "Provider rate limit reached.",
+      "Provider request timed out.",
+      "Provider network request failed.",
+      "Provider request was rejected.",
+      "Provider returned an invalid text result.",
+    ];
+
+    for (const message of allowedMessages) {
+      expect(sanitizeTextResultProviderError(new Error(message))).toBe(message);
+    }
+
+    expect(
+      sanitizeTextResultProviderError(
+        new Error("HTTP 401 sk-test leaked prompt source"),
+      ),
+    ).toBe("Text result provider failed.");
+  });
+
+  test("default provider keeps adapter closed when native http is unavailable", async () => {
+    const provider = createOpenAiCompatibleTextResultProvider({
+      async prepareCall() {
+        return readyPreflight();
+      },
+    });
+
+    await expect(
+      generateTextResult(
+        {
+          previewId: "preview-1",
+          command: "transform_text",
+          instruction: "Make this polite",
+          context,
+          networkConsent: {
+            granted: true,
+            providerKind: "openai-compatible-planned",
+            previewId: "preview-1",
+          },
+        },
+        provider,
+      ),
+    ).rejects.toThrow("Provider HTTP adapter is unavailable.");
+  });
 });
+
+function readyPreflight(): ExternalModelCallPreflightResult {
+  return {
+    providerKind: "openai-compatible-planned",
+    credentialProviderKind: "openai-compatible",
+    credentialSlot: "default",
+    networkTransfer: true,
+    networkCallStarted: false,
+    credentialRead: true,
+    canCall: true,
+    status: "ready",
+    detailCode: "model-call-ready",
+  };
+}

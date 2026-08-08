@@ -84,6 +84,8 @@ Orune은 단순한 AI command palette가 아니라, 사용자가 붙인 맥락�
 - [x] macOS Keychain test-only service entry 생성/조회/삭제 manual smoke test를 진행한다.
 - [x] external model native preflight command가 consent 이후에만 credential read를 시도하도록 고정한다.
 - [x] OpenAI-compatible provider wrapper가 native preflight success 이후에만 adapter를 실행하도록 고정한다.
+- [x] OpenAI-compatible native HTTP adapter contract, timeout/retry, sanitized result boundary를 추가한다.
+- [x] frontend default OpenAI-compatible adapter를 native command invoke 경계에 연결한다.
 - [ ] Linux Secret Service unavailable/access-failed manual check를 진행한다.
 
 ## P3: Product Value Loops
@@ -108,7 +110,8 @@ Orune은 단순한 AI command palette가 아니라, 사용자가 붙인 맥락�
 - 무료 모델을 기본값으로 둘 경우 rate limit, latency, privacy notice를 어디에 보여줄지?
 - provider prompt는 runtime 내부에서만 만들지, preview에 sanitized prompt summary를 보여줄지?
 - 사용자가 model call을 승인해야 하는 기준은 network 전송 여부인지, provider 종류인지?
-- OpenAI-compatible HTTP adapter는 request body, response body, provider error를 어디까지 sanitize할지?
+- production HTTPS client는 `reqwest` 직접 의존으로 갈지, Tauri plugin 제공 client를 활용할지?
+- provider endpoint/model settings는 secure storage와 분리한 일반 설정으로 둘지?
 
 ## Current Verification
 
@@ -125,3 +128,5 @@ Orune은 단순한 AI command palette가 아니라, 사용자가 붙인 맥락�
 - [x] macOS OS native credential store manual smoke test 통과
 - [x] native external model preflight consent/key-read boundary 추가
 - [x] external model provider wrapper preflight gate 테스트 추가
+- [x] native OpenAI-compatible HTTP adapter contract 테스트 추가
+- [x] provider timeout/retry/error sanitization 테스트 추가

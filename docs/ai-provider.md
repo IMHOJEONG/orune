@@ -47,6 +47,8 @@ adapter가 runtime에서 raw prompt, raw response, source text 같은 extra fiel
 
 OpenAI-compatible external provider는 `createOpenAiCompatibleTextResultProvider`를 통해 붙입니다. 이 helper는 실제 adapter를 호출하기 전에 native `prepare_external_model_call` preflight를 호출합니다. preflight가 `canCall`을 반환하지 않으면 실제 adapter는 실행되지 않습니다.
 
+Frontend default adapter는 native `run_openai_compatible_text_model` command를 호출합니다. API key는 frontend adapter에 전달하지 않고 native command가 OS secure storage에서 직접 읽습니다. 현재 production HTTP client는 intentionally unavailable 상태이며, fake HTTP client test로 request/body/redaction/timeout/retry contract를 먼저 고정했습니다.
+
 Adapter가 `partial`을 반환하면 실패로 취급하지 않습니다. Result surface는 사용 가능한 초안으로 보여주되, UI는 계속 partial 상태와 검토 필요성을 표시해야 합니다. Adapter failure는 raw error를 직접 노출하지 않고 sanitized failed state로만 올라옵니다.
 
 ## Diagnostic Provider
@@ -245,8 +247,53 @@ Frontend provider wrapper는 `createOpenAiCompatibleTextResultProvider`로 분�
 
 따라서 preflight가 success처럼 보이더라도 이미 network call을 시작했다고 표시하거나 credential read metadata가 닫혀 있으면 adapter는 실행되지 않습니다.
 
+## Native HTTP Adapter Contract
+
+`run_openai_compatible_text_model`은 OpenAI-compatible text model call의 native execution boundary입니다.
+
+현재 상태:
+
+- command는 Tauri invoke handler에 등록되어 있다.
+- frontend default OpenAI-compatible adapter는 이 command를 호출한다.
+- production HTTP client는 아직 `provider-http-unavailable`로 닫혀 있다.
+- production HTTP client가 unavailable인 동안 native model command는 consent를 확인한 뒤에도 OS credential store를 읽지 않는다.
+- 실제 네트워크 호출은 아직 시작하지 않는다.
+- fake HTTP client test로 request construction, retry, partial, error redaction만 검증한다.
+
+이 command가 preflight와 별도로 다시 검증하는 이유는 frontend preflight success를 신뢰하지 않기 위해서입니다. 실제 model call command는 항상 자체적으로 다음을 다시 확인합니다.
+
+- model provider kind가 `openai-compatible-planned`인지
+- command가 text result command인지
+- model name과 prompt가 비어 있거나 과도하게 크지 않은지
+- credential slot이 허용된 `default`인지
+- network consent preview id와 provider kind가 현재 preview/provider와 일치하는지
+- matching consent 이후에만 OS credential store를 읽는지
+- production HTTP client가 unavailable이면 OS credential store read 전에 닫히는지
+
+HTTP request contract:
+
+- endpoint는 현재 `https://api.openai.com/v1/chat/completions` placeholder로 고정한다.
+- timeout metadata는 20초로 고정한다.
+- max attempts는 2회로 고정한다.
+- transient error는 timeout, rate limit, network failure만 retry한다.
+- auth failure, bad request, invalid response, unavailable adapter는 retry하지 않는다.
+- credential은 `Authorization: Bearer ...` header 구성에만 사용하고 response/result로 serialize하지 않는다.
+- request body에는 model과 messages만 넣고, native result에는 request body/prompt/source/raw response를 넣지 않는다.
+- request/response debug output도 authorization, prompt, provider response body를 redaction한다.
+
+Native result contract:
+
+- success는 `ready` 또는 `partial`과 사용자에게 보여줄 `body`만 반환한다.
+- non-stop finish reason은 `partial`로 취급한다.
+- failure는 `detailCode`, `attempts`, `retryable` metadata만 반환한다.
+- raw provider error string, HTTP body, prompt, source text, API key는 반환하지 않는다.
+- frontend sanitizer는 고정된 사용자 조치 메시지만 통과시키고 그 외 provider error는 generic message로 바꾼다.
+
+이 단계는 실제 provider 품질 검증이 아니라 provider 연결의 안전한 모양을 고정하는 작업입니다. production HTTP client를 붙일 때는 이 contract 아래에 검증된 HTTPS client를 연결하고, 같은 테스트에 “real client는 raw response를 sanitized response로만 변환한다”는 테스트를 추가해야 합니다.
+
 ## Next Checks
 
 - provider result comparison UI를 `local-draft`와 실제 adapter provider 결과에 맞춰 설계한다.
 - Linux Secret Service unavailable case를 manual check한다.
-- `createOpenAiCompatibleTextResultProvider`에 실제 OpenAI-compatible HTTP adapter를 붙이기 전 request/response sanitization contract를 설계한다.
+- production HTTPS client dependency를 선택하고 native HTTP client를 `run_openai_compatible_text_model` contract 밑에 연결한다.
+- provider endpoint/model settings를 OS secure storage policy와 분리해서 저장할지 결정한다.
