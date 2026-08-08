@@ -290,8 +290,10 @@ SQLite
 민감 정보는 SQLite에 저장하지 않습니다.
 
 - macOS: Keychain
-- Windows: Credential Manager 또는 DPAPI
+- Windows: Credential Manager
 - Linux: Secret Service
+
+API key와 provider credential의 구체 정책은 [Secure Storage Decision](./secure-storage.md)을 따릅니다. 기본 저장소는 OS native credential store이며, Tauri Store와 SQLite에는 credential 원문을 저장하지 않습니다. DPAPI는 Windows Credential Manager를 직접 쓰기 어려운 특수한 로컬 암호화 fallback이 필요한 경우에만 재검토합니다.
 
 ## Initial Project Structure
 

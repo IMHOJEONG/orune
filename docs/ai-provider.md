@@ -176,11 +176,19 @@ API key가 필요한 provider는 기능보다 저장/삭제 경계를 먼저 정
 - key가 없으면 external model provider는 `Planned` 또는 `Not configured` 상태에 머문다.
 - key가 있어도 network consent 없이 model call을 시작하지 않는다.
 - audit/history에는 key 존재 여부, provider kind, network consent 상태 같은 metadata만 남긴다.
-- key 저장 위치와 OS secure storage 방식은 실제 adapter 구현 전 별도 결정한다.
+- key 저장 위치는 [Secure Storage Decision](./secure-storage.md)을 따른다.
 
 초기 Settings UI는 이를 반영해 external model provider를 `Credential: Not configured`, `Consent: Required before call`로 표시합니다. 이것은 provider 호출 가능 상태가 아니라 준비해야 할 경계 목록입니다.
+
+현재 결정은 OS native credential store를 기본 저장소로 쓰는 것입니다.
+
+- macOS: Keychain Services
+- Windows: Credential Manager
+- Linux: Secret Service
+
+Tauri Store, SQLite, audit/history, app config 파일에는 API key 원문을 저장하지 않습니다. Tauri Stronghold는 기본값이 아니라 app-managed vault가 필요한 특수 상황에서만 다시 검토합니다.
 
 ## Next Checks
 
 - provider result comparison UI를 `local-draft`와 실제 adapter provider 결과에 맞춰 설계한다.
-- 실제 provider를 붙이기 전 API key 저장 위치와 OS secure storage 방식을 결정한다.
+- credential save/delete/status command를 구현하기 전 raw key 금지 테스트를 추가한다.

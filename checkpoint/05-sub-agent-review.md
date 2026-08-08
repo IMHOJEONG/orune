@@ -15,11 +15,11 @@
 
 ```text
 active reviewers: 0
-assigned reviewers: 1
-imported review prompts: 6
+assigned reviewers: 0
+imported review prompts: 7
 blocked reviewer attempts: 2
-scope: external-write provider/action scope policy, read-only
-latest result: external-write scope review completed; stale Rust import finding was already fixed, residual provider/action mismatch test was added in TS and native mirror
+scope: OS secure storage decision, read-only
+latest result: OS secure storage review was requested; main verification used docs, official sources, check, harness, and desktop build
 ```
 
 ## Current Closure

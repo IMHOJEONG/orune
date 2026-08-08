@@ -67,9 +67,16 @@ Orune은 단순한 AI command palette가 아니라, 사용자가 붙인 맥락�
 - [x] 실제 provider adapter가 붙기 전까지 planned provider 선택은 비활성 상태로 유지한다.
 - [x] API key가 필요한 provider는 저장, masking, 삭제 원칙을 먼저 문서화한다.
 - [x] provider settings에 credential과 network consent 상태를 표시한다.
-- [ ] 실제 API key 저장 위치와 OS secure storage 방식을 결정한다.
+- [x] 실제 API key 저장 위치와 OS secure storage 방식을 결정한다.
+  - 기본: OS native credential store
+  - macOS: Keychain Services
+  - Windows: Credential Manager
+  - Linux: Secret Service
 - [x] external provider 사용 시 raw source text가 네트워크로 나간다는 사실을 preview 전에 드러낸다.
 - [x] network-disabled 상태에서도 `local-draft` fallback은 계속 동작하게 한다.
+- [ ] credential save/delete/status command를 raw key 금지 테스트와 함께 구현한다.
+- [ ] provider credential read가 network consent 이전에 발생하지 않는지 테스트로 고정한다.
+- [ ] keychain unavailable 상태에서 plaintext fallback 없이 external provider를 비활성화한다.
 
 ## P3: Product Value Loops
 
@@ -93,6 +100,7 @@ Orune은 단순한 AI command palette가 아니라, 사용자가 붙인 맥락�
 - 무료 모델을 기본값으로 둘 경우 rate limit, latency, privacy notice를 어디에 보여줄지?
 - provider prompt는 runtime 내부에서만 만들지, preview에 sanitized prompt summary를 보여줄지?
 - 사용자가 model call을 승인해야 하는 기준은 network 전송 여부인지, provider 종류인지?
+- Rust direct keyring adapter로 시작할지, community keyring plugin을 dependency review 후 도입할지?
 
 ## Current Verification
 
@@ -102,3 +110,4 @@ Orune은 단순한 AI command palette가 아니라, 사용자가 붙인 맥락�
 - [x] `bun run harness`
 - [x] `bun run --cwd apps/desktop build`
 - [x] model adapter helper raw leak, consent gate, partial/retry contract 테스트 통과
+- [x] OS secure storage 방식 조사 및 문서화

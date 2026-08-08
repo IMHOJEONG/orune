@@ -12,6 +12,7 @@ Orune은 컴퓨터의 현재 맥락을 이해하고, 사용자가 허용한 범�
 - [execute-runtime.md](./execute-runtime.md): preview approval 이후 production execution runtime 경계
 - [real-world-value.md](./real-world-value.md): 현실 사용 가치를 키우는 제품 우선순위와 result surface 경계
 - [ai-provider.md](./ai-provider.md): AI provider abstraction, local draft fallback, 무료 모델 검토 기준
+- [secure-storage.md](./secure-storage.md): API key와 provider credential의 OS secure storage 결정
 - [manual-scenario-checklist.md](./manual-scenario-checklist.md): 공개 가능한 manual scenario 검증 기준
 - [roadmap.md](./roadmap.md): 단계별 개발 범위
 - [glossary.md](./glossary.md): 사용자 용어와 내부 구현 용어

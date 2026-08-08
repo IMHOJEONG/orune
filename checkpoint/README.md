@@ -11,6 +11,8 @@
 3. [03-after-work.md](./03-after-work.md)를 완료 기준으로 사용한다.
 4. [04-safety-sensitive-work.md](./04-safety-sensitive-work.md)는 policy, capability, approval, execution, OS adapter 변경 시 반드시 추가로 확인한다.
 5. [05-sub-agent-review.md](./05-sub-agent-review.md)는 하위 에이전트 검토를 요청하고 판정할 때 사용한다.
+6. [06-next-work-candidates.md](./06-next-work-candidates.md)는 다음 작업 후보를 고를 때 사용한다.
+7. [07-provider-credential-storage.md](./07-provider-credential-storage.md)는 API key와 provider credential 저장 경계를 바꿀 때 사용한다.
 
 ## 최소 완료 기준
 
