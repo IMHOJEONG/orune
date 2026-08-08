@@ -8,10 +8,13 @@ import { PermissionPanel } from "../features/permissions/PermissionPanel";
 import { SettingsPanel } from "../features/settings/SettingsPanel";
 import { recordAuditEvent } from "../lib/audit-log";
 import type { DesktopCommandPreview } from "../lib/command-preview";
+import { createOllamaTextResultProvider } from "../lib/ollama-model-provider";
 import { listenOruneShortcut } from "../lib/tauri";
 import {
+  localDraftTextResultProvider,
   resolveTextResultProvider,
   type TextResultProvider,
+  type TextResultProviderKind,
 } from "../lib/text-result-provider";
 
 type AppProps = {
@@ -25,8 +28,11 @@ export function App({ textResultProvider, networkDisabled = false }: AppProps = 
     useState<DesktopCommandPreview | null>(null);
   const [activeContext, setActiveContext] =
     useState<CommandPalettePreviewState["context"]>(undefined);
+  const [selectedProviderKind, setSelectedProviderKind] =
+    useState<TextResultProviderKind>("local-draft");
   const providerResolution = resolveTextResultProvider({
-    preferredProvider: textResultProvider,
+    preferredProvider:
+      textResultProvider ?? getSelectableTextResultProvider(selectedProviderKind),
     networkDisabled,
   });
   const activeTextResultProvider = providerResolution.activeProvider;
@@ -110,6 +116,9 @@ export function App({ textResultProvider, networkDisabled = false }: AppProps = 
                   activeProviderKind={activeTextResultProvider.kind}
                   requestedProviderKind={providerResolution.requestedProviderKind}
                   fallbackReason={providerResolution.fallbackReason}
+                  onProviderSelect={
+                    textResultProvider ? undefined : setSelectedProviderKind
+                  }
                 />
               ),
             },
@@ -118,6 +127,16 @@ export function App({ textResultProvider, networkDisabled = false }: AppProps = 
       </aside>
     </main>
   );
+}
+
+const ollamaTextResultProvider = createOllamaTextResultProvider();
+
+function getSelectableTextResultProvider(providerKind: TextResultProviderKind) {
+  if (providerKind === "ollama-planned") {
+    return ollamaTextResultProvider;
+  }
+
+  return localDraftTextResultProvider;
 }
 
 type InspectorPanelItem = {

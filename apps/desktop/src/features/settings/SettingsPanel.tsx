@@ -25,6 +25,7 @@ type ProviderOption = {
   networkLabel: string;
   credentialLabel: string;
   consentLabel: string;
+  availabilityLabel: "Ready" | "Beta" | "Planned";
   available: boolean;
 };
 
@@ -44,16 +45,18 @@ const providerOptions: ProviderOption[] = [
     networkLabel: "Not sent",
     credentialLabel: "Not needed",
     consentLabel: "Not required",
+    availabilityLabel: "Ready",
     available: true,
   },
   {
     kind: "ollama-planned",
-    name: "Local model",
-    detail: "Planned local server provider",
-    networkLabel: "Local only after setup",
+    name: "Local Model Beta",
+    detail: "Uses your local Ollama app and the llama3.2 model. No API key.",
+    networkLabel: "Local Ollama at 127.0.0.1",
     credentialLabel: "Not needed",
-    consentLabel: "Local only",
-    available: false,
+    consentLabel: "No external provider consent",
+    availabilityLabel: "Beta",
+    available: true,
   },
   {
     kind: "openai-compatible-planned",
@@ -62,6 +65,7 @@ const providerOptions: ProviderOption[] = [
     networkLabel: "Requires consent",
     credentialLabel: "Not configured",
     consentLabel: "Required before call",
+    availabilityLabel: "Planned",
     available: false,
   },
 ];
@@ -193,9 +197,7 @@ export function SettingsPanel({
                     ? "Active"
                     : isFallbackSource
                       ? "Fallback"
-                      : option.available
-                        ? "Ready"
-                        : "Planned"}
+                      : option.availabilityLabel}
                 </strong>
               </div>
               <dl className="provider-option-grid">

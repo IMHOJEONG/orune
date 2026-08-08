@@ -37,7 +37,7 @@ describe("text result provider", () => {
       requiresNetworkConsent: false,
     });
     expect(getTextResultProviderBoundary("ollama-planned")).toMatchObject({
-      providerLabel: "Local model",
+      providerLabel: "Local Model Beta",
       networkLabel: "Local only",
       outputLabel: "Model draft",
       modelOutput: true,

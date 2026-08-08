@@ -34,12 +34,13 @@ Orune은 단순한 AI command palette가 아니라, 사용자가 붙인 맥락�
 - [x] result surface에 provider/network boundary 표시를 추가했다.
 - [x] external model provider가 `Network: Not sent`로 표시되지 않도록 테스트로 고정했다.
 - [x] provider settings panel을 추가해 active/planned provider boundary를 표시했다.
+- [x] 초기 무료 모델 방향을 Local Model Beta(Ollama)로 정하고 Settings 선택 흐름을 열었다.
 
 ## P0: Provider Integration Boundary
 
 - [ ] 첫 실제 provider의 목표를 “AI 품질 과시”가 아니라 “바로 쓸 수 있는 초안 품질 개선”으로 정의한다.
-- [ ] provider 후보를 `local-draft`, `local-server`, `openai-compatible` category로 비교한다.
-- [ ] 무료/로컬 모델 후보는 도입 직전에 공식 문서 기준으로 다시 확인한다.
+- [x] provider 후보를 `local-draft`, `ollama-planned`, `openai-compatible` category로 비교한다.
+- [x] 무료/로컬 모델 후보는 도입 직전에 공식 문서 기준으로 다시 확인한다.
 - [ ] provider call 전에 사용자가 볼 수 있는 전송 범위를 정의한다.
   - [x] source kind
   - [x] provider kind
@@ -48,12 +49,13 @@ Orune은 단순한 AI command palette가 아니라, 사용자가 붙인 맥락�
   - [x] raw prompt 저장 여부
   - [x] result 저장 여부
 - [x] provider response raw 저장 금지 테스트를 유지하면서 실제 provider adapter 테스트 전략을 추가한다.
+- [x] Ollama localhost provider를 external credential/network consent 경계와 분리한다.
 
 ## P1: Real Model Result UX
 
 - [x] result panel에 provider identity를 더 명확히 표시한다.
   - [x] `Local rule draft`
-  - [x] `Local model`
+  - [x] `Local Model Beta`
   - [x] `External model`
   - [x] `Not sent` / `Local only` / `Sent to provider`
 - [x] model result와 local draft fallback의 차이를 사용자가 이해할 수 있게 한다.
@@ -64,7 +66,7 @@ Orune은 단순한 AI command palette가 아니라, 사용자가 붙인 맥락�
 ## P2: Safe Provider Settings
 
 - [x] Settings 또는 Inspector에 active provider 상태 UI를 추가한다.
-- [x] 실제 provider adapter가 붙기 전까지 planned provider 선택은 비활성 상태로 유지한다.
+- [x] external provider adapter가 제품 beta로 열리기 전까지 planned provider 선택은 비활성 상태로 유지한다.
 - [x] API key가 필요한 provider는 저장, masking, 삭제 원칙을 먼저 문서화한다.
 - [x] provider settings에 credential과 network consent 상태를 표시한다.
 - [x] 실제 API key 저장 위치와 OS secure storage 방식을 결정한다.
@@ -88,6 +90,13 @@ Orune은 단순한 AI command palette가 아니라, 사용자가 붙인 맥락�
 - [x] frontend default OpenAI-compatible adapter를 native command invoke 경계에 연결한다.
 - [x] production HTTPS client를 reqwest 기반으로 native model command contract 밑에 연결한다.
 - [x] endpoint kind와 reviewed model allowlist를 credential read 전 검증한다.
+- [x] Local Model Beta를 native `run_ollama_text_model` command와 frontend provider에 연결한다.
+- [x] Ollama endpoint를 native localhost 고정으로 제한하고 frontend 임의 URL 입력을 막는다.
+- [x] Ollama failure/status sanitizer와 malformed native success 거부 테스트를 추가한다.
+- [ ] Local Model Beta manual smoke test를 진행한다.
+  - [ ] Ollama 미실행 상태: `Ollama is not running on this computer.`
+  - [ ] 모델 미설치 상태: `Ollama model is not installed.`
+  - [ ] `ollama pull llama3.2` 후 transform 성공
 - [ ] Linux Secret Service unavailable/access-failed manual check를 진행한다.
 
 ## P3: Product Value Loops
@@ -106,10 +115,13 @@ Orune은 단순한 AI command palette가 아니라, 사용자가 붙인 맥락�
 - [ ] export/delete policy가 provider result, prompt, source text를 새로 저장하지 않는지 확인한다.
 - [ ] audit panel은 “불안 감소”에 도움이 되는 언어로 정리한다.
 
-## Open Decisions
+## Decisions
 
-- 첫 UI-enabled provider beta는 로컬 모델부터 열지, OpenAI-compatible endpoint부터 열지?
-- 무료 모델을 기본값으로 둘 경우 rate limit, latency, privacy notice를 어디에 보여줄지?
+- 첫 UI-enabled provider beta는 Local Model Beta(Ollama)부터 연다.
+- 무료 모델은 기본값이 아니라 선택 가능한 beta로 둔다. latency/privacy notice는 Settings와 result surface에 표시한다.
+
+## Open Questions
+
 - provider prompt는 runtime 내부에서만 만들지, preview에 sanitized prompt summary를 보여줄지?
 - 사용자가 model call을 승인해야 하는 기준은 network 전송 여부인지, provider 종류인지?
 - provider endpoint/model settings는 secure storage와 분리한 일반 설정으로 둘지?
@@ -132,3 +144,5 @@ Orune은 단순한 AI command palette가 아니라, 사용자가 붙인 맥락�
 - [x] external model provider wrapper preflight gate 테스트 추가
 - [x] native OpenAI-compatible HTTP adapter contract 테스트 추가
 - [x] provider timeout/retry/error sanitization 테스트 추가
+- [x] native Ollama local adapter contract 테스트 추가
+- [x] Local Model Beta Settings/App 선택 흐름 테스트 추가

@@ -1,8 +1,10 @@
 # AI Provider Strategy
 
-현재 Orune의 text result는 실제 외부 모델이 아니라 `local-draft` provider로 생성합니다.
+현재 Orune의 기본 text result는 실제 모델이 아니라 `local-draft` provider로 생성합니다.
 
 이 provider는 무료이며 API key가 필요 없고, 테스트가 항상 같은 결과를 내도록 만든 deterministic fallback입니다. 목적은 모델 품질 검증이 아니라 제품 흐름 검증입니다.
+
+초기 무료 모델 방향은 `Local Model Beta`입니다. 이 provider는 외부 무료 API가 아니라 사용자의 컴퓨터에서 실행 중인 Ollama 서버(`127.0.0.1:11434`)에만 요청하는 로컬 모델 경계입니다. API key와 외부 provider consent는 필요 없지만, Ollama 앱 설치, 모델 다운로드, 로컬 컴퓨트 비용은 사용자 환경에 의존합니다.
 
 ```text
 Preview Act
@@ -49,6 +51,8 @@ OpenAI-compatible external provider는 `createOpenAiCompatibleTextResultProvider
 
 Frontend default adapter는 native `run_openai_compatible_text_model` command를 호출합니다. API key는 frontend adapter에 전달하지 않고 native command가 OS secure storage에서 직접 읽습니다. Production HTTP client는 `reqwest` 기반으로 연결되어 있지만, Settings UI의 external provider는 아직 planned 상태라 일반 사용자 흐름에서는 선택되지 않습니다. Fake HTTP client test는 request/body/redaction/timeout/retry contract를 계속 고정합니다.
 
+Local Model Beta는 `createOllamaTextResultProvider`와 native `run_ollama_text_model` command로 분리합니다. 이 command는 external preflight, network consent, OS credential store를 사용하지 않습니다. 대신 endpoint kind를 `ollama-local`로 고정하고, native 내부 endpoint를 `http://127.0.0.1:11434/api/chat`로 제한합니다. Frontend가 임의 endpoint를 넘겨 외부 host로 prompt를 보내는 구조를 만들지 않습니다.
+
 Adapter가 `partial`을 반환하면 실패로 취급하지 않습니다. Result surface는 사용 가능한 초안으로 보여주되, UI는 계속 partial 상태와 검토 필요성을 표시해야 합니다. Adapter failure는 raw error를 직접 노출하지 않고 sanitized failed state로만 올라옵니다.
 
 ## Diagnostic Provider
@@ -65,15 +69,21 @@ Adapter가 `partial`을 반환하면 실패로 취급하지 않습니다. Result
 
 ## Free Model Direction
 
-현재는 무료 모델 사용 가능성을 열어두고 고민하는 단계입니다.
+현재 무료 모델 방향은 Local Model Beta를 먼저 열고, 외부 API는 planned 상태로 유지하는 것입니다.
 
 도입 후보는 특정 모델명보다 provider category로 관리합니다.
 
 - `local-draft`: 현재 기본값. 무료, 오프라인, deterministic.
-- `ollama-planned`: 로컬 모델 실행 후보. 사용자의 기기 성능과 설치 상태에 의존한다.
+- `ollama-planned`: UI에서 선택 가능한 Local Model Beta. 사용자의 Ollama 설치, 모델 pull, 기기 성능에 의존한다.
 - `openai-compatible-planned`: OpenAI-compatible endpoint 후보. 무료 tier나 무료 모델 정책은 변동 가능성이 높다.
 
-특정 무료 모델명, 무료 tier 조건, rate limit은 도입 직전에 공식 문서를 다시 확인하고 결정합니다.
+초기 기본 모델 후보는 `llama3.2`입니다. 더 OpenAI open-weight 방향을 실험하고 싶다면 `gpt-oss:20b`를 별도 allowlist 후보로 유지합니다. 다만 이 선택은 “무료 API”가 아니라 “로컬 실행 가능한 모델”이라는 의미입니다. 모델명, 다운로드 용량, 하드웨어 요구, API 변화는 도입 직전에 공식 문서를 다시 확인합니다.
+
+공식 확인 링크:
+
+- [Ollama API introduction](https://docs.ollama.com/api/introduction)
+- [Ollama chat API](https://docs.ollama.com/api/chat)
+- [OpenAI open-weight models, gpt-oss](https://help.openai.com/en/articles/11870455-openai-open-weight-models-gpt-oss)
 
 ## First Real Provider Boundary
 
@@ -112,14 +122,14 @@ Adapter가 `partial`을 반환하면 실패로 취급하지 않습니다. Result
 - `Use Local Draft`: 같은 preview context를 `local-draft` provider로 보내 deterministic fallback result를 만든다.
 - 자동 fallback은 하지 않는다. provider 실패 직후 사용자가 네트워크/model 경계를 다시 열지 판단해야 한다.
 
-Provider Settings는 이 boundary를 사용자가 확인하는 Inspector 표면입니다. 현재는 `local-draft`만 active이고, local model과 external model은 planned 상태로 표시하되 선택은 비활성화합니다. Native adapter, key storage, network consent, HTTPS client는 준비되고 있지만, endpoint/model settings와 opt-in beta 정책이 정해지기 전에는 Settings UI가 provider 호출을 열면 안 됩니다.
+Provider Settings는 이 boundary를 사용자가 확인하는 Inspector 표면입니다. 현재 `local-draft`는 기본 active이고, `Local Model Beta`는 사용자가 선택할 수 있습니다. External model은 planned 상태로 표시하되 선택은 비활성화합니다. Native adapter, key storage, network consent, HTTPS client는 준비되고 있지만, endpoint/model settings와 opt-in beta 정책이 정해지기 전에는 external provider 호출을 열면 안 됩니다.
 
 Settings의 network 상태는 실행 결과가 아니라 준비 상태입니다. 따라서 planned external model은 `Sent to provider`가 아니라 `Requires consent`로 표시합니다. `Sent to provider`는 실제 external model result가 생성된 뒤 result surface에서만 사용할 수 있습니다.
 
 Settings는 provider별 credential과 consent 상태도 같이 보여줍니다.
 
 - `local-draft`: credential이 필요 없고 network consent도 필요 없습니다.
-- `local-server`: credential은 필요 없지만, 로컬 서버 설치/연결 상태 확인이 필요합니다.
+- `ollama-planned`: credential과 external provider consent는 필요 없지만, 로컬 Ollama 앱과 모델 설치가 필요합니다.
 - `openai-compatible`: API key 저장 정책과 network consent가 준비되기 전까지 선택할 수 없습니다.
 
 ## Provider Categories
@@ -129,7 +139,7 @@ Settings는 provider별 credential과 consent 상태도 같이 보여줍니다.
 | Category | Example | Value | Risk |
 | --- | --- | --- | --- |
 | `local-draft` | deterministic rules | 무료, 빠름, 테스트 안정성 | 실제 AI 품질 없음 |
-| `local-server` | Ollama류 local endpoint | 원문이 외부 서비스로 가지 않음 | 설치/성능/모델 품질 편차 |
+| `ollama-planned` | Ollama local endpoint | API key 없이 로컬 모델 초안 생성 | 설치/성능/모델 품질 편차, localhost 프로세스 의존 |
 | `openai-compatible` | OpenAI-compatible API | 품질과 속도 기대치가 높음 | 네트워크 전송, key 저장, 요금/limit |
 
 초기 제품 관점에서는 `local-draft`와 실제 provider 결과를 나란히 비교할 수 있어야 합니다. 사용자는 “더 좋은 문장”만 보는 것이 아니라, 그 결과를 만들기 위해 어떤 경계가 열렸는지도 함께 봐야 합니다.
@@ -152,7 +162,7 @@ Settings는 provider별 credential과 consent 상태도 같이 보여줍니다.
 
 최소 표시 항목:
 
-- `Provider`: `Local draft`, `Local model`, `External model`
+- `Provider`: `Local draft`, `Local Model Beta`, `External model`
 - `Output`: `Rule draft`, `Model draft`, `Diagnostic`
 - `Network`: `Not sent`, `Local only`, `Sent to provider`
 - `Source`: `Instruction only`, `Selection preview`, `Clipboard preview`
@@ -296,9 +306,46 @@ Native result contract:
 
 이 단계는 실제 provider 품질 검증이 아니라 provider 연결의 안전한 모양을 고정하는 작업입니다. 실제 provider 품질 평가는 provider settings에서 endpoint/model을 명시적으로 보여주고, 사용자가 key와 per-preview network consent를 설정한 뒤 별도 manual smoke test로 진행해야 합니다.
 
+## Native Ollama Adapter Contract
+
+`run_ollama_text_model`은 Local Model Beta의 native execution boundary입니다.
+
+현재 상태:
+
+- command는 Tauri invoke handler에 등록되어 있다.
+- Settings UI에서 `Local Model Beta`를 선택하면 frontend provider가 이 command를 호출한다.
+- production HTTP client는 `reqwest` blocking client를 사용하지만 endpoint는 native 내부 `127.0.0.1:11434/api/chat`로 고정한다.
+- frontend는 endpoint URL을 넘기지 않고 `endpointKind: "ollama-local"` metadata만 넘긴다.
+- external network consent, OS credential store, API key preflight를 사용하지 않는다.
+- fake HTTP client test로 request construction, unavailable, missing model, partial, error redaction을 검증한다.
+
+이 command가 external provider와 분리되어야 하는 이유는 “로컬 서버 요청”과 “외부 provider 전송”의 사용자 의미가 다르기 때문입니다. Ollama 호출은 앱 프로세스 밖의 로컬 프로세스로 prompt를 보내지만, 외부 provider로 보내지는 않습니다. UI 문구는 이 둘을 섞지 않아야 합니다.
+
+Ollama request contract:
+
+- provider kind는 `ollama-planned`만 허용한다.
+- endpoint kind는 `ollama-local`만 허용한다.
+- 실제 endpoint는 native 내부 `http://127.0.0.1:11434/api/chat`로 고정한다.
+- command는 text result command만 허용한다.
+- model name은 reviewed allowlist만 허용한다. 현재 후보는 `llama3.2`, `gemma3`, `gpt-oss:20b`다.
+- prompt는 비어 있거나 과도하게 길면 invalid로 닫는다.
+- request body에는 model, messages, `stream: false`, bounded options만 넣는다.
+- native result에는 request body, prompt, source text, raw Ollama JSON, raw provider error body를 넣지 않는다.
+- request/response Debug output은 prompt와 assistant body를 redaction한다.
+
+Ollama result contract:
+
+- success는 `ready` 또는 `partial`과 사용자에게 보여줄 `body`만 반환한다.
+- failure는 `detailCode`, `attempts`, `retryable` metadata만 반환한다.
+- `ollama-unavailable`과 `ollama-http-unavailable`은 “Ollama is not running on this computer.”로 표시한다.
+- `ollama-model-missing`은 “Ollama model is not installed.”로 표시한다.
+- 예상하지 못한 local model error는 generic sanitized message로 바꾼다.
+- 실패 후 자동 `local-draft` fallback은 하지 않는다. 사용자가 `Use Local Draft`를 직접 선택한다.
+
 ## Next Checks
 
 - provider result comparison UI를 `local-draft`와 실제 adapter provider 결과에 맞춰 설계한다.
+- Local Model Beta manual smoke test를 추가한다: Ollama 실행 안 됨, 모델 없음, `llama3.2` 설치 후 transform 성공.
 - Linux Secret Service unavailable case를 manual check한다.
 - provider endpoint/model settings를 OS secure storage policy와 분리해서 저장할지 결정한다.
 - OpenAI-compatible provider를 Settings UI에서 planned에서 opt-in beta로 여는 조건을 정한다.

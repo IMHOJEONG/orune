@@ -311,6 +311,34 @@ export function sanitizeTextResultProviderError(error: unknown) {
     return message;
   }
 
+  if (message === "Local model runtime is unavailable.") {
+    return message;
+  }
+
+  if (message === "Ollama is not running on this computer.") {
+    return message;
+  }
+
+  if (message === "Ollama model is not installed.") {
+    return message;
+  }
+
+  if (message === "Local model request timed out.") {
+    return message;
+  }
+
+  if (message === "Local model request failed.") {
+    return message;
+  }
+
+  if (message === "Local model rejected the request.") {
+    return message;
+  }
+
+  if (message === "Local model returned an invalid text result.") {
+    return message;
+  }
+
   return "Text result provider failed.";
 }
 
@@ -342,10 +370,10 @@ export function getTextResultProviderBoundary(
       };
     case "ollama-planned":
       return {
-        providerLabel: "Local model",
+        providerLabel: "Local Model Beta",
         networkLabel: "Local only",
         outputLabel: "Model draft",
-        resultNote: "Local model draft. No external provider.",
+        resultNote: "Local model draft. Sent only to local Ollama.",
         reviewNote: "Model-generated draft. Review facts and tone before sending.",
         modelOutput: true,
         requiresNetworkConsent: false,

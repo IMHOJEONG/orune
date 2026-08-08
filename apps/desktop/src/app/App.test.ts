@@ -153,6 +153,21 @@ describe("App shortcut flow", () => {
     expect(getBodyText()).not.toContain("No audit events yet.");
   });
 
+  test("lets the user select local model beta from settings", async () => {
+    await renderApp();
+
+    await clickButton("Settings");
+    expect(getBodyText()).toContain("Local Model Beta");
+    expect(getProviderCardText("Local Model Beta")).toContain("Beta");
+
+    await clickButton("Use provider");
+
+    expect(getProviderCardText("Local Model Beta")).toContain("Active");
+    expect(getProviderCardText("Local Model Beta")).toContain(
+      "Local Ollama at 127.0.0.1",
+    );
+  });
+
   test("updates PermissionPanel from a shortcut-triggered preview without auto-attaching context", async () => {
     await renderApp();
 
@@ -690,6 +705,18 @@ function getSelectedTabLabel() {
 
 function getBodyText() {
   return windowRef?.document.body.textContent ?? "";
+}
+
+function getProviderCardText(providerName: string) {
+  const card = Array.from(
+    windowRef?.document.querySelectorAll("article") ?? [],
+  ).find((article) => article.getAttribute("aria-label") === `${providerName} provider`);
+
+  if (!card) {
+    throw new Error(`Missing provider card for ${providerName}.`);
+  }
+
+  return card.textContent ?? "";
 }
 
 function countAuditEvents(name: string) {

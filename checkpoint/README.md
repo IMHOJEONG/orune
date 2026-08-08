@@ -16,6 +16,7 @@
 8. [08-os-keyring-adapter.md](./08-os-keyring-adapter.md)는 OS native keyring adapter를 추가하거나 수정할 때 사용한다.
 9. [09-model-provider-preflight.md](./09-model-provider-preflight.md)는 external model provider call 전 credential/consent preflight를 바꿀 때 사용한다.
 10. [10-model-provider-http-adapter.md](./10-model-provider-http-adapter.md)는 model provider HTTP adapter, timeout, retry, sanitization을 바꿀 때 사용한다.
+11. [11-local-model-ollama-beta.md](./11-local-model-ollama-beta.md)는 Local Model Beta와 Ollama localhost adapter를 바꿀 때 사용한다.
 
 ## 최소 완료 기준
 

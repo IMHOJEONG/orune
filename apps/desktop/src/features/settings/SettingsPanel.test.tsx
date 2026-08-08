@@ -15,15 +15,23 @@ describe("SettingsPanel", () => {
     expect(localDraftCard).toContain("Active");
   });
 
-  test("renders planned model providers as disabled options", () => {
+  test("renders local model beta as a selectable Ollama option", () => {
     const markup = renderToStaticMarkup(<SettingsPanel />);
-    const localModelCard = getProviderCardMarkup(markup, "Local model");
-    const externalModelCard = getProviderCardMarkup(markup, "External model");
+    const localModelCard = getProviderCardMarkup(markup, "Local Model Beta");
 
-    expect(localModelCard).toContain("Local only after setup");
-    expect(localModelCard).toContain("Planned local server provider");
-    expect(localModelCard).toContain("Planned");
-    expect(localModelCard).toContain('disabled=""');
+    expect(localModelCard).toContain("Local Ollama at 127.0.0.1");
+    expect(localModelCard).toContain("Uses your local Ollama app");
+    expect(localModelCard).toContain("llama3.2 model");
+    expect(localModelCard).toContain("No API key");
+    expect(localModelCard).toContain("No external provider consent");
+    expect(localModelCard).toContain("Beta");
+    expect(localModelCard).toContain("Use provider");
+    expect(localModelCard).not.toContain('disabled=""');
+  });
+
+  test("keeps external model provider as a disabled planned option", () => {
+    const markup = renderToStaticMarkup(<SettingsPanel />);
+    const externalModelCard = getProviderCardMarkup(markup, "External model");
 
     expect(externalModelCard).toContain("Requires consent");
     expect(externalModelCard).toContain("Secure store unavailable");
