@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import type { CommandContextSnapshot } from "@orune/shared";
 import {
   createOpenAiCompatibleTextResultProvider,
+  nativeOpenAiCompatibleTextModelOutputFromResult,
   runOpenAiCompatibleTextModel,
 } from "./external-model-provider";
 import type { ExternalModelCallPreflightResult } from "./provider-credentials";
@@ -275,6 +276,35 @@ describe("external model provider", () => {
         provider,
       ),
     ).rejects.toThrow("Provider HTTP adapter is unavailable.");
+  });
+
+  test("rejects malformed native success metadata before exposing model output", async () => {
+    expect(() =>
+      nativeOpenAiCompatibleTextModelOutputFromResult({
+        providerKind: "openai-compatible-planned",
+        status: "ready",
+        detailCode: "model-call-ready",
+        networkTransfer: true,
+        networkCallStarted: false,
+        credentialRead: true,
+        attempts: 1,
+        retryable: false,
+        body: "Should not be accepted.",
+      }),
+    ).toThrow("Provider returned an invalid text result.");
+    expect(() =>
+      nativeOpenAiCompatibleTextModelOutputFromResult({
+        providerKind: "openai-compatible-planned",
+        status: "ready",
+        detailCode: "model-call-ready",
+        networkTransfer: true,
+        networkCallStarted: true,
+        credentialRead: true,
+        attempts: 1,
+        retryable: false,
+        body: 7 as never,
+      }),
+    ).toThrow("Provider returned an invalid text result.");
   });
 });
 

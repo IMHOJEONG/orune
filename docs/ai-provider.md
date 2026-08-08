@@ -47,7 +47,7 @@ adapter가 runtime에서 raw prompt, raw response, source text 같은 extra fiel
 
 OpenAI-compatible external provider는 `createOpenAiCompatibleTextResultProvider`를 통해 붙입니다. 이 helper는 실제 adapter를 호출하기 전에 native `prepare_external_model_call` preflight를 호출합니다. preflight가 `canCall`을 반환하지 않으면 실제 adapter는 실행되지 않습니다.
 
-Frontend default adapter는 native `run_openai_compatible_text_model` command를 호출합니다. API key는 frontend adapter에 전달하지 않고 native command가 OS secure storage에서 직접 읽습니다. 현재 production HTTP client는 intentionally unavailable 상태이며, fake HTTP client test로 request/body/redaction/timeout/retry contract를 먼저 고정했습니다.
+Frontend default adapter는 native `run_openai_compatible_text_model` command를 호출합니다. API key는 frontend adapter에 전달하지 않고 native command가 OS secure storage에서 직접 읽습니다. Production HTTP client는 `reqwest` 기반으로 연결되어 있지만, Settings UI의 external provider는 아직 planned 상태라 일반 사용자 흐름에서는 선택되지 않습니다. Fake HTTP client test는 request/body/redaction/timeout/retry contract를 계속 고정합니다.
 
 Adapter가 `partial`을 반환하면 실패로 취급하지 않습니다. Result surface는 사용 가능한 초안으로 보여주되, UI는 계속 partial 상태와 검토 필요성을 표시해야 합니다. Adapter failure는 raw error를 직접 노출하지 않고 sanitized failed state로만 올라옵니다.
 
@@ -112,7 +112,7 @@ Adapter가 `partial`을 반환하면 실패로 취급하지 않습니다. Result
 - `Use Local Draft`: 같은 preview context를 `local-draft` provider로 보내 deterministic fallback result를 만든다.
 - 자동 fallback은 하지 않는다. provider 실패 직후 사용자가 네트워크/model 경계를 다시 열지 판단해야 한다.
 
-Provider Settings는 이 boundary를 사용자가 확인하는 Inspector 표면입니다. 현재는 `local-draft`만 active이고, local model과 external model은 planned 상태로 표시하되 선택은 비활성화합니다. 실제 adapter, key storage, network consent가 붙기 전에는 Settings UI가 provider 호출을 열면 안 됩니다.
+Provider Settings는 이 boundary를 사용자가 확인하는 Inspector 표면입니다. 현재는 `local-draft`만 active이고, local model과 external model은 planned 상태로 표시하되 선택은 비활성화합니다. Native adapter, key storage, network consent, HTTPS client는 준비되고 있지만, endpoint/model settings와 opt-in beta 정책이 정해지기 전에는 Settings UI가 provider 호출을 열면 안 됩니다.
 
 Settings의 network 상태는 실행 결과가 아니라 준비 상태입니다. 따라서 planned external model은 `Sent to provider`가 아니라 `Requires consent`로 표시합니다. `Sent to provider`는 실제 external model result가 생성된 뒤 result surface에서만 사용할 수 있습니다.
 
@@ -255,24 +255,29 @@ Frontend provider wrapper는 `createOpenAiCompatibleTextResultProvider`로 분�
 
 - command는 Tauri invoke handler에 등록되어 있다.
 - frontend default OpenAI-compatible adapter는 이 command를 호출한다.
-- production HTTP client는 아직 `provider-http-unavailable`로 닫혀 있다.
-- production HTTP client가 unavailable인 동안 native model command는 consent를 확인한 뒤에도 OS credential store를 읽지 않는다.
-- 실제 네트워크 호출은 아직 시작하지 않는다.
+- production HTTP client는 `reqwest` blocking client와 Rustls TLS feature로 연결되어 있다.
+- Settings UI에서는 external provider가 아직 planned 상태라 기본 사용자 흐름에서 선택되지 않는다.
+- production HTTP client를 사용할 수 없으면 native model command는 consent를 확인한 뒤에도 OS credential store를 읽지 않는다.
 - fake HTTP client test로 request construction, retry, partial, error redaction만 검증한다.
 
 이 command가 preflight와 별도로 다시 검증하는 이유는 frontend preflight success를 신뢰하지 않기 위해서입니다. 실제 model call command는 항상 자체적으로 다음을 다시 확인합니다.
 
 - model provider kind가 `openai-compatible-planned`인지
+- endpoint kind가 현재 허용된 `openai-api`인지
 - command가 text result command인지
-- model name과 prompt가 비어 있거나 과도하게 크지 않은지
+- model name이 reviewed allowlist에 있고 prompt가 비어 있거나 과도하게 크지 않은지
 - credential slot이 허용된 `default`인지
 - network consent preview id와 provider kind가 현재 preview/provider와 일치하는지
+- credential read grant가 credential provider kind와 model provider consent provenance를 모두 보존하는지
 - matching consent 이후에만 OS credential store를 읽는지
 - production HTTP client가 unavailable이면 OS credential store read 전에 닫히는지
 
 HTTP request contract:
 
 - endpoint는 현재 `https://api.openai.com/v1/chat/completions` placeholder로 고정한다.
+- endpoint kind는 `openai-api`만 허용한다. 다른 OpenAI-compatible endpoint는 endpoint policy와 credential scope가 생기기 전까지 invalid로 닫는다.
+- frontend default model은 임시로 `gpt-5-mini`를 사용한다. 이 값은 무료 보장을 의미하지 않으며 provider settings가 생기면 사용자 설정으로 옮긴다.
+- native model allowlist는 `gpt-5-mini`, `gpt-5-nano`, `gpt-4.1-mini`, `gpt-4.1-nano`만 허용한다.
 - timeout metadata는 20초로 고정한다.
 - max attempts는 2회로 고정한다.
 - transient error는 timeout, rate limit, network failure만 retry한다.
@@ -289,11 +294,12 @@ Native result contract:
 - raw provider error string, HTTP body, prompt, source text, API key는 반환하지 않는다.
 - frontend sanitizer는 고정된 사용자 조치 메시지만 통과시키고 그 외 provider error는 generic message로 바꾼다.
 
-이 단계는 실제 provider 품질 검증이 아니라 provider 연결의 안전한 모양을 고정하는 작업입니다. production HTTP client를 붙일 때는 이 contract 아래에 검증된 HTTPS client를 연결하고, 같은 테스트에 “real client는 raw response를 sanitized response로만 변환한다”는 테스트를 추가해야 합니다.
+이 단계는 실제 provider 품질 검증이 아니라 provider 연결의 안전한 모양을 고정하는 작업입니다. 실제 provider 품질 평가는 provider settings에서 endpoint/model을 명시적으로 보여주고, 사용자가 key와 per-preview network consent를 설정한 뒤 별도 manual smoke test로 진행해야 합니다.
 
 ## Next Checks
 
 - provider result comparison UI를 `local-draft`와 실제 adapter provider 결과에 맞춰 설계한다.
 - Linux Secret Service unavailable case를 manual check한다.
-- production HTTPS client dependency를 선택하고 native HTTP client를 `run_openai_compatible_text_model` contract 밑에 연결한다.
 - provider endpoint/model settings를 OS secure storage policy와 분리해서 저장할지 결정한다.
+- OpenAI-compatible provider를 Settings UI에서 planned에서 opt-in beta로 여는 조건을 정한다.
+- rate limit retry에서 `Retry-After`를 존중할지 결정한다. 현재는 2회 bounded retry만 수행한다.

@@ -141,7 +141,8 @@ pub struct ExternalModelCallPreflightResult {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ProviderCredentialReadGrant {
     pub preview_id: String,
-    pub provider_kind: String,
+    pub credential_provider_kind: String,
+    pub model_provider_kind: String,
     pub network_consent_preview_id: String,
     pub network_consent_provider_kind: String,
 }
@@ -452,9 +453,10 @@ pub fn prepare_external_model_call_with_store<S: ProviderCredentialStore>(
 
     let grant = ProviderCredentialReadGrant {
         preview_id: request.preview_id,
-        provider_kind: credential_provider_kind.into(),
+        credential_provider_kind: credential_provider_kind.into(),
+        model_provider_kind: provider_kind.into(),
         network_consent_preview_id,
-        network_consent_provider_kind: credential_provider_kind.into(),
+        network_consent_provider_kind: provider_kind.into(),
     };
 
     match read_provider_credential_for_model_call(credential_ref, grant, store) {
@@ -483,9 +485,18 @@ fn validate_read_grant(
     credential_ref: ProviderCredentialRef,
     grant: ProviderCredentialReadGrant,
 ) -> Result<(), ProviderCredentialError> {
+    let Ok((_, expected_credential_provider_kind)) =
+        map_model_provider_to_credential_provider(&grant.model_provider_kind)
+    else {
+        return Err(ProviderCredentialError::InvalidRequest(
+            "model-provider-unsupported",
+        ));
+    };
+
     if grant.preview_id == grant.network_consent_preview_id
-        && credential_ref.provider.as_str() == grant.provider_kind
-        && credential_ref.provider.as_str() == grant.network_consent_provider_kind
+        && credential_ref.provider.as_str() == grant.credential_provider_kind
+        && credential_ref.provider.as_str() == expected_credential_provider_kind
+        && grant.model_provider_kind == grant.network_consent_provider_kind
     {
         return Ok(());
     }
@@ -960,9 +971,10 @@ mod tests {
             credential_ref,
             ProviderCredentialReadGrant {
                 preview_id: "preview-1".into(),
-                provider_kind: "openai-compatible".into(),
+                credential_provider_kind: "openai-compatible".into(),
+                model_provider_kind: "openai-compatible-planned".into(),
                 network_consent_preview_id: "preview-2".into(),
-                network_consent_provider_kind: "openai-compatible".into(),
+                network_consent_provider_kind: "openai-compatible-planned".into(),
             },
             &store,
         )
@@ -1121,9 +1133,10 @@ mod tests {
             credential_ref,
             ProviderCredentialReadGrant {
                 preview_id: "preview-1".into(),
-                provider_kind: "openai-compatible".into(),
+                credential_provider_kind: "openai-compatible".into(),
+                model_provider_kind: "openai-compatible-planned".into(),
                 network_consent_preview_id: "preview-1".into(),
-                network_consent_provider_kind: "openai-compatible".into(),
+                network_consent_provider_kind: "openai-compatible-planned".into(),
             },
             &store,
         )

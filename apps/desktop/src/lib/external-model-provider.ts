@@ -11,6 +11,8 @@ import {
 } from "./provider-credentials";
 import { invokeOrune, isTauriRuntime } from "./tauri";
 
+export const OPENAI_COMPATIBLE_DEFAULT_MODEL = "gpt-5-mini";
+
 export type ExternalModelCallPreflight = (
   request: ExternalModelCallPreflightRequest,
 ) => Promise<ExternalModelCallPreflightResult>;
@@ -64,6 +66,7 @@ export async function runOpenAiCompatibleTextModel(
     {
       request: {
         providerKind: "openai-compatible-planned",
+        endpointKind: "openai-api",
         credentialSlot: "default",
         previewId: input.previewId,
         networkConsentPreviewId: input.networkConsent?.previewId,
@@ -72,16 +75,19 @@ export async function runOpenAiCompatibleTextModel(
             ? "openai-compatible-planned"
             : undefined,
         command: input.command,
-        model: "gpt-compatible-free-candidate",
+        model: OPENAI_COMPATIBLE_DEFAULT_MODEL,
         prompt: input.prompt,
       },
     },
   );
 
-  if (
-    (result.status === "ready" || result.status === "partial") &&
-    result.body?.trim()
-  ) {
+  return nativeOpenAiCompatibleTextModelOutputFromResult(result);
+}
+
+export function nativeOpenAiCompatibleTextModelOutputFromResult(
+  result: NativeOpenAiCompatibleTextModelResult,
+): { status?: "ready" | "partial"; body: string } {
+  if (isValidNativeTextModelSuccess(result)) {
     return {
       status: result.status,
       body: result.body,
@@ -89,6 +95,23 @@ export async function runOpenAiCompatibleTextModel(
   }
 
   throw new Error(formatNativeOpenAiCompatibleTextModelError(result));
+}
+
+function isValidNativeTextModelSuccess(
+  result: NativeOpenAiCompatibleTextModelResult,
+): result is NativeOpenAiCompatibleTextModelResult & {
+  status: "ready" | "partial";
+  body: string;
+} {
+  return (
+    (result.status === "ready" || result.status === "partial") &&
+    result.providerKind === "openai-compatible-planned" &&
+    result.networkTransfer === true &&
+    result.networkCallStarted === true &&
+    result.credentialRead === true &&
+    typeof result.body === "string" &&
+    result.body.trim().length > 0
+  );
 }
 
 function createCredentialGatedTextResultProvider({

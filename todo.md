@@ -77,7 +77,7 @@ Orune은 단순한 AI command palette가 아니라, 사용자가 붙인 맥락�
 - [x] credential save/delete/status command를 raw key 금지 테스트와 함께 구현한다.
 - [x] provider credential read가 network consent 이전에 발생하지 않는지 테스트로 고정한다.
 - [x] keychain unavailable 상태에서 plaintext fallback 없이 external provider를 비활성화한다.
-- [x] credential command를 Settings UI에 연결하되, 실제 keyring adapter 전에는 unavailable 상태를 명확히 보여준다.
+- [x] credential command를 Settings UI에 연결하고, secure store unavailable 상태를 명확히 보여준다.
 - [x] 실제 OS keyring adapter dependency를 추가하기 전 crate/API/권한 review를 진행한다.
 - [x] Rust direct keyring adapter를 production credential store로 연결한다.
 - [x] keyring unavailable과 access failed를 분리하고 platform error string을 숨긴다.
@@ -86,6 +86,8 @@ Orune은 단순한 AI command palette가 아니라, 사용자가 붙인 맥락�
 - [x] OpenAI-compatible provider wrapper가 native preflight success 이후에만 adapter를 실행하도록 고정한다.
 - [x] OpenAI-compatible native HTTP adapter contract, timeout/retry, sanitized result boundary를 추가한다.
 - [x] frontend default OpenAI-compatible adapter를 native command invoke 경계에 연결한다.
+- [x] production HTTPS client를 reqwest 기반으로 native model command contract 밑에 연결한다.
+- [x] endpoint kind와 reviewed model allowlist를 credential read 전 검증한다.
 - [ ] Linux Secret Service unavailable/access-failed manual check를 진행한다.
 
 ## P3: Product Value Loops
@@ -106,12 +108,12 @@ Orune은 단순한 AI command palette가 아니라, 사용자가 붙인 맥락�
 
 ## Open Decisions
 
-- 첫 실제 provider는 로컬 모델부터 붙일지, OpenAI-compatible endpoint부터 붙일지?
+- 첫 UI-enabled provider beta는 로컬 모델부터 열지, OpenAI-compatible endpoint부터 열지?
 - 무료 모델을 기본값으로 둘 경우 rate limit, latency, privacy notice를 어디에 보여줄지?
 - provider prompt는 runtime 내부에서만 만들지, preview에 sanitized prompt summary를 보여줄지?
 - 사용자가 model call을 승인해야 하는 기준은 network 전송 여부인지, provider 종류인지?
-- production HTTPS client는 `reqwest` 직접 의존으로 갈지, Tauri plugin 제공 client를 활용할지?
 - provider endpoint/model settings는 secure storage와 분리한 일반 설정으로 둘지?
+- `openai-api` 외 OpenAI-compatible endpoint를 언제/어떤 policy로 열지?
 
 ## Current Verification
 

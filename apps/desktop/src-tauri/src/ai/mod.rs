@@ -4,9 +4,11 @@ use crate::credentials::{
     ProviderCredentialSecret, ProviderCredentialStore,
 };
 use serde::{Deserialize, Serialize};
+use std::time::Duration;
 
 const OPENAI_COMPATIBLE_PROVIDER_KIND: &str = "openai-compatible-planned";
 const OPENAI_COMPATIBLE_CREDENTIAL_PROVIDER_KIND: &str = "openai-compatible";
+const OPENAI_API_ENDPOINT_KIND: &str = "openai-api";
 const OPENAI_COMPATIBLE_DEFAULT_ENDPOINT: &str = "https://api.openai.com/v1/chat/completions";
 const OPENAI_COMPATIBLE_DEFAULT_TIMEOUT_MS: u64 = 20_000;
 const OPENAI_COMPATIBLE_MAX_ATTEMPTS: u8 = 2;
@@ -31,6 +33,7 @@ pub struct ModelProviderConfig {
 #[serde(rename_all = "camelCase")]
 pub struct OpenAiCompatibleTextModelRequest {
     provider_kind: String,
+    endpoint_kind: Option<String>,
     credential_slot: String,
     preview_id: String,
     network_consent_preview_id: Option<String>,
@@ -40,7 +43,7 @@ pub struct OpenAiCompatibleTextModelRequest {
     prompt: String,
 }
 
-#[derive(Debug, Clone, Serialize, PartialEq, Eq)]
+#[derive(Clone, Serialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
 pub struct OpenAiCompatibleTextModelResult {
     pub provider_kind: &'static str,
@@ -53,6 +56,23 @@ pub struct OpenAiCompatibleTextModelResult {
     pub retryable: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub body: Option<String>,
+}
+
+impl std::fmt::Debug for OpenAiCompatibleTextModelResult {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("OpenAiCompatibleTextModelResult")
+            .field("provider_kind", &self.provider_kind)
+            .field("status", &self.status)
+            .field("detail_code", &self.detail_code)
+            .field("network_transfer", &self.network_transfer)
+            .field("network_call_started", &self.network_call_started)
+            .field("credential_read", &self.credential_read)
+            .field("attempts", &self.attempts)
+            .field("retryable", &self.retryable)
+            .field("body", &self.body.as_ref().map(|_| "<redacted>"))
+            .finish()
+    }
 }
 
 #[derive(Clone)]
@@ -88,6 +108,10 @@ impl std::fmt::Debug for OpenAiCompatibleAuthorization {
 impl OpenAiCompatibleAuthorization {
     fn bearer(secret: &ProviderCredentialSecret) -> Self {
         Self(format!("Bearer {}", secret.as_str()))
+    }
+
+    fn as_header_value(&self) -> &str {
+        &self.0
     }
 
     #[cfg(test)]
@@ -150,6 +174,122 @@ impl OpenAiCompatibleHttpClient for UnavailableOpenAiCompatibleHttpClient {
     }
 }
 
+#[derive(Debug, Clone, Copy)]
+pub struct ReqwestOpenAiCompatibleHttpClient;
+
+impl OpenAiCompatibleHttpClient for ReqwestOpenAiCompatibleHttpClient {
+    fn send(
+        &self,
+        request: OpenAiCompatibleHttpRequest,
+    ) -> Result<OpenAiCompatibleHttpResponse, OpenAiCompatibleHttpError> {
+        send_reqwest_openai_compatible_http_request(request)
+    }
+}
+
+fn send_reqwest_openai_compatible_http_request(
+    request: OpenAiCompatibleHttpRequest,
+) -> Result<OpenAiCompatibleHttpResponse, OpenAiCompatibleHttpError> {
+    let client = reqwest::blocking::Client::builder()
+        .timeout(Duration::from_millis(request.timeout_ms))
+        .build()
+        .map_err(|_| OpenAiCompatibleHttpError::Unavailable)?;
+    let response = client
+        .post(request.endpoint)
+        .header(
+            reqwest::header::AUTHORIZATION,
+            request.authorization.as_header_value(),
+        )
+        .json(&request.body)
+        .send()
+        .map_err(map_reqwest_error)?;
+    let status = response.status();
+
+    if let Some(error) = map_reqwest_status(status) {
+        return Err(error);
+    }
+
+    response
+        .json::<OpenAiCompatibleChatCompletionResponse>()
+        .map_err(map_reqwest_json_error)?
+        .into_http_response()
+}
+
+fn map_reqwest_status(status: reqwest::StatusCode) -> Option<OpenAiCompatibleHttpError> {
+    if status == reqwest::StatusCode::UNAUTHORIZED || status == reqwest::StatusCode::FORBIDDEN {
+        return Some(OpenAiCompatibleHttpError::Unauthorized);
+    }
+
+    if status == reqwest::StatusCode::TOO_MANY_REQUESTS {
+        return Some(OpenAiCompatibleHttpError::RateLimited);
+    }
+
+    if status == reqwest::StatusCode::REQUEST_TIMEOUT {
+        return Some(OpenAiCompatibleHttpError::Timeout);
+    }
+
+    if status.is_server_error() {
+        return Some(OpenAiCompatibleHttpError::Network);
+    }
+
+    if !status.is_success() {
+        return Some(OpenAiCompatibleHttpError::BadRequest);
+    }
+
+    None
+}
+
+fn is_allowed_openai_api_model(model: &str) -> bool {
+    matches!(
+        model,
+        "gpt-5-mini" | "gpt-5-nano" | "gpt-4.1-mini" | "gpt-4.1-nano"
+    )
+}
+
+fn map_reqwest_error(error: reqwest::Error) -> OpenAiCompatibleHttpError {
+    if error.is_timeout() {
+        return OpenAiCompatibleHttpError::Timeout;
+    }
+
+    OpenAiCompatibleHttpError::Network
+}
+
+fn map_reqwest_json_error(error: reqwest::Error) -> OpenAiCompatibleHttpError {
+    if error.is_timeout() {
+        return OpenAiCompatibleHttpError::Timeout;
+    }
+
+    OpenAiCompatibleHttpError::InvalidResponse
+}
+
+#[derive(Deserialize)]
+struct OpenAiCompatibleChatCompletionResponse {
+    choices: Vec<OpenAiCompatibleChatCompletionChoice>,
+}
+
+impl OpenAiCompatibleChatCompletionResponse {
+    fn into_http_response(self) -> Result<OpenAiCompatibleHttpResponse, OpenAiCompatibleHttpError> {
+        let Some(choice) = self.choices.into_iter().next() else {
+            return Err(OpenAiCompatibleHttpError::InvalidResponse);
+        };
+
+        Ok(OpenAiCompatibleHttpResponse {
+            body: choice.message.content,
+            finish_reason: choice.finish_reason,
+        })
+    }
+}
+
+#[derive(Deserialize)]
+struct OpenAiCompatibleChatCompletionChoice {
+    message: OpenAiCompatibleChatCompletionMessage,
+    finish_reason: Option<String>,
+}
+
+#[derive(Deserialize)]
+struct OpenAiCompatibleChatCompletionMessage {
+    content: String,
+}
+
 #[tauri::command]
 pub async fn run_openai_compatible_text_model(
     request: OpenAiCompatibleTextModelRequest,
@@ -157,7 +297,7 @@ pub async fn run_openai_compatible_text_model(
     run_openai_compatible_text_model_with_clients(
         request,
         &OsNativeProviderCredentialStore::production(),
-        &UnavailableOpenAiCompatibleHttpClient,
+        &ReqwestOpenAiCompatibleHttpClient,
     )
 }
 
@@ -180,8 +320,16 @@ pub fn run_openai_compatible_text_model_with_clients<
         return result_invalid("model-command-unsupported");
     }
 
+    if request.endpoint_kind.as_deref() != Some(OPENAI_API_ENDPOINT_KIND) {
+        return result_invalid("provider-endpoint-unsupported");
+    }
+
     if request.model.trim().is_empty() || request.model.len() > MAX_MODEL_NAME_LENGTH {
         return result_invalid("model-name-invalid");
+    }
+
+    if !is_allowed_openai_api_model(&request.model) {
+        return result_invalid("model-name-unsupported");
     }
 
     if request.prompt.trim().is_empty() || request.prompt.len() > MAX_PROMPT_LENGTH {
@@ -214,9 +362,10 @@ pub fn run_openai_compatible_text_model_with_clients<
 
     let grant = ProviderCredentialReadGrant {
         preview_id: request.preview_id.clone(),
-        provider_kind: OPENAI_COMPATIBLE_CREDENTIAL_PROVIDER_KIND.into(),
+        credential_provider_kind: OPENAI_COMPATIBLE_CREDENTIAL_PROVIDER_KIND.into(),
+        model_provider_kind: OPENAI_COMPATIBLE_PROVIDER_KIND.into(),
         network_consent_preview_id,
-        network_consent_provider_kind: OPENAI_COMPATIBLE_CREDENTIAL_PROVIDER_KIND.into(),
+        network_consent_provider_kind,
     };
 
     let secret =
@@ -564,12 +713,13 @@ mod tests {
     fn model_request() -> OpenAiCompatibleTextModelRequest {
         OpenAiCompatibleTextModelRequest {
             provider_kind: "openai-compatible-planned".into(),
+            endpoint_kind: Some("openai-api".into()),
             credential_slot: "default".into(),
             preview_id: "preview-1".into(),
             network_consent_preview_id: Some("preview-1".into()),
             network_consent_provider_kind: Some("openai-compatible-planned".into()),
             command: "transform_text".into(),
-            model: "gpt-compatible-free-candidate".into(),
+            model: "gpt-5-mini".into(),
             prompt: PROMPT.into(),
         }
     }
@@ -617,6 +767,26 @@ mod tests {
     }
 
     #[test]
+    fn text_model_call_rejects_unsupported_endpoint_before_credential_read() {
+        let credential_store = FakeCredentialStore::default();
+        credential_store.save_default_secret();
+        let http_client = FakeHttpClient::default();
+        let result = run_openai_compatible_text_model_with_clients(
+            OpenAiCompatibleTextModelRequest {
+                endpoint_kind: Some("other-compatible-provider".into()),
+                ..model_request()
+            },
+            &credential_store,
+            &http_client,
+        );
+
+        assert_eq!(result.status, "invalid");
+        assert_eq!(result.detail_code, "provider-endpoint-unsupported");
+        assert_eq!(credential_store.read_count(), 0);
+        assert!(http_client.requests().is_empty());
+    }
+
+    #[test]
     fn text_model_call_builds_http_request_after_matching_consent_and_credential_read() {
         let credential_store = FakeCredentialStore::default();
         credential_store.save_default_secret();
@@ -645,12 +815,15 @@ mod tests {
             requests[0].authorization.expose_for_test(),
             "Bearer sk-test-native-http-secret"
         );
-        assert_eq!(requests[0].body["model"], "gpt-compatible-free-candidate");
+        assert_eq!(requests[0].body["model"], "gpt-5-mini");
         assert_eq!(requests[0].body["messages"][1]["content"], PROMPT);
 
         let serialized = serde_json::to_string(&result).expect("result serializes");
         assert!(!serialized.contains(SECRET));
         assert!(!serialized.contains(PROMPT));
+
+        let result_debug = format!("{result:?}");
+        assert!(!result_debug.contains("Polished model draft."));
 
         let request_debug = format!("{:?}", requests[0]);
         assert!(!request_debug.contains(SECRET));
@@ -730,5 +903,81 @@ mod tests {
             finish_reason: Some("length".into()),
         };
         assert!(!format!("{response:?}").contains("Partial model draft"));
+    }
+
+    #[test]
+    fn reqwest_status_mapping_keeps_provider_error_body_out_of_result_contract() {
+        assert_eq!(
+            map_reqwest_status(reqwest::StatusCode::UNAUTHORIZED),
+            Some(OpenAiCompatibleHttpError::Unauthorized)
+        );
+        assert_eq!(
+            map_reqwest_status(reqwest::StatusCode::FORBIDDEN),
+            Some(OpenAiCompatibleHttpError::Unauthorized)
+        );
+        assert_eq!(
+            map_reqwest_status(reqwest::StatusCode::TOO_MANY_REQUESTS),
+            Some(OpenAiCompatibleHttpError::RateLimited)
+        );
+        assert_eq!(
+            map_reqwest_status(reqwest::StatusCode::REQUEST_TIMEOUT),
+            Some(OpenAiCompatibleHttpError::Timeout)
+        );
+        assert_eq!(
+            map_reqwest_status(reqwest::StatusCode::INTERNAL_SERVER_ERROR),
+            Some(OpenAiCompatibleHttpError::Network)
+        );
+        assert_eq!(
+            map_reqwest_status(reqwest::StatusCode::BAD_REQUEST),
+            Some(OpenAiCompatibleHttpError::BadRequest)
+        );
+        assert_eq!(map_reqwest_status(reqwest::StatusCode::OK), None);
+    }
+
+    #[test]
+    fn openai_api_model_allowlist_rejects_unreviewed_models() {
+        assert!(is_allowed_openai_api_model("gpt-5-mini"));
+        assert!(is_allowed_openai_api_model("gpt-5-nano"));
+        assert!(!is_allowed_openai_api_model("unreviewed-compatible-model"));
+    }
+
+    #[test]
+    fn openai_compatible_response_parser_extracts_only_text_and_finish_reason() {
+        let parsed = serde_json::from_str::<OpenAiCompatibleChatCompletionResponse>(
+            r#"{
+              "id": "chatcmpl-test",
+              "choices": [
+                {
+                  "index": 0,
+                  "message": {
+                    "role": "assistant",
+                    "content": "Polished provider text."
+                  },
+                  "finish_reason": "stop"
+                }
+              ],
+              "usage": {
+                "prompt_tokens": 999,
+                "completion_tokens": 7
+              }
+            }"#,
+        )
+        .expect("openai-compatible response parses")
+        .into_http_response()
+        .expect("response converts");
+
+        assert_eq!(parsed.body, "Polished provider text.");
+        assert_eq!(parsed.finish_reason.as_deref(), Some("stop"));
+        assert!(!format!("{parsed:?}").contains("Polished provider text."));
+    }
+
+    #[test]
+    fn openai_compatible_response_parser_rejects_missing_choices() {
+        let parsed =
+            serde_json::from_str::<OpenAiCompatibleChatCompletionResponse>(r#"{"choices":[]}"#)
+                .expect("empty choices payload parses")
+                .into_http_response();
+
+        assert_eq!(parsed, Err(OpenAiCompatibleHttpError::InvalidResponse));
     }
 }
