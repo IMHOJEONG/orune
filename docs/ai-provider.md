@@ -178,13 +178,13 @@ API key가 필요한 provider는 기능보다 저장/삭제 경계를 먼저 정
 - audit/history에는 key 존재 여부, provider kind, network consent 상태 같은 metadata만 남긴다.
 - key 저장 위치는 [Secure Storage Decision](./secure-storage.md)을 따른다.
 
-초기 Settings UI는 이를 반영해 external model provider를 `Credential: Secure store unavailable`, `Consent: Required before call`로 표시합니다. 이것은 provider 호출 가능 상태가 아니라 준비해야 할 경계 목록입니다.
+Settings UI는 이를 반영해 external model provider의 credential 상태를 `Not configured`, `Saved`, `Secure store unavailable`, `Access failed` 중 하나로 표시하고, `Consent: Required before call`을 별도로 유지합니다. 이것은 provider 호출 가능 상태가 아니라 준비해야 할 경계 목록입니다.
 
 현재 결정은 OS native credential store를 기본 저장소로 쓰는 것입니다.
 
 - macOS: Keychain Services
 - Windows: Credential Manager
-- Linux: Secret Service
+- Linux: zbus Secret Service
 
 Tauri Store, SQLite, audit/history, app config 파일에는 API key 원문을 저장하지 않습니다. Tauri Stronghold는 기본값이 아니라 app-managed vault가 필요한 특수 상황에서만 다시 검토합니다.
 
@@ -194,18 +194,21 @@ Native credential command는 먼저 metadata-only contract로 추가합니다.
 - `get_provider_credential_status`
 - `delete_provider_credential`
 
-이 command들은 raw API key를 frontend로 반환하지 않습니다. 실제 OS keyring adapter가 붙기 전 production store는 `secure-store-unavailable`로 응답하며, plaintext file이나 app config fallback을 만들지 않습니다. test fake store는 save/status/delete contract 검증용으로만 사용합니다.
+이 command들은 raw API key를 frontend로 반환하지 않습니다. production store는 `keyring = "4"`의 `v1` feature로 OS native keyring에 저장합니다. OS store가 없으면 `secure-store-unavailable`, OS store 접근이 거부되거나 잠긴 경우에는 `credential-access-failed`로 응답합니다. plaintext file이나 app config fallback은 만들지 않습니다. test fake store는 save/status/delete contract 검증용으로만 사용합니다.
 
 Settings UI는 이 command surface에 연결되어 있습니다.
 
 - `Check`는 native status command를 호출한다.
 - `Save`는 입력된 API key를 native command로 전달하지만, React controlled state에 저장하지 않고 시도 후 입력 필드를 비운다.
 - `Delete`는 provider 비활성화와 독립된 credential 삭제 action이다.
-- 현재 production adapter는 unavailable이므로 UI는 `Secure store unavailable. Plaintext fallback disabled.`를 표시한다.
+- OS store가 unavailable이면 UI는 `Secure store unavailable. Plaintext fallback disabled.`를 표시한다.
+- OS store 접근에 실패하면 UI는 `Credential access failed. Provider calls stay disabled.`를 표시한다.
 - unavailable 상태에서는 `Saved in OS secure storage`나 `Use provider`를 표시하지 않는다.
+- configured 상태에서도 provider adapter와 network consent가 별도로 준비되기 전에는 `Use provider`를 표시하지 않는다.
 
 ## Next Checks
 
 - provider result comparison UI를 `local-draft`와 실제 adapter provider 결과에 맞춰 설계한다.
-- 실제 OS keyring adapter dependency 도입 전 crate/API/권한 review를 진행한다.
+- macOS Keychain에 실제 entry 생성/삭제가 되는지 manual check를 진행한다.
+- Linux Secret Service unavailable case를 manual check한다.
 - model provider call path에서 key read가 network consent token 이후에만 발생하도록 통합 테스트를 확장한다.

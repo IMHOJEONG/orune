@@ -11,6 +11,7 @@ export type ProviderCredentialStorageKind = "os-native" | "none";
 export type ProviderCredentialStatus =
   | "configured"
   | "not-configured"
+  | "access-failed"
   | "unavailable"
   | "invalid";
 

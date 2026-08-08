@@ -32,6 +32,7 @@ type SettingsPanelProps = {
   activeProviderKind?: TextResultProviderKind;
   requestedProviderKind?: TextResultProviderKind;
   fallbackReason?: TextResultProviderFallbackReason;
+  initialCredentialStatus?: ProviderCredentialCommandResult;
   onProviderSelect?: (providerKind: TextResultProviderKind) => void;
 };
 
@@ -69,12 +70,13 @@ export function SettingsPanel({
   activeProviderKind = "local-draft",
   requestedProviderKind = activeProviderKind,
   fallbackReason,
+  initialCredentialStatus,
   onProviderSelect,
 }: SettingsPanelProps) {
   const apiKeyInputRef = useRef<HTMLInputElement>(null);
   const [credentialStatus, setCredentialStatus] =
     useState<ProviderCredentialCommandResult>(() =>
-      createUnavailableProviderCredentialResult(),
+      initialCredentialStatus ?? createUnavailableProviderCredentialResult(),
     );
   const [credentialBusy, setCredentialBusy] = useState(false);
   const [credentialNotice, setCredentialNotice] = useState(
@@ -329,6 +331,8 @@ function getCredentialLabel(
       return "Saved";
     case "not-configured":
       return "Not configured";
+    case "access-failed":
+      return "Access failed";
     case "unavailable":
       return "Secure store unavailable";
     case "invalid":
@@ -345,6 +349,8 @@ function formatCredentialStatusNote(status: ProviderCredentialCommandResult) {
       return "Saved in OS secure storage. Provider calls still require preview consent.";
     case "not-configured":
       return "No key saved. Provider calls stay disabled until consent and adapter readiness.";
+    case "access-failed":
+      return "Credential access failed. Provider calls stay disabled.";
     case "unavailable":
       return "Secure store unavailable. Plaintext fallback disabled.";
     case "invalid":
@@ -361,6 +367,10 @@ function formatCredentialCommandNotice(
 ) {
   if (status.status === "unavailable") {
     return "OS secure storage is not available yet. No plaintext fallback was used.";
+  }
+
+  if (status.status === "access-failed") {
+    return "OS secure storage could not be accessed. No key detail was exposed.";
   }
 
   if (status.status === "invalid") {

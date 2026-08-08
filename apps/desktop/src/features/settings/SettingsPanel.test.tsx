@@ -53,6 +53,31 @@ describe("SettingsPanel", () => {
     expect(externalModelCard).not.toContain("Use provider");
   });
 
+  test("keeps external provider planned even when a credential is configured", () => {
+    const markup = renderToStaticMarkup(
+      <SettingsPanel
+        initialCredentialStatus={{
+          providerKind: "openai-compatible",
+          slot: "default",
+          service: "app.orune.desktop.provider-credentials",
+          storageKind: "os-native",
+          configured: true,
+          status: "configured",
+          detailCode: "credential-configured",
+        }}
+      />,
+    );
+    const externalModelCard = getProviderCardMarkup(markup, "External model");
+
+    expect(externalModelCard).toContain("Saved");
+    expect(externalModelCard).toContain("Saved in OS secure storage");
+    expect(externalModelCard).toContain("Provider calls still require preview consent");
+    expect(externalModelCard).toContain("Planned");
+    expect(externalModelCard).toContain('disabled=""');
+    expect(externalModelCard).not.toContain("Ready");
+    expect(externalModelCard).not.toContain("Use provider");
+  });
+
   test("renders network-disabled local draft fallback state", () => {
     const markup = renderToStaticMarkup(
       <SettingsPanel

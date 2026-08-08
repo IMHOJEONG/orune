@@ -2,7 +2,7 @@
 
 조사일: 2026-08-08
 
-이 문서는 Orune이 external model provider의 API key를 어디에 저장할지 결정합니다. 아직 API key 저장 기능이 구현되었다는 뜻은 아닙니다. 결론은 간단합니다.
+이 문서는 Orune이 external model provider의 API key를 어디에 저장할지 결정하고, 현재 구현 경계를 기록합니다. 결론은 간단합니다.
 
 ```text
 API key 기본 저장소는 OS native credential store로 한다.
@@ -21,9 +21,16 @@ Orune desktop의 API key 저장은 Rust native layer에서 `keyring` 계열 adap
 | --- | --- | --- |
 | macOS | Keychain Services | provider key 저장, 조회, 삭제 |
 | Windows | Credential Manager | provider key 저장, 조회, 삭제 |
-| Linux | Secret Service | provider key 저장, 조회, 삭제 |
+| Linux | zbus Secret Service | provider key 저장, 조회, 삭제 |
 
-`keyring` crate의 v1 interface는 macOS에서는 Keychain Services, Windows에서는 Windows Credential Manager, Unix 계열에서는 Secret Service를 자동 선택한다고 설명합니다. Orune은 이 방향을 기본값으로 잡고, 실제 구현 전에 crate version, Linux desktop compatibility, Tauri bundling 영향을 다시 확인합니다.
+`keyring` crate의 v1 interface는 macOS에서는 Keychain Services, Windows에서는 Windows Credential Manager, Unix 계열에서는 Secret Service를 자동 선택한다고 설명합니다. Orune은 `keyring = "4"`의 `v1` feature를 desktop crate에만 추가해 이 경로를 사용합니다. `cli` feature와 app-managed store feature는 추가하지 않습니다.
+
+검토 결과:
+
+- `keyring` 4.1.6은 Rust 1.88.0 이상을 요구한다. 현재 개발 환경은 이를 만족하지만 CI/배포 builder도 같은 기준을 만족해야 한다.
+- `v1` feature는 macOS Keychain, Windows Credential Manager, zbus Secret Service를 포함한다.
+- Linux는 Secret Service session이 없는 환경에서 unavailable 또는 access-failed로 degrade할 수 있으므로 manual check가 필요하다.
+- Tauri capability JSON에는 별도 plugin permission을 추가하지 않는다. OS credential access는 Rust native command 내부에서만 수행한다.
 
 ## Why OS Native Store
 
@@ -81,20 +88,20 @@ Credential store에는 provider별로 분리된 entry를 둡니다.
 
 ```text
 service: app.orune.desktop.provider-credentials
-account: openai-compatible:<credential-id>
+account: openai-compatible:default
 secret: API key bytes
 ```
 
-초기에는 credential id를 사용자가 입력한 base URL, 조직명, API key suffix에서 만들지 않습니다. 로컬에서 생성한 random id를 사용합니다.
+초기에는 single external provider slot만 지원하므로 account는 `openai-compatible:default`입니다.
 
-예:
+추후 여러 endpoint를 지원할 때는 다음 중 하나로 확장합니다.
 
 ```text
-openai-compatible:local-random-id
-local-server:local-random-id
+openai-compatible:<local-random-id>
+openai-compatible:<endpoint-stable-hash>
 ```
 
-추후 여러 endpoint를 지원할 때는 endpoint URL 원문 대신 stable hash를 account suffix로 사용합니다.
+endpoint URL 원문, 조직명, API key suffix는 account 이름에 넣지 않습니다. endpoint 기반 구분이 필요해지면 endpoint URL 원문 대신 stable hash를 account suffix로 사용합니다.
 
 ## Runtime Boundary
 
@@ -117,6 +124,7 @@ Webview/React state에는 key 원문을 넣지 않습니다. Settings UI가 알�
 - `Credential: Not configured`
 - `Credential: Saved`
 - `Credential: Saved in OS secure storage`
+- `Credential access failed`
 - `Credential: Validation failed`
 
 `Saved in OS secure storage`는 native credential probe가 성공한 뒤에만 표시합니다. 아직 구현되지 않은 상태나 mock 상태에서 이 문구를 제품 UI에 노출하면 안 됩니다.
@@ -164,6 +172,7 @@ Credential adapter 실패는 provider call 실패와 구분합니다.
 | key missing | `Credential: Not configured` | 시작하지 않음 |
 | key read denied | `Credential access failed` | 시작하지 않음 |
 | key save failed | Settings error | 시작하지 않음 |
+| keyring unavailable | `Secure store unavailable` | 시작하지 않음 |
 | provider network failed | Result failed | 이미 consent 후 provider call 시도 |
 
 credential read가 실패했는데 `Use Local Draft`를 누르면 외부 network를 열지 않고 local draft로 진행할 수 있어야 합니다.
@@ -193,11 +202,13 @@ trait CredentialStore {
 - `save_provider_credential`, `get_provider_credential_status`, `delete_provider_credential` Tauri command가 추가되었다.
 - command response는 `providerKind`, `slot`, `service`, `storageKind`, `configured`, `status`, `detailCode`만 반환한다.
 - API key request type은 deserialize-only이며 command response로 serialize되지 않는다.
-- 실제 OS keyring dependency는 아직 붙이지 않았다.
-- production 기본 store는 `secure-store-unavailable`로 degrade하며 plaintext fallback을 만들지 않는다.
+- `keyring = "4"`의 `v1` feature를 desktop crate에만 추가했다.
+- production 기본 store는 OS native keyring을 사용한다.
+- OS store가 없거나 지원되지 않으면 `secure-store-unavailable`로 degrade하며 plaintext fallback을 만들지 않는다.
+- OS store가 잠겼거나 접근 거부/플랫폼 오류가 발생하면 `credential-access-failed`로 degrade하며 platform error string을 UI result에 포함하지 않는다.
 - test fake store는 save/status/delete contract 검증용으로만 사용한다.
 - provider credential read helper는 preview id와 provider kind가 network consent token과 맞을 때만 store read를 수행한다.
-- Settings UI는 status/check/save/delete command를 호출하지만, 현재 production store에서는 `Secure store unavailable`을 표시한다.
+- Settings UI는 status/check/save/delete command를 호출한다.
 - Settings UI의 API key 입력은 controlled React state에 넣지 않고, save 시도 후 입력 필드를 비운다. command result에는 key 원문이 포함되지 않는다.
 
 ## Tests Required Before Enabling Save
@@ -208,16 +219,19 @@ trait CredentialStore {
 - provider call은 key missing이면 시작하지 않는다.
 - provider call은 key가 있어도 network consent 없이는 시작하지 않는다.
 - key delete 후 provider status가 `Not configured`로 돌아간다.
-- Linux Secret Service unavailable case는 crash가 아니라 `Credential access failed`로 degrade한다.
+- Linux Secret Service unavailable case는 crash가 아니라 `Secure store unavailable` 또는 `Credential access failed`로 degrade한다.
 
 완료된 native contract test:
 
 - fake store save/status/delete가 metadata-only result만 반환한다.
-- production unavailable store가 plaintext fallback 없이 `secure-store-unavailable`을 반환한다.
+- unavailable store가 plaintext fallback 없이 `secure-store-unavailable`을 반환한다.
+- keyring error mapping은 `NoEntry`를 not-configured로, `NoDefaultStore`를 unavailable로, locked/denied/platform failures를 access-failed로 매핑한다.
+- keyring platform error string은 command result에 포함하지 않는다.
 - invalid request가 사용자 입력을 echo하지 않는다.
 - credential read는 matching network consent 전에는 store read를 수행하지 않는다.
 - matching network consent 이후에만 provider adapter가 credential read helper를 사용할 수 있다.
 - Settings UI는 unavailable 상태에서 `Saved in OS secure storage`나 `Use provider`를 렌더링하지 않는다.
+- Settings UI는 configured 상태에서도 external provider를 `Ready`로 승격하지 않는다.
 - frontend credential command wrapper는 browser preview에서도 raw key를 result로 반환하지 않는다.
 
 ## Sources

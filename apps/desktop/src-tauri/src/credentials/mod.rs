@@ -1,16 +1,14 @@
 use serde::{Deserialize, Serialize};
-use std::fmt;
+use std::{fmt, sync::Mutex};
 
 #[cfg(test)]
 use std::{
     collections::HashMap,
-    sync::{
-        atomic::{AtomicUsize, Ordering},
-        Mutex,
-    },
+    sync::atomic::{AtomicUsize, Ordering},
 };
 
 pub const PROVIDER_CREDENTIAL_SERVICE: &str = "app.orune.desktop.provider-credentials";
+static PROVIDER_CREDENTIAL_KEYRING_LOCK: Mutex<()> = Mutex::new(());
 
 #[cfg(test)]
 const OS_NATIVE_STORAGE_KIND: &str = "os-native";
@@ -48,7 +46,6 @@ pub struct ProviderCredentialRef {
 }
 
 impl ProviderCredentialRef {
-    #[cfg(test)]
     fn account(self) -> String {
         format!("{}:{}", self.provider.as_str(), self.slot.as_str())
     }
@@ -75,6 +72,10 @@ impl ProviderCredentialSecret {
 
     fn byte_len(&self) -> usize {
         self.0.len()
+    }
+
+    fn as_str(&self) -> &str {
+        &self.0
     }
 
     #[cfg(test)]
@@ -122,6 +123,7 @@ pub struct ProviderCredentialReadGrant {
 pub enum ProviderCredentialError {
     InvalidRequest(&'static str),
     SecureStoreUnavailable,
+    CredentialAccessFailed,
     CredentialMissing,
 }
 
@@ -189,25 +191,95 @@ impl ProviderCredentialStore for UnavailableProviderCredentialStore {
     }
 }
 
+#[derive(Debug, Clone, Copy)]
+pub struct OsNativeProviderCredentialStore;
+
+impl ProviderCredentialStore for OsNativeProviderCredentialStore {
+    fn storage_kind(&self) -> &'static str {
+        "os-native"
+    }
+
+    fn save_provider_credential(
+        &self,
+        credential_ref: ProviderCredentialRef,
+        secret: ProviderCredentialSecret,
+    ) -> Result<(), ProviderCredentialError> {
+        let _guard = PROVIDER_CREDENTIAL_KEYRING_LOCK
+            .lock()
+            .map_err(|_| ProviderCredentialError::CredentialAccessFailed)?;
+        let entry = keyring_entry(credential_ref)?;
+        entry
+            .set_password(secret.as_str())
+            .map_err(map_keyring_write_error)
+    }
+
+    fn has_provider_credential(
+        &self,
+        credential_ref: ProviderCredentialRef,
+    ) -> Result<bool, ProviderCredentialError> {
+        let _guard = PROVIDER_CREDENTIAL_KEYRING_LOCK
+            .lock()
+            .map_err(|_| ProviderCredentialError::CredentialAccessFailed)?;
+        let entry = keyring_entry(credential_ref)?;
+
+        match entry.get_password() {
+            Ok(_) => Ok(true),
+            Err(keyring::Error::NoEntry) => Ok(false),
+            Err(error) => Err(map_keyring_read_error(error)),
+        }
+    }
+
+    fn delete_provider_credential(
+        &self,
+        credential_ref: ProviderCredentialRef,
+    ) -> Result<bool, ProviderCredentialError> {
+        let _guard = PROVIDER_CREDENTIAL_KEYRING_LOCK
+            .lock()
+            .map_err(|_| ProviderCredentialError::CredentialAccessFailed)?;
+        let entry = keyring_entry(credential_ref)?;
+
+        match entry.delete_credential() {
+            Ok(()) => Ok(true),
+            Err(keyring::Error::NoEntry) => Ok(false),
+            Err(error) => Err(map_keyring_write_error(error)),
+        }
+    }
+
+    fn read_provider_credential(
+        &self,
+        credential_ref: ProviderCredentialRef,
+    ) -> Result<ProviderCredentialSecret, ProviderCredentialError> {
+        let _guard = PROVIDER_CREDENTIAL_KEYRING_LOCK
+            .lock()
+            .map_err(|_| ProviderCredentialError::CredentialAccessFailed)?;
+        let entry = keyring_entry(credential_ref)?;
+
+        entry
+            .get_password()
+            .map(ProviderCredentialSecret)
+            .map_err(map_keyring_read_error)
+    }
+}
+
 #[tauri::command]
 pub async fn save_provider_credential(
     request: ProviderCredentialSaveRequest,
 ) -> ProviderCredentialCommandResult {
-    save_provider_credential_with_store(request, &UnavailableProviderCredentialStore)
+    save_provider_credential_with_store(request, &OsNativeProviderCredentialStore)
 }
 
 #[tauri::command]
 pub async fn get_provider_credential_status(
     request: ProviderCredentialTargetRequest,
 ) -> ProviderCredentialCommandResult {
-    get_provider_credential_status_with_store(request, &UnavailableProviderCredentialStore)
+    get_provider_credential_status_with_store(request, &OsNativeProviderCredentialStore)
 }
 
 #[tauri::command]
 pub async fn delete_provider_credential(
     request: ProviderCredentialTargetRequest,
 ) -> ProviderCredentialCommandResult {
-    delete_provider_credential_with_store(request, &UnavailableProviderCredentialStore)
+    delete_provider_credential_with_store(request, &OsNativeProviderCredentialStore)
 }
 
 pub fn save_provider_credential_with_store<S: ProviderCredentialStore>(
@@ -372,6 +444,21 @@ fn result_unavailable(
     }
 }
 
+fn result_access_failed(
+    storage_kind: &'static str,
+    credential_ref: ProviderCredentialRef,
+) -> ProviderCredentialCommandResult {
+    ProviderCredentialCommandResult {
+        provider_kind: credential_ref.provider.as_str(),
+        slot: credential_ref.slot.as_str(),
+        service: PROVIDER_CREDENTIAL_SERVICE,
+        storage_kind,
+        configured: false,
+        status: "access-failed",
+        detail_code: "credential-access-failed",
+    }
+}
+
 fn result_invalid(detail_code: &'static str) -> ProviderCredentialCommandResult {
     ProviderCredentialCommandResult {
         provider_kind: "unsupported",
@@ -393,10 +480,50 @@ fn result_from_error(
         ProviderCredentialError::SecureStoreUnavailable => {
             result_unavailable(storage_kind, credential_ref)
         }
+        ProviderCredentialError::CredentialAccessFailed => {
+            result_access_failed(storage_kind, credential_ref)
+        }
         ProviderCredentialError::CredentialMissing => {
             result_not_configured(storage_kind, credential_ref, "credential-not-configured")
         }
         ProviderCredentialError::InvalidRequest(detail_code) => result_invalid(detail_code),
+    }
+}
+
+fn keyring_entry(
+    credential_ref: ProviderCredentialRef,
+) -> Result<keyring::Entry, ProviderCredentialError> {
+    keyring::Entry::new(PROVIDER_CREDENTIAL_SERVICE, &credential_ref.account())
+        .map_err(map_keyring_entry_error)
+}
+
+fn map_keyring_entry_error(error: keyring::Error) -> ProviderCredentialError {
+    match error {
+        keyring::Error::NoDefaultStore | keyring::Error::NotSupportedByStore(_) => {
+            ProviderCredentialError::SecureStoreUnavailable
+        }
+        keyring::Error::NoEntry => ProviderCredentialError::CredentialMissing,
+        _ => ProviderCredentialError::CredentialAccessFailed,
+    }
+}
+
+fn map_keyring_read_error(error: keyring::Error) -> ProviderCredentialError {
+    match error {
+        keyring::Error::NoEntry => ProviderCredentialError::CredentialMissing,
+        keyring::Error::NoDefaultStore | keyring::Error::NotSupportedByStore(_) => {
+            ProviderCredentialError::SecureStoreUnavailable
+        }
+        _ => ProviderCredentialError::CredentialAccessFailed,
+    }
+}
+
+fn map_keyring_write_error(error: keyring::Error) -> ProviderCredentialError {
+    match error {
+        keyring::Error::NoEntry => ProviderCredentialError::CredentialMissing,
+        keyring::Error::NoDefaultStore | keyring::Error::NotSupportedByStore(_) => {
+            ProviderCredentialError::SecureStoreUnavailable
+        }
+        _ => ProviderCredentialError::CredentialAccessFailed,
     }
 }
 
@@ -518,7 +645,7 @@ mod tests {
     }
 
     #[test]
-    fn production_store_reports_unavailable_without_plaintext_fallback() {
+    fn unavailable_store_reports_unavailable_without_plaintext_fallback() {
         let store = UnavailableProviderCredentialStore;
 
         let saved = save_provider_credential_with_store(save_request(SECRET), &store);
@@ -539,6 +666,42 @@ mod tests {
         assert!(!serialized.contains(SECRET));
         assert!(!serialized.contains("plaintext"));
         assert!(!serialized.contains("fallback"));
+    }
+
+    #[test]
+    fn keyring_error_mapping_keeps_platform_details_out_of_command_results() {
+        let credential_ref =
+            parse_provider_credential_ref("openai-compatible", "default").expect("credential ref");
+        let missing = result_from_error(
+            OS_NATIVE_STORAGE_KIND,
+            credential_ref,
+            map_keyring_read_error(keyring::Error::NoEntry),
+        );
+        let unavailable = result_from_error(
+            OS_NATIVE_STORAGE_KIND,
+            credential_ref,
+            map_keyring_entry_error(keyring::Error::NoDefaultStore),
+        );
+        let access_failed = result_from_error(
+            OS_NATIVE_STORAGE_KIND,
+            credential_ref,
+            map_keyring_read_error(keyring::Error::NoStorageAccess(Box::new(
+                std::io::Error::new(std::io::ErrorKind::PermissionDenied, "dbus locked"),
+            ))),
+        );
+
+        assert_eq!(missing.status, "not-configured");
+        assert_eq!(missing.detail_code, "credential-not-configured");
+        assert_eq!(unavailable.status, "unavailable");
+        assert_eq!(unavailable.detail_code, "secure-store-unavailable");
+        assert_eq!(access_failed.status, "access-failed");
+        assert_eq!(access_failed.detail_code, "credential-access-failed");
+
+        let serialized = serde_json::to_string(&(missing, unavailable, access_failed))
+            .expect("credential results serialize");
+        assert!(!serialized.contains("dbus locked"));
+        assert!(!serialized.contains("PermissionDenied"));
+        assert!(!serialized.contains(SECRET));
     }
 
     #[test]

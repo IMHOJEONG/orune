@@ -78,7 +78,11 @@ Orune은 단순한 AI command palette가 아니라, 사용자가 붙인 맥락�
 - [x] provider credential read가 network consent 이전에 발생하지 않는지 테스트로 고정한다.
 - [x] keychain unavailable 상태에서 plaintext fallback 없이 external provider를 비활성화한다.
 - [x] credential command를 Settings UI에 연결하되, 실제 keyring adapter 전에는 unavailable 상태를 명확히 보여준다.
-- [ ] 실제 OS keyring adapter dependency를 추가하기 전 crate/API/권한 review를 진행한다.
+- [x] 실제 OS keyring adapter dependency를 추가하기 전 crate/API/권한 review를 진행한다.
+- [x] Rust direct keyring adapter를 production credential store로 연결한다.
+- [x] keyring unavailable과 access failed를 분리하고 platform error string을 숨긴다.
+- [ ] macOS Keychain 실제 entry 생성/삭제 manual check를 진행한다.
+- [ ] Linux Secret Service unavailable/access-failed manual check를 진행한다.
 
 ## P3: Product Value Loops
 
@@ -102,7 +106,7 @@ Orune은 단순한 AI command palette가 아니라, 사용자가 붙인 맥락�
 - 무료 모델을 기본값으로 둘 경우 rate limit, latency, privacy notice를 어디에 보여줄지?
 - provider prompt는 runtime 내부에서만 만들지, preview에 sanitized prompt summary를 보여줄지?
 - 사용자가 model call을 승인해야 하는 기준은 network 전송 여부인지, provider 종류인지?
-- Rust direct keyring adapter로 시작할지, community keyring plugin을 dependency review 후 도입할지?
+- 첫 실제 provider adapter는 credential read helper를 어떻게 호출할지?
 
 ## Current Verification
 
@@ -115,3 +119,4 @@ Orune은 단순한 AI command palette가 아니라, 사용자가 붙인 맥락�
 - [x] OS secure storage 방식 조사 및 문서화
 - [x] native credential save/status/delete command metadata-only contract 추가
 - [x] Settings UI credential check/save/delete 연결 및 unavailable UX 테스트 추가
+- [x] Rust keyring v4/v1 dependency review 및 production adapter 연결
