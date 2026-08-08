@@ -188,7 +188,15 @@ API key가 필요한 provider는 기능보다 저장/삭제 경계를 먼저 정
 
 Tauri Store, SQLite, audit/history, app config 파일에는 API key 원문을 저장하지 않습니다. Tauri Stronghold는 기본값이 아니라 app-managed vault가 필요한 특수 상황에서만 다시 검토합니다.
 
+Native credential command는 먼저 metadata-only contract로 추가합니다.
+
+- `save_provider_credential`
+- `get_provider_credential_status`
+- `delete_provider_credential`
+
+이 command들은 raw API key를 frontend로 반환하지 않습니다. 실제 OS keyring adapter가 붙기 전 production store는 `secure-store-unavailable`로 응답하며, plaintext file이나 app config fallback을 만들지 않습니다. test fake store는 save/status/delete contract 검증용으로만 사용합니다.
+
 ## Next Checks
 
 - provider result comparison UI를 `local-draft`와 실제 adapter provider 결과에 맞춰 설계한다.
-- credential save/delete/status command를 구현하기 전 raw key 금지 테스트를 추가한다.
+- credential command를 Settings UI에 연결하기 전 key 입력 masking, save/delete affordance, unavailable copy를 테스트한다.

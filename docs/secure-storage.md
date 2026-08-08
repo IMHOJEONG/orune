@@ -170,7 +170,7 @@ credential read가 실패했는데 `Use Local Draft`를 누르면 외부 network
 
 ## Implementation Plan
 
-1. Rust native `credential_store` module을 추가한다.
+1. Rust native `credentials` module을 추가한다.
 2. 내부 trait를 먼저 만든다. 아래 코드는 방향을 보여주는 pseudo-code이며, 실제 type은 구현 시점에 확정한다.
 
 ```rust
@@ -188,15 +188,33 @@ trait CredentialStore {
 6. provider adapter는 model call 직전에 native layer에서 key를 읽는다.
 7. audit/history forbidden field test에 credential raw fields를 추가한다.
 
+현재 구현 상태:
+
+- `save_provider_credential`, `get_provider_credential_status`, `delete_provider_credential` Tauri command가 추가되었다.
+- command response는 `providerKind`, `slot`, `service`, `storageKind`, `configured`, `status`, `detailCode`만 반환한다.
+- API key request type은 deserialize-only이며 command response로 serialize되지 않는다.
+- 실제 OS keyring dependency는 아직 붙이지 않았다.
+- production 기본 store는 `secure-store-unavailable`로 degrade하며 plaintext fallback을 만들지 않는다.
+- test fake store는 save/status/delete contract 검증용으로만 사용한다.
+- provider credential read helper는 preview id와 provider kind가 network consent token과 맞을 때만 store read를 수행한다.
+
 ## Tests Required Before Enabling Save
 
-- save/delete/status audit에 key 원문이 없다.
+- save/delete/status result에 key 원문이 없다.
 - key 원문은 SQLite schema, local history export allowlist, audit event detail에 들어가지 않는다.
 - Settings UI는 key 입력 후 key 원문을 다시 렌더링하지 않는다.
 - provider call은 key missing이면 시작하지 않는다.
 - provider call은 key가 있어도 network consent 없이는 시작하지 않는다.
 - key delete 후 provider status가 `Not configured`로 돌아간다.
 - Linux Secret Service unavailable case는 crash가 아니라 `Credential access failed`로 degrade한다.
+
+완료된 native contract test:
+
+- fake store save/status/delete가 metadata-only result만 반환한다.
+- production unavailable store가 plaintext fallback 없이 `secure-store-unavailable`을 반환한다.
+- invalid request가 사용자 입력을 echo하지 않는다.
+- credential read는 matching network consent 전에는 store read를 수행하지 않는다.
+- matching network consent 이후에만 provider adapter가 credential read helper를 사용할 수 있다.
 
 ## Sources
 

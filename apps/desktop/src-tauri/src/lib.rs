@@ -2,6 +2,7 @@ pub mod agents;
 pub mod ai;
 pub mod commands;
 pub mod context;
+pub mod credentials;
 pub mod harness;
 pub mod os;
 pub mod policy;
@@ -24,7 +25,10 @@ pub fn run() {
             commands::preview_command,
             commands::approve_command_preview,
             commands::execute_command,
-            commands::run_command_execution
+            commands::run_command_execution,
+            credentials::save_provider_credential,
+            credentials::get_provider_credential_status,
+            credentials::delete_provider_credential
         ])
         .run(tauri::generate_context!())
         .expect("failed to run Orune desktop app");

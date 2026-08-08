@@ -58,6 +58,17 @@ export const localHistoryExcludedFieldIds = [
   "file_path",
   "file_content",
   "context_json",
+  "api_key",
+  "apikey",
+  "credential_secret",
+  "credential_value",
+  "credential_raw",
+  "provider_key",
+  "provider_secret",
+  "provider_api_key",
+  "access_token",
+  "refresh_token",
+  "authorization_header",
 ] as const;
 
 export const defaultLocalHistoryPolicy: LocalHistoryPersistencePolicy = {

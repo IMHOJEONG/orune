@@ -1,0 +1,622 @@
+use serde::{Deserialize, Serialize};
+use std::fmt;
+
+#[cfg(test)]
+use std::{
+    collections::HashMap,
+    sync::{
+        atomic::{AtomicUsize, Ordering},
+        Mutex,
+    },
+};
+
+pub const PROVIDER_CREDENTIAL_SERVICE: &str = "app.orune.desktop.provider-credentials";
+
+#[cfg(test)]
+const OS_NATIVE_STORAGE_KIND: &str = "os-native";
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ProviderCredentialProvider {
+    OpenAiCompatible,
+}
+
+impl ProviderCredentialProvider {
+    fn as_str(self) -> &'static str {
+        match self {
+            Self::OpenAiCompatible => "openai-compatible",
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum ProviderCredentialSlot {
+    Default,
+}
+
+impl ProviderCredentialSlot {
+    fn as_str(self) -> &'static str {
+        match self {
+            Self::Default => "default",
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ProviderCredentialRef {
+    provider: ProviderCredentialProvider,
+    slot: ProviderCredentialSlot,
+}
+
+impl ProviderCredentialRef {
+    #[cfg(test)]
+    fn account(self) -> String {
+        format!("{}:{}", self.provider.as_str(), self.slot.as_str())
+    }
+}
+
+pub struct ProviderCredentialSecret(String);
+
+impl fmt::Debug for ProviderCredentialSecret {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter.write_str("ProviderCredentialSecret(<redacted>)")
+    }
+}
+
+impl ProviderCredentialSecret {
+    fn new(value: String) -> Result<Self, ProviderCredentialError> {
+        if value.trim().is_empty() || value.len() > 4096 {
+            return Err(ProviderCredentialError::InvalidRequest(
+                "credential-secret-invalid",
+            ));
+        }
+
+        Ok(Self(value))
+    }
+
+    fn byte_len(&self) -> usize {
+        self.0.len()
+    }
+
+    #[cfg(test)]
+    fn expose_for_test(&self) -> &str {
+        &self.0
+    }
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ProviderCredentialSaveRequest {
+    provider_kind: String,
+    slot: String,
+    api_key: String,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ProviderCredentialTargetRequest {
+    provider_kind: String,
+    slot: String,
+}
+
+#[derive(Debug, Clone, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct ProviderCredentialCommandResult {
+    pub provider_kind: &'static str,
+    pub slot: &'static str,
+    pub service: &'static str,
+    pub storage_kind: &'static str,
+    pub configured: bool,
+    pub status: &'static str,
+    pub detail_code: &'static str,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ProviderCredentialReadGrant {
+    pub preview_id: String,
+    pub provider_kind: String,
+    pub network_consent_preview_id: String,
+    pub network_consent_provider_kind: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum ProviderCredentialError {
+    InvalidRequest(&'static str),
+    SecureStoreUnavailable,
+    CredentialMissing,
+}
+
+pub trait ProviderCredentialStore {
+    fn storage_kind(&self) -> &'static str;
+
+    fn save_provider_credential(
+        &self,
+        credential_ref: ProviderCredentialRef,
+        secret: ProviderCredentialSecret,
+    ) -> Result<(), ProviderCredentialError>;
+
+    fn has_provider_credential(
+        &self,
+        credential_ref: ProviderCredentialRef,
+    ) -> Result<bool, ProviderCredentialError>;
+
+    fn delete_provider_credential(
+        &self,
+        credential_ref: ProviderCredentialRef,
+    ) -> Result<bool, ProviderCredentialError>;
+
+    fn read_provider_credential(
+        &self,
+        credential_ref: ProviderCredentialRef,
+    ) -> Result<ProviderCredentialSecret, ProviderCredentialError>;
+}
+
+#[derive(Debug, Clone, Copy)]
+pub struct UnavailableProviderCredentialStore;
+
+impl ProviderCredentialStore for UnavailableProviderCredentialStore {
+    fn storage_kind(&self) -> &'static str {
+        "os-native"
+    }
+
+    fn save_provider_credential(
+        &self,
+        _credential_ref: ProviderCredentialRef,
+        secret: ProviderCredentialSecret,
+    ) -> Result<(), ProviderCredentialError> {
+        let _ = secret.byte_len();
+        Err(ProviderCredentialError::SecureStoreUnavailable)
+    }
+
+    fn has_provider_credential(
+        &self,
+        _credential_ref: ProviderCredentialRef,
+    ) -> Result<bool, ProviderCredentialError> {
+        Err(ProviderCredentialError::SecureStoreUnavailable)
+    }
+
+    fn delete_provider_credential(
+        &self,
+        _credential_ref: ProviderCredentialRef,
+    ) -> Result<bool, ProviderCredentialError> {
+        Err(ProviderCredentialError::SecureStoreUnavailable)
+    }
+
+    fn read_provider_credential(
+        &self,
+        _credential_ref: ProviderCredentialRef,
+    ) -> Result<ProviderCredentialSecret, ProviderCredentialError> {
+        Err(ProviderCredentialError::SecureStoreUnavailable)
+    }
+}
+
+#[tauri::command]
+pub async fn save_provider_credential(
+    request: ProviderCredentialSaveRequest,
+) -> ProviderCredentialCommandResult {
+    save_provider_credential_with_store(request, &UnavailableProviderCredentialStore)
+}
+
+#[tauri::command]
+pub async fn get_provider_credential_status(
+    request: ProviderCredentialTargetRequest,
+) -> ProviderCredentialCommandResult {
+    get_provider_credential_status_with_store(request, &UnavailableProviderCredentialStore)
+}
+
+#[tauri::command]
+pub async fn delete_provider_credential(
+    request: ProviderCredentialTargetRequest,
+) -> ProviderCredentialCommandResult {
+    delete_provider_credential_with_store(request, &UnavailableProviderCredentialStore)
+}
+
+pub fn save_provider_credential_with_store<S: ProviderCredentialStore>(
+    request: ProviderCredentialSaveRequest,
+    store: &S,
+) -> ProviderCredentialCommandResult {
+    let Ok(credential_ref) = parse_provider_credential_ref(&request.provider_kind, &request.slot)
+    else {
+        return result_invalid("provider-credential-target-invalid");
+    };
+    let Ok(secret) = ProviderCredentialSecret::new(request.api_key) else {
+        return result_invalid("credential-secret-invalid");
+    };
+
+    match store.save_provider_credential(credential_ref, secret) {
+        Ok(()) => result_configured(store.storage_kind(), credential_ref),
+        Err(error) => result_from_error(store.storage_kind(), credential_ref, error),
+    }
+}
+
+pub fn get_provider_credential_status_with_store<S: ProviderCredentialStore>(
+    request: ProviderCredentialTargetRequest,
+    store: &S,
+) -> ProviderCredentialCommandResult {
+    let Ok(credential_ref) = parse_provider_credential_ref(&request.provider_kind, &request.slot)
+    else {
+        return result_invalid("provider-credential-target-invalid");
+    };
+
+    status_for_store(store, credential_ref)
+}
+
+pub fn delete_provider_credential_with_store<S: ProviderCredentialStore>(
+    request: ProviderCredentialTargetRequest,
+    store: &S,
+) -> ProviderCredentialCommandResult {
+    let Ok(credential_ref) = parse_provider_credential_ref(&request.provider_kind, &request.slot)
+    else {
+        return result_invalid("provider-credential-target-invalid");
+    };
+
+    match store.delete_provider_credential(credential_ref) {
+        Ok(true) => {
+            result_not_configured(store.storage_kind(), credential_ref, "credential-deleted")
+        }
+        Ok(false) => result_not_configured(
+            store.storage_kind(),
+            credential_ref,
+            "credential-not-configured",
+        ),
+        Err(error) => result_from_error(store.storage_kind(), credential_ref, error),
+    }
+}
+
+pub fn read_provider_credential_for_model_call<S: ProviderCredentialStore>(
+    credential_ref: ProviderCredentialRef,
+    grant: ProviderCredentialReadGrant,
+    store: &S,
+) -> Result<ProviderCredentialSecret, ProviderCredentialError> {
+    validate_read_grant(credential_ref, grant)?;
+    store.read_provider_credential(credential_ref)
+}
+
+fn validate_read_grant(
+    credential_ref: ProviderCredentialRef,
+    grant: ProviderCredentialReadGrant,
+) -> Result<(), ProviderCredentialError> {
+    if grant.preview_id == grant.network_consent_preview_id
+        && credential_ref.provider.as_str() == grant.provider_kind
+        && credential_ref.provider.as_str() == grant.network_consent_provider_kind
+    {
+        return Ok(());
+    }
+
+    Err(ProviderCredentialError::InvalidRequest(
+        "network-consent-mismatch",
+    ))
+}
+
+fn status_for_store<S: ProviderCredentialStore>(
+    store: &S,
+    credential_ref: ProviderCredentialRef,
+) -> ProviderCredentialCommandResult {
+    match store.has_provider_credential(credential_ref) {
+        Ok(true) => result_configured(store.storage_kind(), credential_ref),
+        Ok(false) => result_not_configured(
+            store.storage_kind(),
+            credential_ref,
+            "credential-not-configured",
+        ),
+        Err(error) => result_from_error(store.storage_kind(), credential_ref, error),
+    }
+}
+
+pub fn parse_provider_credential_ref(
+    provider_kind: &str,
+    slot: &str,
+) -> Result<ProviderCredentialRef, ProviderCredentialError> {
+    let provider = match provider_kind {
+        "openai-compatible" => ProviderCredentialProvider::OpenAiCompatible,
+        _ => {
+            return Err(ProviderCredentialError::InvalidRequest(
+                "provider-credential-provider-unsupported",
+            ))
+        }
+    };
+    let slot = match slot {
+        "default" => ProviderCredentialSlot::Default,
+        _ => {
+            return Err(ProviderCredentialError::InvalidRequest(
+                "provider-credential-slot-unsupported",
+            ))
+        }
+    };
+
+    Ok(ProviderCredentialRef { provider, slot })
+}
+
+fn result_configured(
+    storage_kind: &'static str,
+    credential_ref: ProviderCredentialRef,
+) -> ProviderCredentialCommandResult {
+    ProviderCredentialCommandResult {
+        provider_kind: credential_ref.provider.as_str(),
+        slot: credential_ref.slot.as_str(),
+        service: PROVIDER_CREDENTIAL_SERVICE,
+        storage_kind,
+        configured: true,
+        status: "configured",
+        detail_code: "credential-configured",
+    }
+}
+
+fn result_not_configured(
+    storage_kind: &'static str,
+    credential_ref: ProviderCredentialRef,
+    detail_code: &'static str,
+) -> ProviderCredentialCommandResult {
+    ProviderCredentialCommandResult {
+        provider_kind: credential_ref.provider.as_str(),
+        slot: credential_ref.slot.as_str(),
+        service: PROVIDER_CREDENTIAL_SERVICE,
+        storage_kind,
+        configured: false,
+        status: "not-configured",
+        detail_code,
+    }
+}
+
+fn result_unavailable(
+    storage_kind: &'static str,
+    credential_ref: ProviderCredentialRef,
+) -> ProviderCredentialCommandResult {
+    ProviderCredentialCommandResult {
+        provider_kind: credential_ref.provider.as_str(),
+        slot: credential_ref.slot.as_str(),
+        service: PROVIDER_CREDENTIAL_SERVICE,
+        storage_kind,
+        configured: false,
+        status: "unavailable",
+        detail_code: "secure-store-unavailable",
+    }
+}
+
+fn result_invalid(detail_code: &'static str) -> ProviderCredentialCommandResult {
+    ProviderCredentialCommandResult {
+        provider_kind: "unsupported",
+        slot: "unsupported",
+        service: PROVIDER_CREDENTIAL_SERVICE,
+        storage_kind: "none",
+        configured: false,
+        status: "invalid",
+        detail_code,
+    }
+}
+
+fn result_from_error(
+    storage_kind: &'static str,
+    credential_ref: ProviderCredentialRef,
+    error: ProviderCredentialError,
+) -> ProviderCredentialCommandResult {
+    match error {
+        ProviderCredentialError::SecureStoreUnavailable => {
+            result_unavailable(storage_kind, credential_ref)
+        }
+        ProviderCredentialError::CredentialMissing => {
+            result_not_configured(storage_kind, credential_ref, "credential-not-configured")
+        }
+        ProviderCredentialError::InvalidRequest(detail_code) => result_invalid(detail_code),
+    }
+}
+
+#[cfg(test)]
+#[derive(Default)]
+struct FakeProviderCredentialStore {
+    secrets: Mutex<HashMap<String, String>>,
+    read_count: AtomicUsize,
+}
+
+#[cfg(test)]
+impl FakeProviderCredentialStore {
+    fn read_count(&self) -> usize {
+        self.read_count.load(Ordering::SeqCst)
+    }
+}
+
+#[cfg(test)]
+impl ProviderCredentialStore for FakeProviderCredentialStore {
+    fn storage_kind(&self) -> &'static str {
+        OS_NATIVE_STORAGE_KIND
+    }
+
+    fn save_provider_credential(
+        &self,
+        credential_ref: ProviderCredentialRef,
+        secret: ProviderCredentialSecret,
+    ) -> Result<(), ProviderCredentialError> {
+        self.secrets
+            .lock()
+            .map_err(|_| ProviderCredentialError::SecureStoreUnavailable)?
+            .insert(credential_ref.account(), secret.0);
+
+        Ok(())
+    }
+
+    fn has_provider_credential(
+        &self,
+        credential_ref: ProviderCredentialRef,
+    ) -> Result<bool, ProviderCredentialError> {
+        Ok(self
+            .secrets
+            .lock()
+            .map_err(|_| ProviderCredentialError::SecureStoreUnavailable)?
+            .contains_key(&credential_ref.account()))
+    }
+
+    fn delete_provider_credential(
+        &self,
+        credential_ref: ProviderCredentialRef,
+    ) -> Result<bool, ProviderCredentialError> {
+        Ok(self
+            .secrets
+            .lock()
+            .map_err(|_| ProviderCredentialError::SecureStoreUnavailable)?
+            .remove(&credential_ref.account())
+            .is_some())
+    }
+
+    fn read_provider_credential(
+        &self,
+        credential_ref: ProviderCredentialRef,
+    ) -> Result<ProviderCredentialSecret, ProviderCredentialError> {
+        self.read_count.fetch_add(1, Ordering::SeqCst);
+        self.secrets
+            .lock()
+            .map_err(|_| ProviderCredentialError::SecureStoreUnavailable)?
+            .get(&credential_ref.account())
+            .cloned()
+            .map(ProviderCredentialSecret)
+            .ok_or(ProviderCredentialError::CredentialMissing)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const SECRET: &str = "sk-test-private-provider-secret";
+
+    fn save_request(secret: &str) -> ProviderCredentialSaveRequest {
+        ProviderCredentialSaveRequest {
+            provider_kind: "openai-compatible".into(),
+            slot: "default".into(),
+            api_key: secret.into(),
+        }
+    }
+
+    fn target_request(provider_kind: &str) -> ProviderCredentialTargetRequest {
+        ProviderCredentialTargetRequest {
+            provider_kind: provider_kind.into(),
+            slot: "default".into(),
+        }
+    }
+
+    #[test]
+    fn fake_store_save_status_delete_returns_metadata_only() {
+        let store = FakeProviderCredentialStore::default();
+
+        let saved = save_provider_credential_with_store(save_request(SECRET), &store);
+        let status =
+            get_provider_credential_status_with_store(target_request("openai-compatible"), &store);
+        let deleted =
+            delete_provider_credential_with_store(target_request("openai-compatible"), &store);
+        let missing =
+            get_provider_credential_status_with_store(target_request("openai-compatible"), &store);
+
+        assert_eq!(saved.status, "configured");
+        assert_eq!(status.status, "configured");
+        assert_eq!(deleted.detail_code, "credential-deleted");
+        assert_eq!(missing.status, "not-configured");
+
+        let serialized = serde_json::to_string(&(saved, status, deleted, missing))
+            .expect("credential results serialize");
+        assert!(!serialized.contains(SECRET));
+        assert!(!serialized.contains("apiKey"));
+        assert!(!serialized.contains("api_key"));
+        assert!(!serialized.contains("secret"));
+    }
+
+    #[test]
+    fn production_store_reports_unavailable_without_plaintext_fallback() {
+        let store = UnavailableProviderCredentialStore;
+
+        let saved = save_provider_credential_with_store(save_request(SECRET), &store);
+        let status =
+            get_provider_credential_status_with_store(target_request("openai-compatible"), &store);
+        let deleted =
+            delete_provider_credential_with_store(target_request("openai-compatible"), &store);
+
+        assert_eq!(saved.status, "unavailable");
+        assert_eq!(status.status, "unavailable");
+        assert_eq!(deleted.status, "unavailable");
+        assert_eq!(saved.detail_code, "secure-store-unavailable");
+        assert!(!saved.configured);
+        assert!(!status.configured);
+
+        let serialized =
+            serde_json::to_string(&(saved, status, deleted)).expect("credential results serialize");
+        assert!(!serialized.contains(SECRET));
+        assert!(!serialized.contains("plaintext"));
+        assert!(!serialized.contains("fallback"));
+    }
+
+    #[test]
+    fn invalid_requests_do_not_echo_user_input() {
+        let store = FakeProviderCredentialStore::default();
+        let result = get_provider_credential_status_with_store(
+            ProviderCredentialTargetRequest {
+                provider_kind: "sk-test-provider-looking-input".into(),
+                slot: "private-slot-name".into(),
+            },
+            &store,
+        );
+
+        assert_eq!(result.status, "invalid");
+        assert_eq!(result.detail_code, "provider-credential-target-invalid");
+
+        let serialized = serde_json::to_string(&result).expect("credential result serializes");
+        assert!(!serialized.contains("sk-test-provider-looking-input"));
+        assert!(!serialized.contains("private-slot-name"));
+    }
+
+    #[test]
+    fn credential_read_requires_matching_network_consent_before_store_access() {
+        let store = FakeProviderCredentialStore::default();
+        let credential_ref =
+            parse_provider_credential_ref("openai-compatible", "default").expect("credential ref");
+
+        save_provider_credential_with_store(save_request(SECRET), &store);
+
+        let error = read_provider_credential_for_model_call(
+            credential_ref,
+            ProviderCredentialReadGrant {
+                preview_id: "preview-1".into(),
+                provider_kind: "openai-compatible".into(),
+                network_consent_preview_id: "preview-2".into(),
+                network_consent_provider_kind: "openai-compatible".into(),
+            },
+            &store,
+        )
+        .expect_err("mismatched consent should fail");
+
+        assert_eq!(
+            error,
+            ProviderCredentialError::InvalidRequest("network-consent-mismatch")
+        );
+        assert_eq!(store.read_count(), 0);
+    }
+
+    #[test]
+    fn credential_read_succeeds_after_matching_network_consent() {
+        let store = FakeProviderCredentialStore::default();
+        let credential_ref =
+            parse_provider_credential_ref("openai-compatible", "default").expect("credential ref");
+
+        save_provider_credential_with_store(save_request(SECRET), &store);
+
+        let secret = read_provider_credential_for_model_call(
+            credential_ref,
+            ProviderCredentialReadGrant {
+                preview_id: "preview-1".into(),
+                provider_kind: "openai-compatible".into(),
+                network_consent_preview_id: "preview-1".into(),
+                network_consent_provider_kind: "openai-compatible".into(),
+            },
+            &store,
+        )
+        .expect("matching consent should read");
+
+        assert_eq!(secret.expose_for_test(), SECRET);
+        assert_eq!(store.read_count(), 1);
+    }
+
+    #[test]
+    fn raw_secret_is_redacted_in_debug_output() {
+        let secret = ProviderCredentialSecret::new(SECRET.into()).expect("secret");
+        let debug = format!("{secret:?}");
+
+        assert!(debug.contains("<redacted>"));
+        assert!(!debug.contains(SECRET));
+    }
+}
