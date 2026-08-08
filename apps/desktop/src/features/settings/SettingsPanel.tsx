@@ -7,6 +7,9 @@ type ProviderOption = {
   kind: TextResultProviderKind;
   name: string;
   detail: string;
+  networkLabel: string;
+  credentialLabel: string;
+  consentLabel: string;
   available: boolean;
 };
 
@@ -20,18 +23,27 @@ const providerOptions: ProviderOption[] = [
     kind: "local-draft",
     name: "Local draft",
     detail: "Free deterministic fallback, no API key",
+    networkLabel: "Not sent",
+    credentialLabel: "Not needed",
+    consentLabel: "Not required",
     available: true,
   },
   {
     kind: "ollama-planned",
     name: "Local model",
     detail: "Planned local server provider",
+    networkLabel: "Local only after setup",
+    credentialLabel: "Not needed",
+    consentLabel: "Local only",
     available: false,
   },
   {
     kind: "openai-compatible-planned",
     name: "External model",
     detail: "Planned OpenAI-compatible provider",
+    networkLabel: "Requires consent",
+    credentialLabel: "Not configured",
+    consentLabel: "Required before call",
     available: false,
   },
 ];
@@ -53,6 +65,7 @@ export function SettingsPanel({
           return (
             <article
               key={option.kind}
+              aria-label={`${option.name} provider`}
               className={`provider-option ${isActive ? "is-active" : ""}`}
             >
               <div className="provider-option-heading">
@@ -68,11 +81,19 @@ export function SettingsPanel({
                 </div>
                 <div>
                   <dt>Network</dt>
-                  <dd>{boundary.networkLabel}</dd>
+                  <dd>{option.networkLabel}</dd>
                 </div>
                 <div>
                   <dt>History</dt>
                   <dd>Metadata only</dd>
+                </div>
+                <div>
+                  <dt>Credential</dt>
+                  <dd>{option.credentialLabel}</dd>
+                </div>
+                <div>
+                  <dt>Consent</dt>
+                  <dd>{option.consentLabel}</dd>
                 </div>
               </dl>
               <p>{option.detail}</p>

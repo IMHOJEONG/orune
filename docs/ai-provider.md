@@ -79,6 +79,14 @@ Preview Act
 
 Provider Settings는 이 boundary를 사용자가 확인하는 Inspector 표면입니다. 현재는 `local-draft`만 active이고, local model과 external model은 planned 상태로 표시하되 선택은 비활성화합니다. 실제 adapter, key storage, network consent가 붙기 전에는 Settings UI가 provider 호출을 열면 안 됩니다.
 
+Settings의 network 상태는 실행 결과가 아니라 준비 상태입니다. 따라서 planned external model은 `Sent to provider`가 아니라 `Requires consent`로 표시합니다. `Sent to provider`는 실제 external model result가 생성된 뒤 result surface에서만 사용할 수 있습니다.
+
+Settings는 provider별 credential과 consent 상태도 같이 보여줍니다.
+
+- `local-draft`: credential이 필요 없고 network consent도 필요 없습니다.
+- `local-server`: credential은 필요 없지만, 로컬 서버 설치/연결 상태 확인이 필요합니다.
+- `openai-compatible`: API key 저장 정책과 network consent가 준비되기 전까지 선택할 수 없습니다.
+
 ## Provider Categories
 
 후보는 모델명보다 실행 경계로 먼저 분류합니다.
@@ -107,10 +115,26 @@ Provider Settings는 이 boundary를 사용자가 확인하는 Inspector 표면�
 
 첫 구현에서는 provider call이 자동으로 Copy, File Write, Slack/Email 전송으로 이어지면 안 됩니다. 모델은 초안을 만들고, 실행은 preview/runtime policy가 다시 판단합니다.
 
+## API Key Policy
+
+API key가 필요한 provider는 기능보다 저장/삭제 경계를 먼저 정해야 합니다.
+
+초기 정책:
+
+- API key는 source text, prompt, model response와 같은 데이터와 함께 저장하지 않는다.
+- UI에는 key 원문을 다시 표시하지 않고 masked 상태만 보여준다.
+- key 삭제는 provider 비활성화와 별개로 독립 action이어야 한다.
+- key가 없으면 external model provider는 `Planned` 또는 `Not configured` 상태에 머문다.
+- key가 있어도 network consent 없이 model call을 시작하지 않는다.
+- audit/history에는 key 존재 여부, provider kind, network consent 상태 같은 metadata만 남긴다.
+- key 저장 위치와 OS secure storage 방식은 실제 adapter 구현 전 별도 결정한다.
+
+초기 Settings UI는 이를 반영해 external model provider를 `Credential: Not configured`, `Consent: Required before call`로 표시합니다. 이것은 provider 호출 가능 상태가 아니라 준비해야 할 경계 목록입니다.
+
 ## Next Checks
 
 - provider response raw 저장 금지 테스트를 실제 provider adapter contract까지 넓힌다.
 - provider failure/partial/result comparison 상태를 UI 테스트로 고정한다.
-- Settings UI에서 active provider와 planned provider를 표시한다.
-- 실제 provider를 붙이기 전 API key 저장, 삭제, masking 정책을 별도 문서로 결정한다.
+- Settings UI에서 active provider, planned provider, credential, consent 상태를 표시한다.
+- 실제 provider를 붙이기 전 API key 저장 위치와 OS secure storage 방식을 결정한다.
 - network 전송이 있는 provider는 preview 전에 사용자에게 provider와 source 범위를 표시한다.
