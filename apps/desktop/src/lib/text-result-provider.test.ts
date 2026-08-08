@@ -3,6 +3,7 @@ import {
   createTextTransformResult,
   generateTextResult,
   getTextResultProviderBoundary,
+  resolveTextResultProvider,
   sanitizeTextResultProviderError,
   simulatedFailureTextResultProvider,
   simulatedPartialTextResultProvider,
@@ -148,6 +149,50 @@ describe("text result provider", () => {
 
     expect(providerCalls).toBe(1);
     expect(output.result.providerKind).toBe("openai-compatible-planned");
+  });
+
+  test("falls back to local draft when network is disabled for external providers", async () => {
+    let providerCalls = 0;
+    const externalProvider = {
+      kind: "openai-compatible-planned" as const,
+      label: "External model",
+      freeToRunLocally: false,
+      async generate(input) {
+        providerCalls += 1;
+        const result = createTextTransformResult(
+          input,
+          "openai-compatible-planned",
+        );
+
+        if (!result) {
+          throw new Error("No result.");
+        }
+
+        return {
+          status: "ready" as const,
+          result,
+        };
+      },
+    };
+
+    const resolution = resolveTextResultProvider({
+      preferredProvider: externalProvider,
+      networkDisabled: true,
+    });
+    const output = await generateTextResult(
+      {
+        previewId: "preview-provider",
+        command: "transform_text",
+        instruction: "Rewrite: sensitive private sentence",
+      },
+      resolution.activeProvider,
+    );
+
+    expect(resolution.activeProvider.kind).toBe("local-draft");
+    expect(resolution.requestedProviderKind).toBe("openai-compatible-planned");
+    expect(resolution.fallbackReason).toBe("network-disabled");
+    expect(providerCalls).toBe(0);
+    expect(output.result.providerKind).toBe("local-draft");
   });
 
   test("creates a polite reply draft for ready-to-send copy", () => {

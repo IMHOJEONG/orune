@@ -33,6 +33,25 @@ describe("SettingsPanel", () => {
     expect(externalModelCard).toContain('disabled=""');
     expect(externalModelCard).not.toContain("Sent to provider");
   });
+
+  test("renders network-disabled local draft fallback state", () => {
+    const markup = renderToStaticMarkup(
+      <SettingsPanel
+        activeProviderKind="local-draft"
+        requestedProviderKind="openai-compatible-planned"
+        fallbackReason="network-disabled"
+      />,
+    );
+    const localDraftCard = getProviderCardMarkup(markup, "Local draft");
+    const externalModelCard = getProviderCardMarkup(markup, "External model");
+
+    expect(markup).toContain(
+      "Network disabled. Using Local draft instead of External model.",
+    );
+    expect(localDraftCard).toContain("Active");
+    expect(externalModelCard).toContain("Fallback");
+    expect(externalModelCard).toContain("Requires consent");
+  });
 });
 
 function getProviderCardMarkup(markup: string, providerName: string) {

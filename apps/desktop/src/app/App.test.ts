@@ -353,6 +353,57 @@ describe("App shortcut flow", () => {
     expect(bodyText).not.toContain("Not sent");
   });
 
+  test("runs local draft fallback when network is disabled for an external provider", async () => {
+    let providerCalls = 0;
+    const externalProvider: TextResultProvider = {
+      kind: "openai-compatible-planned",
+      label: "External model",
+      freeToRunLocally: false,
+      async generate(input) {
+        providerCalls += 1;
+        const result = createTextTransformResult(
+          input,
+          "openai-compatible-planned",
+        );
+
+        if (!result) {
+          throw new Error("No result.");
+        }
+
+        return {
+          status: "ready",
+          result,
+        };
+      },
+    };
+
+    await renderApp({
+      textResultProvider: externalProvider,
+      networkDisabled: true,
+    });
+
+    await clickButton("Settings");
+    expect(getBodyText()).toContain(
+      "Network disabled. Using Local draft instead of External model.",
+    );
+
+    const textarea = getInstructionInput();
+
+    await setTextareaValue(textarea, "Rewrite: rough draft text");
+    await clickButton("Preview Act");
+    await waitForText("transform_text");
+    await clickButton("Run Preview");
+    await waitForText("Local rule draft. Not model output.");
+
+    const bodyText = getBodyText();
+    expect(providerCalls).toBe(0);
+    expect(bodyText).toContain("Network");
+    expect(bodyText).toContain("Not sent");
+    expect(bodyText).toContain("Polished final draft copy.");
+    expect(bodyText).not.toContain("Provider consent required");
+    expect(bodyText).not.toContain("Sent to provider");
+  });
+
   test("keeps partial provider results usable for user actions", async () => {
     await renderApp({ textResultProvider: simulatedPartialTextResultProvider });
 
@@ -424,7 +475,10 @@ describe("App shortcut flow", () => {
   });
 });
 
-async function renderApp(props?: { textResultProvider?: TextResultProvider }) {
+async function renderApp(props?: {
+  textResultProvider?: TextResultProvider;
+  networkDisabled?: boolean;
+}) {
   if (!container) {
     throw new Error("DOM test container was not initialized.");
   }

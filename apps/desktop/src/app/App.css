@@ -79,6 +79,17 @@ textarea {
   margin-top: 16px;
 }
 
+.provider-fallback-notice {
+  margin: 12px 0 0;
+  padding: 10px 12px;
+  border: 1px solid #6d5a23;
+  border-radius: 6px;
+  color: #f2d27c;
+  background: #1b1710;
+  font-size: 12px;
+  line-height: 1.45;
+}
+
 .provider-option {
   display: grid;
   gap: 10px;

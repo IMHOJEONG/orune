@@ -1,5 +1,6 @@
 import {
   getTextResultProviderBoundary,
+  type TextResultProviderFallbackReason,
   type TextResultProviderKind,
 } from "../../lib/text-result-provider";
 
@@ -15,6 +16,8 @@ type ProviderOption = {
 
 type SettingsPanelProps = {
   activeProviderKind?: TextResultProviderKind;
+  requestedProviderKind?: TextResultProviderKind;
+  fallbackReason?: TextResultProviderFallbackReason;
   onProviderSelect?: (providerKind: TextResultProviderKind) => void;
 };
 
@@ -50,16 +53,35 @@ const providerOptions: ProviderOption[] = [
 
 export function SettingsPanel({
   activeProviderKind = "local-draft",
+  requestedProviderKind = activeProviderKind,
+  fallbackReason,
   onProviderSelect,
 }: SettingsPanelProps) {
+  const hasFallback = Boolean(
+    fallbackReason && requestedProviderKind !== activeProviderKind,
+  );
+  const activeProviderName = getProviderOptionName(activeProviderKind);
+  const requestedProviderName = getProviderOptionName(requestedProviderKind);
+
   return (
     <section className="panel">
       <h2>Settings</h2>
       <p className="muted">Provider settings</p>
+      {hasFallback ? (
+        <p className="provider-fallback-notice" role="status">
+          {formatProviderFallbackNotice(
+            fallbackReason!,
+            activeProviderName,
+            requestedProviderName,
+          )}
+        </p>
+      ) : null}
       <div className="provider-settings" aria-label="Text provider settings">
         {providerOptions.map((option) => {
           const boundary = getTextResultProviderBoundary(option.kind);
           const isActive = option.kind === activeProviderKind;
+          const isFallbackSource =
+            hasFallback && option.kind === requestedProviderKind;
           const isSelectable = option.available && !isActive;
 
           return (
@@ -71,7 +93,13 @@ export function SettingsPanel({
               <div className="provider-option-heading">
                 <span>{option.name}</span>
                 <strong>
-                  {isActive ? "Active" : option.available ? "Ready" : "Planned"}
+                  {isActive
+                    ? "Active"
+                    : isFallbackSource
+                      ? "Fallback"
+                      : option.available
+                        ? "Ready"
+                        : "Planned"}
                 </strong>
               </div>
               <dl className="provider-option-grid">
@@ -115,4 +143,24 @@ export function SettingsPanel({
       </div>
     </section>
   );
+}
+
+function getProviderOptionName(providerKind: TextResultProviderKind) {
+  return (
+    providerOptions.find((option) => option.kind === providerKind)?.name ??
+    providerKind
+  );
+}
+
+function formatProviderFallbackNotice(
+  reason: TextResultProviderFallbackReason,
+  activeProviderName: string,
+  requestedProviderName: string,
+) {
+  if (reason === "network-disabled") {
+    return `Network disabled. Using ${activeProviderName} instead of ${requestedProviderName}.`;
+  }
+
+  const exhaustiveReason: never = reason;
+  return exhaustiveReason;
 }

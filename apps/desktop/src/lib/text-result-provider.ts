@@ -73,6 +73,14 @@ export type TextResultProvider = {
   generate(input: TextResultProviderInput): Promise<TextResultProviderOutput>;
 };
 
+export type TextResultProviderFallbackReason = "network-disabled";
+
+export type TextResultProviderResolution = {
+  activeProvider: TextResultProvider;
+  requestedProviderKind: TextResultProviderKind;
+  fallbackReason?: TextResultProviderFallbackReason;
+};
+
 export type SimulatedTextResultMode = "partial" | "failure";
 
 export const localDraftTextResultProvider: TextResultProvider = {
@@ -137,6 +145,30 @@ export async function generateTextResult(
   }
 
   return provider.generate(input);
+}
+
+export function resolveTextResultProvider({
+  preferredProvider = localDraftTextResultProvider,
+  networkDisabled = false,
+}: {
+  preferredProvider?: TextResultProvider;
+  networkDisabled?: boolean;
+} = {}): TextResultProviderResolution {
+  if (
+    networkDisabled &&
+    getTextResultProviderBoundary(preferredProvider.kind).requiresNetworkConsent
+  ) {
+    return {
+      activeProvider: localDraftTextResultProvider,
+      requestedProviderKind: preferredProvider.kind,
+      fallbackReason: "network-disabled",
+    };
+  }
+
+  return {
+    activeProvider: preferredProvider,
+    requestedProviderKind: preferredProvider.kind,
+  };
 }
 
 export function sanitizeTextResultProviderError(error: unknown) {

@@ -10,22 +10,26 @@ import { recordAuditEvent } from "../lib/audit-log";
 import type { DesktopCommandPreview } from "../lib/command-preview";
 import { listenOruneShortcut } from "../lib/tauri";
 import {
-  localDraftTextResultProvider,
+  resolveTextResultProvider,
   type TextResultProvider,
 } from "../lib/text-result-provider";
 
 type AppProps = {
   textResultProvider?: TextResultProvider;
+  networkDisabled?: boolean;
 };
 
-export function App({ textResultProvider }: AppProps = {}) {
+export function App({ textResultProvider, networkDisabled = false }: AppProps = {}) {
   const [shortcutSignal, setShortcutSignal] = useState(0);
   const [activePreview, setActivePreview] =
     useState<DesktopCommandPreview | null>(null);
   const [activeContext, setActiveContext] =
     useState<CommandPalettePreviewState["context"]>(undefined);
-  const activeTextResultProvider =
-    textResultProvider ?? localDraftTextResultProvider;
+  const providerResolution = resolveTextResultProvider({
+    preferredProvider: textResultProvider,
+    networkDisabled,
+  });
+  const activeTextResultProvider = providerResolution.activeProvider;
 
   const handlePreviewStateChange = useCallback(
     (state: CommandPalettePreviewState) => {
@@ -104,6 +108,8 @@ export function App({ textResultProvider }: AppProps = {}) {
               content: (
                 <SettingsPanel
                   activeProviderKind={activeTextResultProvider.kind}
+                  requestedProviderKind={providerResolution.requestedProviderKind}
+                  fallbackReason={providerResolution.fallbackReason}
                 />
               ),
             },
