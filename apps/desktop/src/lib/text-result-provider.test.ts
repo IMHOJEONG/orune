@@ -467,6 +467,78 @@ describe("text result provider", () => {
     }
   });
 
+  test("keeps sanitized scenario fixtures useful as local baselines", () => {
+    const scenarios = [
+      {
+        name: "polite reply",
+        instruction: "Make polite: send the launch summary asap",
+        expectedTitle: "Polite reply draft",
+        expectedBodyParts: [
+          "Hi,",
+          "Could you please help with the following",
+          "Send the launch summary when possible.",
+        ],
+      },
+      {
+        name: "slack update",
+        instruction:
+          "Shorten for Slack: release checklist is ready. design review is tomorrow",
+        expectedTitle: "Slack-ready draft",
+        expectedBodyParts: [
+          "Update: Release checklist is ready.",
+          "Next: Design review is tomorrow.",
+        ],
+      },
+      {
+        name: "customer reply",
+        instruction:
+          "Customer reply: the account review is still in progress",
+        expectedTitle: "Customer reply draft",
+        expectedBodyParts: [
+          "Thanks for reaching out.",
+          "Current update: The account review is still in progress.",
+          "share a clearer update",
+        ],
+      },
+      {
+        name: "action items",
+        instruction: "Action items: confirm owner, send notes",
+        expectedTitle: "Action items draft",
+        expectedBodyParts: [
+          "1. Confirm owner.",
+          "Owner: Unassigned",
+          "Next: Confirm or complete this item.",
+        ],
+      },
+      {
+        name: "summary",
+        instruction:
+          "Summary: launch moved to Friday. design notes are open.",
+        expectedTitle: "Summary draft",
+        expectedBodyParts: [
+          "Summary:",
+          "- Main idea: Launch moved to Friday.",
+          "- Key detail: Design notes are open.",
+        ],
+      },
+    ];
+
+    for (const scenario of scenarios) {
+      const result = createTextTransformResult({
+        previewId: `preview-${scenario.name.replace(/\s+/g, "-")}`,
+        command: "transform_text",
+        instruction: scenario.instruction,
+        now: new Date("2026-08-07T00:00:00Z"),
+      });
+
+      expect(result?.title).toBe(scenario.expectedTitle);
+      expect(result?.providerKind).toBe("local-draft");
+      for (const bodyPart of scenario.expectedBodyParts) {
+        expect(result?.body).toContain(bodyPart);
+      }
+    }
+  });
+
   test("creates numbered action items from the action preset", () => {
     const result = createTextTransformResult({
       previewId: "preview-actions",

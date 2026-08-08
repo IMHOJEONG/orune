@@ -41,6 +41,20 @@
 - Trust: 사용자가 `Source`, `Provider`, `Network`, `History`, `Copy` 상태를 이해했는지 기록한다.
 - Decision: `copy`, `retry`, `local draft fallback`, `discard` 중 무엇을 선택했는지 기록한다.
 
+## Private Scenario Record
+
+실제 before/after는 gitignore 처리된 `scenario/` 폴더에만 기록합니다. 공개 문서에는 원문이나 결과 전문을 옮기지 않고, 아래처럼 배움만 추출합니다.
+
+```text
+Scenario: Customer reply
+Source shape: impatient support request, no customer name copied
+Result shape: polite acknowledgement + current update + next-step sentence
+Decision: copy after one tone edit
+Learning: copy target was clear, but provider comparison needed better latency note
+```
+
+공개 가능한 기록은 source/result의 `shape`, 사용자의 `decision`, 다음 제품 판단에 필요한 `learning`만 남깁니다.
+
 ## Copy Quality Rubric
 
 `local-draft` baseline은 모델 품질을 흉내 내는 기능이 아니라, 제품 loop를 비교하기 위한 deterministic 기준입니다. 그래도 baseline이 너무 약하면 모델 비교 UI도 배울 것이 줄어듭니다.

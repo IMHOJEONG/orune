@@ -527,10 +527,6 @@ function getLocalDraftIntent(
     return "action-items";
   }
 
-  if (lower.includes("summarize") || lower.includes("summary")) {
-    return "summary";
-  }
-
   if (
     lower.includes("polite") ||
     lower.includes("soften") ||
@@ -540,19 +536,23 @@ function getLocalDraftIntent(
   }
 
   if (
-    lower.includes("slack") ||
-    lower.includes("shorten") ||
-    lower.includes("short")
-  ) {
-    return "slack-short";
-  }
-
-  if (
     lower.includes("customer") ||
     lower.includes("client") ||
     lower.includes("reply")
   ) {
     return "customer-reply";
+  }
+
+  if (lower.includes("summarize") || lower.includes("summary")) {
+    return "summary";
+  }
+
+  if (
+    lower.includes("slack") ||
+    lower.includes("shorten") ||
+    lower.includes("short")
+  ) {
+    return "slack-short";
   }
 
   return "rewrite";
