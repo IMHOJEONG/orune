@@ -31,11 +31,13 @@ describe("text result provider", () => {
       providerLabel: "Local rule draft",
       networkLabel: "Not sent",
       modelOutput: false,
+      requiresNetworkConsent: false,
     });
     expect(getTextResultProviderBoundary("ollama-planned")).toMatchObject({
       providerLabel: "Local model",
       networkLabel: "Local only",
       modelOutput: true,
+      requiresNetworkConsent: false,
     });
     expect(
       getTextResultProviderBoundary("openai-compatible-planned"),
@@ -43,6 +45,7 @@ describe("text result provider", () => {
       providerLabel: "External model",
       networkLabel: "Sent to provider",
       modelOutput: true,
+      requiresNetworkConsent: true,
     });
   });
 
@@ -58,6 +61,93 @@ describe("text result provider", () => {
     expect(result?.providerKind).toBe("local-draft");
     expect(Object.keys(result ?? {})).not.toContain("prompt");
     expect(Object.keys(result ?? {})).not.toContain("modelResponse");
+  });
+
+  test("blocks external providers without matching network consent", async () => {
+    let providerCalls = 0;
+    const externalProvider = {
+      kind: "openai-compatible-planned" as const,
+      label: "External model",
+      freeToRunLocally: false,
+      async generate(input) {
+        providerCalls += 1;
+        const result = createTextTransformResult(
+          input,
+          "openai-compatible-planned",
+        );
+
+        if (!result) {
+          throw new Error("No result.");
+        }
+
+        return {
+          status: "ready" as const,
+          result,
+        };
+      },
+    };
+
+    expect.assertions(3);
+
+    try {
+      await generateTextResult(
+        {
+          previewId: "preview-provider",
+          command: "transform_text",
+          instruction: "Rewrite: sensitive private sentence",
+        },
+        externalProvider,
+      );
+    } catch (error) {
+      expect(error).toBeInstanceOf(Error);
+      expect(sanitizeTextResultProviderError(error)).toBe(
+        "Network consent required before provider call.",
+      );
+    }
+
+    expect(providerCalls).toBe(0);
+  });
+
+  test("allows external providers with matching network consent", async () => {
+    let providerCalls = 0;
+    const externalProvider = {
+      kind: "openai-compatible-planned" as const,
+      label: "External model",
+      freeToRunLocally: false,
+      async generate(input) {
+        providerCalls += 1;
+        const result = createTextTransformResult(
+          input,
+          "openai-compatible-planned",
+        );
+
+        if (!result) {
+          throw new Error("No result.");
+        }
+
+        return {
+          status: "ready" as const,
+          result,
+        };
+      },
+    };
+
+    const output = await generateTextResult(
+      {
+        previewId: "preview-provider",
+        command: "transform_text",
+        instruction: "Rewrite: sensitive private sentence",
+        networkConsent: {
+          granted: true,
+          providerKind: "openai-compatible-planned",
+          previewId: "preview-provider",
+        },
+      },
+      externalProvider,
+    );
+
+    expect(providerCalls).toBe(1);
+    expect(output.result.providerKind).toBe("openai-compatible-planned");
   });
 
   test("creates a polite reply draft for ready-to-send copy", () => {

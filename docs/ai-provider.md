@@ -69,6 +69,9 @@ Preview Act
 
 - provider identity를 result surface에 표시한다.
 - network 전송이 있으면 `Network: Not sent`가 아니라 명확한 전송 상태를 표시한다.
+- external provider는 실행 전에 `requiresNetworkConsent` gate를 통과해야 한다.
+- consent 전에는 preview execution과 provider call을 시작하지 않는다.
+- provider helper도 matching `networkConsent` token 없이는 external provider의 `generate`를 호출하지 않는다.
 - source text, prompt, raw model response는 audit/history/harness trace에 저장하지 않는다.
 - result body는 command palette의 ephemeral UI state로 먼저 유지한다.
 - Copy, Notify, File Write, External Write는 result 생성과 별도 사용자 action으로만 이어진다.
@@ -105,6 +108,15 @@ Settings는 provider별 credential과 consent 상태도 같이 보여줍니다.
 
 그래서 policy 용어상 파일 쓰기나 메시지 전송과 같은 `external-write`는 아니더라도, UI에서는 별도 network/provider consent가 필요합니다.
 
+현재 command palette는 external provider가 active인 경우 `Run Preview`를 바로 실행하지 않고 `Provider consent required` 상태를 먼저 보여줍니다. 이 상태에서는 다음이 보장되어야 합니다.
+
+- source text는 아직 provider로 전송되지 않았다.
+- preview execution도 아직 완료 상태로 바뀌지 않는다.
+- provider generate 함수는 호출되지 않는다.
+- 사용자가 `Grant Provider Consent`를 누른 뒤 같은 preview를 다시 실행해야 한다.
+- consent는 현재 preview 실행에 대한 동의이며, provider settings의 영구 설정을 의미하지 않는다.
+- consent token은 provider kind와 preview id가 일치해야 하며, 실제 adapter가 붙기 전까지 이 contract를 유지한다.
+
 최소 표시 항목:
 
 - `Provider`: `Local draft`, `Local model`, `External model`
@@ -137,4 +149,4 @@ API key가 필요한 provider는 기능보다 저장/삭제 경계를 먼저 정
 - provider failure/partial/result comparison 상태를 UI 테스트로 고정한다.
 - Settings UI에서 active provider, planned provider, credential, consent 상태를 표시한다.
 - 실제 provider를 붙이기 전 API key 저장 위치와 OS secure storage 방식을 결정한다.
-- network 전송이 있는 provider는 preview 전에 사용자에게 provider와 source 범위를 표시한다.
+- network 전송이 있는 provider는 preview 전에 provider/source/transfer-not-started 상태를 표시하고 provider call을 차단한다.

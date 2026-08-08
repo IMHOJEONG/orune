@@ -12,9 +12,12 @@ import { invokeOrune, isTauriRuntime } from "../../lib/tauri";
 import {
   generateTextResult,
   getTextResultProviderBoundary,
+  isTextResultCommand,
+  localDraftTextResultProvider,
   sanitizeTextResultProviderError,
   type TextResultGenerationStatus,
   type TextResultProvider,
+  type TextResultProviderKind,
   type TextTransformResult,
 } from "../../lib/text-result-provider";
 
@@ -82,9 +85,12 @@ export function CommandPalette({
     CommandContextSnapshot | undefined
   >(undefined);
   const [clipboardWriteGranted, setClipboardWriteGranted] = useState(false);
+  const [providerConsentGranted, setProviderConsentGranted] = useState(false);
   const [isDragActive, setIsDragActive] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const instructionRef = useRef<HTMLTextAreaElement>(null);
+  const activeTextResultProvider =
+    textResultProvider ?? localDraftTextResultProvider;
 
   const canRun = instruction.trim().length > 0 && !isLoading;
   const isApproved = Boolean(preview && isApprovedPreview(preview));
@@ -137,6 +143,7 @@ export function CommandPalette({
     setTextResultError(null);
     setResultActionContext(undefined);
     setClipboardWriteGranted(false);
+    setProviderConsentGranted(false);
     setStatus("Creating command preview");
 
     try {
@@ -173,6 +180,7 @@ export function CommandPalette({
     setTextResultError(null);
     setResultActionContext(undefined);
     setClipboardWriteGranted(false);
+    setProviderConsentGranted(false);
     setStatus("Waiting for a Moment");
   }
 
@@ -203,6 +211,29 @@ export function CommandPalette({
       return;
     }
 
+    if (
+      isTextResultCommand(preview.command) &&
+      getTextResultProviderBoundary(activeTextResultProvider.kind)
+        .requiresNetworkConsent &&
+      !providerConsentGranted
+    ) {
+      setTextResult(null);
+      setTextResultStatus("consent-required");
+      setTextResultError(null);
+      setResultActionContext(undefined);
+      setClipboardWriteGranted(false);
+      setStatus("Provider consent required");
+      recordAuditEvent({
+        name: "command.result",
+        status: "blocked",
+        command: preview.command,
+        risk: preview.risk,
+        previewId: preview.previewId,
+        detail: "external provider consent required before source transfer",
+      });
+      return;
+    }
+
     const result = await executeCommandPreview(preview.previewId, instruction);
 
     if (result.preview) {
@@ -214,12 +245,24 @@ export function CommandPalette({
       try {
         setTextResultStatus("generating");
         setTextResultError(null);
-        const output = await generateTextResult({
-          previewId: result.preview.previewId,
-          command: result.preview.command,
-          instruction,
-          context: commandContext,
-        }, textResultProvider);
+        const output = await generateTextResult(
+          {
+            previewId: result.preview.previewId,
+            command: result.preview.command,
+            instruction,
+            context: commandContext,
+            networkConsent: getTextResultProviderBoundary(
+              activeTextResultProvider.kind,
+            ).requiresNetworkConsent
+              ? {
+                  granted: true,
+                  providerKind: activeTextResultProvider.kind,
+                  previewId: result.preview.previewId,
+                }
+              : undefined,
+          },
+          activeTextResultProvider,
+        );
 
         setTextResult(output.result);
         setTextResultStatus(output.status);
@@ -245,6 +288,21 @@ export function CommandPalette({
       risk: result.preview?.risk,
       previewId: preview.previewId,
       detail: result.ok ? "execution staged" : "execution rejected",
+    });
+  }
+
+  function grantProviderConsent() {
+    setProviderConsentGranted(true);
+    setTextResultStatus("idle");
+    setTextResultError(null);
+    setStatus("Provider consent granted for this run");
+    recordAuditEvent({
+      name: "command.result",
+      status: "approved",
+      command: preview?.command,
+      risk: preview?.risk,
+      previewId: preview?.previewId,
+      detail: "external provider consent granted for this run",
     });
   }
 
@@ -542,6 +600,7 @@ export function CommandPalette({
               setTextResultError(null);
               setResultActionContext(undefined);
               setClipboardWriteGranted(false);
+              setProviderConsentGranted(false);
               setStatus("Waiting for a Moment");
               recordAuditEvent({
                 name: "context.clear",
@@ -570,10 +629,12 @@ export function CommandPalette({
           result={textResult}
           status={textResultStatus}
           error={textResultError}
+          providerKind={activeTextResultProvider.kind}
           clipboardWriteGranted={clipboardWriteGranted}
           isBusy={isLoading}
           onCopy={copyTextResult}
           onNotify={notifyTextResult}
+          onProviderConsent={grantProviderConsent}
         />
       ) : null}
 
@@ -940,40 +1001,90 @@ type TextResultSurfaceProps = {
   result: TextTransformResult | null;
   status: TextResultGenerationStatus;
   error: string | null;
+  providerKind: TextResultProviderKind;
   clipboardWriteGranted: boolean;
   isBusy: boolean;
   onCopy: () => void;
   onNotify: () => void;
+  onProviderConsent: () => void;
 };
 
 function TextResultSurface({
   result,
   status,
   error,
+  providerKind,
   clipboardWriteGranted,
   isBusy,
   onCopy,
   onNotify,
+  onProviderConsent,
 }: TextResultSurfaceProps) {
   const isReady = Boolean(result && (status === "ready" || status === "partial"));
-  const providerBoundary = result
-    ? getTextResultProviderBoundary(result.providerKind)
-    : null;
+  const isConsentRequired = status === "consent-required";
+  const providerBoundary = getTextResultProviderBoundary(
+    result?.providerKind ?? providerKind,
+  );
 
   return (
     <section className="result-panel" aria-label="Text transform result">
       <div className="result-heading">
         <span>{getResultSurfaceTitle(status, result)}</span>
         <span className="result-meta">
-          {result ? formatResultMeta(result) : "Local draft"}
+          {result ? formatResultMeta(result) : providerBoundary.providerLabel}
         </span>
       </div>
       {isReady ? (
-        <p className="result-provider-note">{providerBoundary?.resultNote}</p>
+        <p className="result-provider-note">{providerBoundary.resultNote}</p>
+      ) : null}
+      {isConsentRequired ? (
+        <p className="result-provider-note">
+          Source text has not been sent. Grant provider consent only if this run
+          may send the attached context to the external provider.
+        </p>
       ) : null}
       <p className="result-body">
         {result?.body ?? error ?? getResultStatusBody(status)}
       </p>
+      {isConsentRequired ? (
+        <>
+          <dl
+            className="result-trust-strip"
+            aria-label="Provider consent summary"
+          >
+            <div>
+              <dt>Provider</dt>
+              <dd>{providerBoundary.providerLabel}</dd>
+            </div>
+            <div>
+              <dt>Network</dt>
+              <dd>Requires consent</dd>
+            </div>
+            <div>
+              <dt>Source</dt>
+              <dd>Preview context</dd>
+            </div>
+            <div>
+              <dt>History</dt>
+              <dd>Metadata only</dd>
+            </div>
+            <div>
+              <dt>Transfer</dt>
+              <dd>Not started</dd>
+            </div>
+          </dl>
+          <div className="result-actions" aria-label="Provider consent actions">
+            <button
+              type="button"
+              className="result-action"
+              onClick={onProviderConsent}
+              disabled={isBusy}
+            >
+              Grant Provider Consent
+            </button>
+          </div>
+        </>
+      ) : null}
       {isReady ? (
         <>
           <ResultTrustStrip
@@ -1254,6 +1365,10 @@ function getResultStatusTitle(status: TextResultGenerationStatus) {
     return "Generating result";
   }
 
+  if (status === "consent-required") {
+    return "Provider consent required";
+  }
+
   if (status === "failed") {
     return "Result failed";
   }
@@ -1279,6 +1394,10 @@ function getResultSurfaceTitle(
 function getResultStatusBody(status: TextResultGenerationStatus) {
   if (status === "generating") {
     return "Creating a local draft result.";
+  }
+
+  if (status === "consent-required") {
+    return "External provider needs approval before source text can be sent.";
   }
 
   if (status === "failed") {

@@ -44,6 +44,7 @@ Orune은 단순한 AI command palette가 아니라, 사용자가 붙인 맥락�
   - [x] source kind
   - [x] provider kind
   - [x] network state
+  - [x] pre-call consent state
   - [ ] raw prompt 저장 여부
   - [ ] result 저장 여부
 - [ ] provider response raw 저장 금지 테스트를 유지하면서 실제 provider adapter 테스트 전략을 추가한다.
@@ -66,7 +67,7 @@ Orune은 단순한 AI command palette가 아니라, 사용자가 붙인 맥락�
 - [x] API key가 필요한 provider는 저장, masking, 삭제 원칙을 먼저 문서화한다.
 - [x] provider settings에 credential과 network consent 상태를 표시한다.
 - [ ] 실제 API key 저장 위치와 OS secure storage 방식을 결정한다.
-- [ ] external provider 사용 시 raw source text가 네트워크로 나간다는 사실을 preview 전에 드러낸다.
+- [x] external provider 사용 시 raw source text가 네트워크로 나간다는 사실을 preview 전에 드러낸다.
 - [ ] network-disabled 상태에서도 `local-draft` fallback은 계속 동작하게 한다.
 
 ## P3: Product Value Loops

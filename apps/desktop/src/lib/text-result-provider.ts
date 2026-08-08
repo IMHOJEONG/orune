@@ -9,6 +9,7 @@ export type TextResultProviderKind =
 export type TextResultGenerationStatus =
   | "idle"
   | "generating"
+  | "consent-required"
   | "ready"
   | "partial"
   | "failed";
@@ -20,6 +21,7 @@ export type TextResultProviderBoundary = {
   networkLabel: string;
   resultNote: string;
   modelOutput: boolean;
+  requiresNetworkConsent: boolean;
 };
 
 type LocalDraftIntent =
@@ -46,11 +48,21 @@ export type TextResultProviderInput = {
   command: CommandType;
   instruction: string;
   context?: CommandContextSnapshot;
+  networkConsent?: TextResultProviderConsent;
   now?: Date;
 };
 
+export type TextResultProviderConsent = {
+  granted: true;
+  providerKind: TextResultProviderKind;
+  previewId: string;
+};
+
 export type TextResultProviderOutput = {
-  status: Exclude<TextResultGenerationStatus, "idle" | "generating" | "failed">;
+  status: Exclude<
+    TextResultGenerationStatus,
+    "idle" | "generating" | "consent-required" | "failed"
+  >;
   result: TextTransformResult;
 };
 
@@ -117,6 +129,13 @@ export async function generateTextResult(
   input: TextResultProviderInput,
   provider: TextResultProvider = localDraftTextResultProvider,
 ) {
+  if (
+    getTextResultProviderBoundary(provider.kind).requiresNetworkConsent &&
+    !hasMatchingNetworkConsent(input, provider.kind)
+  ) {
+    throw new Error("Network consent required before provider call.");
+  }
+
   return provider.generate(input);
 }
 
@@ -127,7 +146,22 @@ export function sanitizeTextResultProviderError(error: unknown) {
     return message;
   }
 
+  if (message === "Network consent required before provider call.") {
+    return message;
+  }
+
   return "Text result provider failed.";
+}
+
+function hasMatchingNetworkConsent(
+  input: TextResultProviderInput,
+  providerKind: TextResultProviderKind,
+) {
+  return (
+    input.networkConsent?.granted === true &&
+    input.networkConsent.providerKind === providerKind &&
+    input.networkConsent.previewId === input.previewId
+  );
 }
 
 export function getTextResultProviderBoundary(
@@ -140,6 +174,7 @@ export function getTextResultProviderBoundary(
         networkLabel: "Not sent",
         resultNote: "Local rule draft. Not model output.",
         modelOutput: false,
+        requiresNetworkConsent: false,
       };
     case "ollama-planned":
       return {
@@ -147,6 +182,7 @@ export function getTextResultProviderBoundary(
         networkLabel: "Local only",
         resultNote: "Local model draft. No external provider.",
         modelOutput: true,
+        requiresNetworkConsent: false,
       };
     case "openai-compatible-planned":
       return {
@@ -154,6 +190,7 @@ export function getTextResultProviderBoundary(
         networkLabel: "Sent to provider",
         resultNote: "External model draft. Source was sent to provider.",
         modelOutput: true,
+        requiresNetworkConsent: true,
       };
     case "simulated-diagnostic":
       return {
@@ -161,6 +198,7 @@ export function getTextResultProviderBoundary(
         networkLabel: "Not sent",
         resultNote: "Simulated local result. Not model output.",
         modelOutput: false,
+        requiresNetworkConsent: false,
       };
   }
 

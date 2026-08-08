@@ -297,11 +297,13 @@ describe("App shortcut flow", () => {
   });
 
   test("marks external model provider results as sent to provider", async () => {
+    let providerCalls = 0;
     const externalProvider: TextResultProvider = {
       kind: "openai-compatible-planned",
       label: "External model",
       freeToRunLocally: false,
       async generate(input) {
+        providerCalls += 1;
         const result = createTextTransformResult(
           input,
           "openai-compatible-planned",
@@ -326,9 +328,23 @@ describe("App shortcut flow", () => {
     await clickButton("Preview Act");
     await waitForText("transform_text");
     await clickButton("Run Preview");
+    await waitForText("Provider consent required");
+
+    expect(providerCalls).toBe(0);
+    expect(getBodyText()).toContain(
+      "Source text has not been sent. Grant provider consent only if this run may send the attached context to the external provider.",
+    );
+    expect(getBodyText()).toContain("Requires consent");
+    expect(getBodyText()).toContain("Transfer");
+    expect(getBodyText()).toContain("Not started");
+
+    await clickButton("Grant Provider Consent");
+    await waitForText("Provider consent granted for this run");
+    await clickButton("Run Preview");
     await waitForText("External model draft. Source was sent to provider.");
 
     const bodyText = getBodyText();
+    expect(providerCalls).toBe(1);
     expect(bodyText).toContain("Provider");
     expect(bodyText).toContain("External model");
     expect(bodyText).toContain("Network");
