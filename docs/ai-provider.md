@@ -126,6 +126,7 @@ Settings는 provider별 credential과 consent 상태도 같이 보여줍니다.
 최소 표시 항목:
 
 - `Provider`: `Local draft`, `Local model`, `External model`
+- `Output`: `Rule draft`, `Model draft`, `Diagnostic`
 - `Network`: `Not sent`, `Local only`, `Sent to provider`
 - `Source`: `Instruction only`, `Selection preview`, `Clipboard preview`
 - `Prompt storage`: `Not stored`
@@ -133,6 +134,12 @@ Settings는 provider별 credential과 consent 상태도 같이 보여줍니다.
 - `Result storage`: `Ephemeral`, 이후 명시 opt-in 전까지 raw 저장 없음
 
 첫 구현에서는 provider call이 자동으로 Copy, File Write, Slack/Email 전송으로 이어지면 안 됩니다. 모델은 초안을 만들고, 실행은 preview/runtime policy가 다시 판단합니다.
+
+Result surface는 model output 여부도 별도 경계로 표시합니다.
+
+- `Rule draft`: local deterministic fallback입니다. 빠르고 무료이지만 실제 AI 판단이나 고급 추론 결과로 보이면 안 됩니다.
+- `Model draft`: local/external model이 만든 초안입니다. 더 자연스러운 문장 품질을 기대할 수 있지만 사실성과 톤 검토가 필요합니다.
+- `Diagnostic`: 테스트와 하네스 검증용 provider입니다.
 
 ## API Key Policy
 
@@ -154,7 +161,4 @@ API key가 필요한 provider는 기능보다 저장/삭제 경계를 먼저 정
 
 - provider response raw 저장 금지 테스트를 실제 provider adapter contract까지 넓힌다.
 - provider failure/partial/result comparison 상태를 UI 테스트로 고정한다.
-- Settings UI에서 active provider, planned provider, credential, consent 상태를 표시한다.
 - 실제 provider를 붙이기 전 API key 저장 위치와 OS secure storage 방식을 결정한다.
-- network 전송이 있는 provider는 preview 전에 provider/source/transfer-not-started 상태를 표시하고 provider call을 차단한다.
-- network-disabled 상태에서는 requested external provider를 표시하되 active execution provider는 `local-draft`로 유지한다.

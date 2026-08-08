@@ -1035,7 +1035,9 @@ function TextResultSurface({
         </span>
       </div>
       {isReady ? (
-        <p className="result-provider-note">{providerBoundary.resultNote}</p>
+        <p className="result-provider-note">
+          {providerBoundary.resultNote} {providerBoundary.reviewNote}
+        </p>
       ) : null}
       {isConsentRequired ? (
         <p className="result-provider-note">
@@ -1144,6 +1146,10 @@ function ResultTrustStrip({
       <div>
         <dt>Provider</dt>
         <dd>{providerBoundary.providerLabel}</dd>
+      </div>
+      <div>
+        <dt>Output</dt>
+        <dd>{providerBoundary.outputLabel}</dd>
       </div>
       <div>
         <dt>History</dt>

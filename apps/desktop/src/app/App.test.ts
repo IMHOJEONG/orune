@@ -198,9 +198,12 @@ describe("App shortcut flow", () => {
     const bodyText = getBodyText();
     expect(bodyText).toContain("Execution Complete");
     expect(bodyText).toContain("Local rule draft. Not model output.");
+    expect(bodyText).toContain("Deterministic fallback for structure and speed.");
     expect(bodyText).toContain("Polished final draft copy.");
     expect(bodyText).toContain("Instruction");
     expect(bodyText).toContain("Instruction only");
+    expect(bodyText).toContain("Output");
+    expect(bodyText).toContain("Rule draft");
     expect(bodyText).toContain("Metadata only");
     expect(bodyText).toContain("Network");
     expect(bodyText).toContain("Not sent");
@@ -351,6 +354,11 @@ describe("App shortcut flow", () => {
     expect(providerCalls).toBe(1);
     expect(bodyText).toContain("Provider");
     expect(bodyText).toContain("External model");
+    expect(bodyText).toContain("Output");
+    expect(bodyText).toContain("Model draft");
+    expect(bodyText).toContain(
+      "Model-generated draft. Review facts and tone before sending.",
+    );
     expect(bodyText).toContain("Prompt is not stored.");
     expect(bodyText).toContain("Result stays ephemeral");
     expect(bodyText).toContain("Network");

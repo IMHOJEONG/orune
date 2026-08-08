@@ -31,12 +31,14 @@ describe("text result provider", () => {
     expect(getTextResultProviderBoundary("local-draft")).toMatchObject({
       providerLabel: "Local rule draft",
       networkLabel: "Not sent",
+      outputLabel: "Rule draft",
       modelOutput: false,
       requiresNetworkConsent: false,
     });
     expect(getTextResultProviderBoundary("ollama-planned")).toMatchObject({
       providerLabel: "Local model",
       networkLabel: "Local only",
+      outputLabel: "Model draft",
       modelOutput: true,
       requiresNetworkConsent: false,
     });
@@ -45,6 +47,7 @@ describe("text result provider", () => {
     ).toMatchObject({
       providerLabel: "External model",
       networkLabel: "Sent to provider",
+      outputLabel: "Model draft",
       modelOutput: true,
       requiresNetworkConsent: true,
     });

@@ -19,7 +19,9 @@ export type TextResultSourceKind = "selection" | "clipboard" | "instruction";
 export type TextResultProviderBoundary = {
   providerLabel: string;
   networkLabel: string;
+  outputLabel: string;
   resultNote: string;
+  reviewNote: string;
   modelOutput: boolean;
   requiresNetworkConsent: boolean;
 };
@@ -204,7 +206,10 @@ export function getTextResultProviderBoundary(
       return {
         providerLabel: "Local rule draft",
         networkLabel: "Not sent",
+        outputLabel: "Rule draft",
         resultNote: "Local rule draft. Not model output.",
+        reviewNote:
+          "Deterministic fallback for structure and speed. Review tone before sending.",
         modelOutput: false,
         requiresNetworkConsent: false,
       };
@@ -212,7 +217,9 @@ export function getTextResultProviderBoundary(
       return {
         providerLabel: "Local model",
         networkLabel: "Local only",
+        outputLabel: "Model draft",
         resultNote: "Local model draft. No external provider.",
+        reviewNote: "Model-generated draft. Review facts and tone before sending.",
         modelOutput: true,
         requiresNetworkConsent: false,
       };
@@ -220,7 +227,9 @@ export function getTextResultProviderBoundary(
       return {
         providerLabel: "External model",
         networkLabel: "Sent to provider",
+        outputLabel: "Model draft",
         resultNote: "External model draft. Source was sent to provider.",
+        reviewNote: "Model-generated draft. Review facts and tone before sending.",
         modelOutput: true,
         requiresNetworkConsent: true,
       };
@@ -228,7 +237,9 @@ export function getTextResultProviderBoundary(
       return {
         providerLabel: "Diagnostic",
         networkLabel: "Not sent",
+        outputLabel: "Diagnostic",
         resultNote: "Simulated local result. Not model output.",
+        reviewNote: "Diagnostic provider for testing partial and failure states.",
         modelOutput: false,
         requiresNetworkConsent: false,
       };
