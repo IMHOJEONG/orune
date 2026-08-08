@@ -106,7 +106,7 @@ describe("SettingsPanel", () => {
     const externalModelCard = getProviderCardMarkup(markup, "External model");
 
     expect(markup).toContain(
-      "Network disabled. Using Local draft instead of External model.",
+      "Network disabled. Preselected Local draft instead of External model.",
     );
     expect(localDraftCard).toContain("Active");
     expect(externalModelCard).toContain("Fallback");

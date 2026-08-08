@@ -245,7 +245,9 @@ describe("App shortcut flow", () => {
     await waitForText("Polite reply draft");
 
     const bodyText = getBodyText();
-    expect(bodyText).toContain("Could you please help with this?");
+    expect(bodyText).toContain(
+      "Could you please help with the following when you have a chance?",
+    );
     expect(bodyText).toContain("when you have a chance");
     expect(bodyText).toContain("Thank you.");
     expect(bodyText).toContain("Grant Copy");
@@ -570,7 +572,7 @@ describe("App shortcut flow", () => {
 
     await clickButton("Settings");
     expect(getBodyText()).toContain(
-      "Network disabled. Using Local draft instead of External model.",
+      "Network disabled. Preselected Local draft instead of External model.",
     );
 
     const textarea = getInstructionInput();

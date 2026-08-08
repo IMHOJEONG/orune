@@ -394,7 +394,10 @@ describe("text result provider", () => {
 
     expect(result?.title).toBe("Polite reply draft");
     expect(result?.body).toContain("Hi,");
-    expect(result?.body).toContain("Could you please help with this?");
+    expect(result?.body).toContain(
+      "Could you please help with the following when you have a chance?",
+    );
+    expect(result?.body).toContain("Send the report when you have a chance.");
     expect(result?.body).toContain("when you have a chance");
     expect(result?.body).toContain("Thank you.");
   });
@@ -424,8 +427,44 @@ describe("text result provider", () => {
 
     expect(result?.title).toBe("Customer reply draft");
     expect(result?.body).toContain("Thanks for reaching out.");
-    expect(result?.body).toContain("The delivery is delayed.");
-    expect(result?.body).toContain("share the next update");
+    expect(result?.body).toContain("Current update: The delivery is delayed.");
+    expect(result?.body).toContain("share a clearer update");
+  });
+
+  test("creates copy-ready local scenario drafts without model wording", () => {
+    const samples = [
+      createTextTransformResult({
+        previewId: "preview-value-polite",
+        command: "transform_text",
+        instruction: "Make polite: send the draft asap",
+        now: new Date("2026-08-07T00:00:00Z"),
+      }),
+      createTextTransformResult({
+        previewId: "preview-value-slack",
+        command: "transform_text",
+        instruction: "Shorten for Slack: launch moved to Friday",
+        now: new Date("2026-08-07T00:00:00Z"),
+      }),
+      createTextTransformResult({
+        previewId: "preview-value-customer",
+        command: "transform_text",
+        instruction: "Customer reply: the account review is still in progress",
+        now: new Date("2026-08-07T00:00:00Z"),
+      }),
+      createTextTransformResult({
+        previewId: "preview-value-actions",
+        command: "transform_text",
+        instruction: "Action items: confirm owner, send notes, schedule review",
+        now: new Date("2026-08-07T00:00:00Z"),
+      }),
+    ];
+
+    for (const result of samples) {
+      expect(result?.providerKind).toBe("local-draft");
+      expect(result?.body).not.toContain("AI");
+      expect(result?.body).not.toContain("model");
+      expect(result?.body.length).toBeGreaterThan(20);
+    }
   });
 
   test("creates numbered action items from the action preset", () => {
@@ -438,7 +477,19 @@ describe("text result provider", () => {
 
     expect(result?.title).toBe("Action items draft");
     expect(result?.body).toBe(
-      "1. Confirm owner.\n2. Send notes.\n3. Schedule review.",
+      [
+        "1. Confirm owner.",
+        "   Owner: Unassigned",
+        "   Next: Confirm or complete this item.",
+        "",
+        "2. Send notes.",
+        "   Owner: Unassigned",
+        "   Next: Confirm or complete this item.",
+        "",
+        "3. Schedule review.",
+        "   Owner: Unassigned",
+        "   Next: Confirm or complete this item.",
+      ].join("\n"),
     );
   });
 
@@ -452,8 +503,41 @@ describe("text result provider", () => {
 
     expect(result?.title).toBe("Action items draft");
     expect(result?.body).toBe(
-      "1. Confirm owner.\n2. Send notes.\n3. Schedule review.",
+      [
+        "1. Confirm owner.",
+        "   Owner: Unassigned",
+        "   Next: Confirm or complete this item.",
+        "",
+        "2. Send notes.",
+        "   Owner: Unassigned",
+        "   Next: Confirm or complete this item.",
+        "",
+        "3. Schedule review.",
+        "   Owner: Unassigned",
+        "   Next: Confirm or complete this item.",
+      ].join("\n"),
     );
+  });
+
+  test("prioritizes explicit action and summary intent in mixed instructions", () => {
+    const actionResult = createTextTransformResult({
+      previewId: "preview-mixed-action",
+      command: "transform_text",
+      instruction: "Reply with action items: confirm owner, send notes",
+      now: new Date("2026-08-07T00:00:00Z"),
+    });
+    const summaryResult = createTextTransformResult({
+      previewId: "preview-mixed-summary",
+      command: "transform_text",
+      instruction:
+        "Short summary: launch moved to Friday. design notes are open.",
+      now: new Date("2026-08-07T00:00:00Z"),
+    });
+
+    expect(actionResult?.title).toBe("Action items draft");
+    expect(actionResult?.body).toContain("Owner: Unassigned");
+    expect(summaryResult?.title).toBe("Summary draft");
+    expect(summaryResult?.body).toContain("Summary:");
   });
 
   test("does not treat non-text commands as result commands", () => {

@@ -528,7 +528,7 @@ function formatProviderFallbackNotice(
   requestedProviderName: string,
 ) {
   if (reason === "network-disabled") {
-    return `Network disabled. Using ${activeProviderName} instead of ${requestedProviderName}.`;
+    return `Network disabled. Preselected ${activeProviderName} instead of ${requestedProviderName}.`;
   }
 
   const exhaustiveReason: never = reason;

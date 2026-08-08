@@ -449,7 +449,7 @@ describe("CommandPalette text transform results", () => {
     );
 
     expect(result?.body).toBe(
-      "- Main idea: First point.\n- Key detail: Second point.\n- Source length: 3 sentences.",
+      "Summary:\n- Main idea: First point.\n- Key detail: Second point.\n- Source length: 3 sentences.",
     );
     expect(result?.sourceKind).toBe("clipboard");
   });

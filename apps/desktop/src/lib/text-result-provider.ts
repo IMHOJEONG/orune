@@ -520,6 +520,18 @@ function getLocalDraftIntent(
   }
 
   if (
+    lower.includes("bullet") ||
+    lower.includes("action item") ||
+    lower.includes("action items")
+  ) {
+    return "action-items";
+  }
+
+  if (lower.includes("summarize") || lower.includes("summary")) {
+    return "summary";
+  }
+
+  if (
     lower.includes("polite") ||
     lower.includes("soften") ||
     lower.includes("friendly")
@@ -541,18 +553,6 @@ function getLocalDraftIntent(
     lower.includes("reply")
   ) {
     return "customer-reply";
-  }
-
-  if (
-    lower.includes("bullet") ||
-    lower.includes("action item") ||
-    lower.includes("action items")
-  ) {
-    return "action-items";
-  }
-
-  if (lower.includes("summarize") || lower.includes("summary")) {
-    return "summary";
   }
 
   return "rewrite";
@@ -595,6 +595,7 @@ function summarizeTextDraft(sourceText: string) {
   const keyDetail = details[0] ?? "No additional detail provided.";
 
   return [
+    "Summary:",
     `- Main idea: ${mainIdea}`,
     `- Key detail: ${keyDetail}`,
     `- Source length: ${sentences.length} sentence${sentences.length === 1 ? "" : "s"}.`,
@@ -611,7 +612,9 @@ function politeReplyDraft(sourceText: string) {
   return [
     "Hi,",
     "",
-    `Could you please help with this? ${softened}`,
+    "Could you please help with the following when you have a chance?",
+    "",
+    softened,
     "",
     "Thank you.",
   ].join("\n");
@@ -626,7 +629,7 @@ function slackShortDraft(sourceText: string) {
     `Update: ${stripTrailingPunctuation(headline)}.`,
     detail
       ? `Next: ${stripTrailingPunctuation(detail)}.`
-      : "Next: I will follow up with the concrete next step.",
+      : "Next: Confirm the concrete next step.",
   ].join("\n");
 }
 
@@ -636,9 +639,11 @@ function customerReplyDraft(sourceText: string) {
   return [
     "Hi,",
     "",
-    `Thanks for reaching out. ${sentence}`,
+    "Thanks for reaching out.",
     "",
-    "I will keep this moving and share the next update as soon as it is ready.",
+    `Current update: ${sentence}`,
+    "",
+    "I will check the next step and share a clearer update as soon as it is ready.",
   ].join("\n");
 }
 
@@ -649,9 +654,13 @@ function actionItemsDraft(sourceText: string) {
     .slice(0, 5)
     .map(
       (sentence, index) =>
-        `${index + 1}. ${stripTrailingPunctuation(sentence)}.`,
+        [
+          `${index + 1}. ${stripTrailingPunctuation(sentence)}.`,
+          "   Owner: Unassigned",
+          "   Next: Confirm or complete this item.",
+        ].join("\n"),
     )
-    .join("\n");
+    .join("\n\n");
 }
 
 function rewriteTextDraft(sourceText: string) {

@@ -41,6 +41,18 @@
 - Trust: 사용자가 `Source`, `Provider`, `Network`, `History`, `Copy` 상태를 이해했는지 기록한다.
 - Decision: `copy`, `retry`, `local draft fallback`, `discard` 중 무엇을 선택했는지 기록한다.
 
+## Copy Quality Rubric
+
+`local-draft` baseline은 모델 품질을 흉내 내는 기능이 아니라, 제품 loop를 비교하기 위한 deterministic 기준입니다. 그래도 baseline이 너무 약하면 모델 비교 UI도 배울 것이 줄어듭니다.
+
+각 result는 다음 기준으로 확인합니다.
+
+- Copy-ready: 인사, update label, numbered list처럼 목적에 맞는 형태를 갖춘다.
+- Low invention: 입력에 없는 사실, 날짜, 담당자, 약속을 새로 만들지 않는다.
+- Low edit: 사용자가 copy 후 한두 단어만 고치면 붙여 넣을 수 있다.
+- Clear boundary: `Rule draft`가 실제 AI/model output처럼 보이지 않는다.
+- Trust visible: Source, Provider, Network, History, Copy 상태를 함께 볼 수 있다.
+
 ## Pass Criteria
 
 제품 가치가 있다고 판단하려면 다음이 동시에 만족되어야 합니다.
@@ -48,7 +60,8 @@
 - 결과가 입력의 앞뒤에 단어만 붙인 수준을 넘어서야 한다.
 - 사용자는 결과가 `Rule draft`, `Model draft`, `Diagnostic` 중 무엇인지 볼 수 있어야 한다.
 - 외부 provider를 쓰는 경우 `Network: Sent to provider`가 숨겨지면 안 된다.
-- 실패 시 자동 fallback이 아니라 `Retry Provider` 또는 `Use Local Draft`를 직접 고르게 해야 한다.
+- provider 호출 이후 실패 시 자동 fallback이 아니라 `Retry Provider` 또는 `Use Local Draft`를 직접 고르게 해야 한다.
+- network-disabled처럼 provider 호출 전 경계가 닫힌 경우에는 Settings가 `local-draft` policy preselection을 보여줘야 한다.
 - Copy 완료는 실제 clipboard write 성공 이후에만 표시되어야 한다.
 - audit/history에는 raw source text, prompt, raw model response, full result body가 기본 저장되면 안 된다.
 

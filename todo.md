@@ -111,7 +111,8 @@ Orune은 단순한 AI command palette가 아니라, 사용자가 붙인 맥락�
 - [x] Local Model Beta 성공 결과를 `Local draft baseline`과 나란히 비교한다.
 - [x] baseline 선택은 자동 fallback이 아니라 `Use Baseline` 사용자 action으로만 전환한다.
 - [ ] 비교 UI를 보며 직접 사용 시나리오별 before/after 결과를 기록한다.
-- [ ] Copy 이후 사용자가 실제로 붙여넣을 수 있는 문장 품질을 개선한다.
+- [x] `local-draft` baseline의 polite/customer/slack copy-ready 형식을 1차 개선한다.
+- [ ] Copy 이후 사용자가 실제로 붙여넣을 수 있는 문장 품질을 실제 시나리오 기록으로 검증한다.
 - [ ] Notify는 결과 전달보다 lifecycle 알림으로 유지한다.
 
 ## P4: History And Audit Productization
