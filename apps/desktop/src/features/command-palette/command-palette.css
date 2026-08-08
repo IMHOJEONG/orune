@@ -302,6 +302,70 @@
   white-space: pre-wrap;
 }
 
+.draft-comparison {
+  display: grid;
+  gap: 8px;
+  padding: 10px;
+  border: 1px solid #223235;
+  border-radius: 6px;
+  background: #0a1315;
+}
+
+.draft-comparison-heading,
+.draft-comparison-card-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-width: 0;
+}
+
+.draft-comparison-heading span:first-child,
+.draft-comparison-card-heading span {
+  overflow: hidden;
+  color: #d9e7e8;
+  font-size: 12px;
+  font-weight: 650;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.draft-comparison-heading span:last-child,
+.draft-comparison-card-heading strong {
+  color: #88a2a5;
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.draft-comparison-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.draft-comparison article {
+  display: grid;
+  align-content: start;
+  gap: 8px;
+  min-width: 0;
+  padding: 10px;
+  border: 1px solid #2d4447;
+  border-radius: 6px;
+  background: #101b1d;
+}
+
+.draft-comparison p {
+  max-height: 140px;
+  margin: 0;
+  overflow: auto;
+  color: #d9e7e8;
+  font-size: 13px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
 .result-trust-strip {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(92px, 1fr));
@@ -404,5 +468,9 @@
 
   .result-trust-strip {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .draft-comparison-grid {
+    grid-template-columns: 1fr;
   }
 }

@@ -108,6 +108,9 @@ Orune은 단순한 AI command palette가 아니라, 사용자가 붙인 맥락�
   - 후보: 선택 텍스트 정중화, Slack 업데이트 압축, 고객 답장 초안, 회의 메모 action items.
   - 현재 주력 흐름: 선택 텍스트 또는 붙인 문장 -> 초안 생성 -> 검토 -> 복사
 - [ ] 직접 사용 시나리오별 before/after 결과를 비교한다.
+- [x] Local Model Beta 성공 결과를 `Local draft baseline`과 나란히 비교한다.
+- [x] baseline 선택은 자동 fallback이 아니라 `Use Baseline` 사용자 action으로만 전환한다.
+- [ ] 비교 UI를 보며 직접 사용 시나리오별 before/after 결과를 기록한다.
 - [ ] Copy 이후 사용자가 실제로 붙여넣을 수 있는 문장 품질을 개선한다.
 - [ ] Notify는 결과 전달보다 lifecycle 알림으로 유지한다.
 
@@ -150,3 +153,4 @@ Orune은 단순한 AI command palette가 아니라, 사용자가 붙인 맥락�
 - [x] native Ollama local adapter contract 테스트 추가
 - [x] Local Model Beta Settings/App 선택 흐름 테스트 추가
 - [x] Local Model Beta readiness check 테스트 추가
+- [x] Local Model Beta vs Local draft comparison UI 테스트 추가

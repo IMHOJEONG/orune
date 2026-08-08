@@ -86,6 +86,8 @@ export function CommandPalette({
     CommandContextSnapshot["screenshotCapture"] | null
   >(null);
   const [textResult, setTextResult] = useState<TextTransformResult | null>(null);
+  const [localDraftComparison, setLocalDraftComparison] =
+    useState<TextTransformResult | null>(null);
   const [textResultStatus, setTextResultStatus] =
     useState<TextResultGenerationStatus>("idle");
   const [textResultError, setTextResultError] = useState<string | null>(null);
@@ -149,6 +151,7 @@ export function CommandPalette({
     setIsLoading(true);
     setPreview(null);
     setTextResult(null);
+    setLocalDraftComparison(null);
     setTextResultStatus("idle");
     setTextResultError(null);
     setResultActionContext(undefined);
@@ -187,6 +190,7 @@ export function CommandPalette({
     setInstruction(nextInstruction);
     setPreview(null);
     setTextResult(null);
+    setLocalDraftComparison(null);
     setTextResultStatus("idle");
     setTextResultError(null);
     setResultActionContext(undefined);
@@ -230,6 +234,7 @@ export function CommandPalette({
       !providerConsentGranted
     ) {
       setTextResult(null);
+      setLocalDraftComparison(null);
       setTextResultStatus("consent-required");
       setTextResultError(null);
       setResultActionContext(undefined);
@@ -282,6 +287,7 @@ export function CommandPalette({
     try {
       setTextResultStatus("generating");
       setTextResultError(null);
+      setLocalDraftComparison(null);
       const providerBoundary = getTextResultProviderBoundary(provider.kind);
       const output = await generateTextResult(
         {
@@ -302,9 +308,13 @@ export function CommandPalette({
 
       setTextResult(output.result);
       setTextResultStatus(output.status);
+      if (shouldCreateLocalDraftComparison(provider.kind)) {
+        await createLocalDraftComparison(request);
+      }
       recordAuditEvent(createTextResultAuditEvent(output.result));
     } catch (error) {
       setTextResult(null);
+      setLocalDraftComparison(null);
       setTextResultStatus("failed");
       setTextResultError(sanitizeTextResultProviderError(error));
       recordAuditEvent({
@@ -314,6 +324,31 @@ export function CommandPalette({
         risk: request.risk,
         previewId: request.previewId,
         detail: `${detail} failed`,
+      });
+    }
+  }
+
+  async function createLocalDraftComparison(request: TextResultRunRequest) {
+    try {
+      const comparison = await generateTextResult(
+        {
+          previewId: request.previewId,
+          command: request.command,
+          instruction: request.instruction,
+          context: request.context,
+        },
+        localDraftTextResultProvider,
+      );
+      setLocalDraftComparison(comparison.result);
+    } catch {
+      setLocalDraftComparison(null);
+      recordAuditEvent({
+        name: "command.result",
+        status: "failed",
+        command: request.command,
+        risk: request.risk,
+        previewId: request.previewId,
+        detail: "comparison baseline failed",
       });
     }
   }
@@ -357,6 +392,25 @@ export function CommandPalette({
       localDraftTextResultProvider,
       "local draft fallback",
     );
+  }
+
+  function useLocalDraftComparison() {
+    if (!localDraftComparison) {
+      return;
+    }
+
+    setTextResult(localDraftComparison);
+    setTextResultStatus("ready");
+    setLocalDraftComparison(null);
+    setClipboardWriteGranted(false);
+    setStatus("Using local draft baseline");
+    recordAuditEvent({
+      name: "command.result",
+      status: "staged",
+      command: localDraftComparison.command,
+      previewId: localDraftComparison.previewId,
+      detail: "comparison baseline selected",
+    });
   }
 
   async function copyTextResult() {
@@ -487,6 +541,7 @@ export function CommandPalette({
   async function attachClipboardPreview() {
     setPreview(null);
     setTextResult(null);
+    setLocalDraftComparison(null);
     setTextResultStatus("idle");
     setTextResultError(null);
     setResultActionContext(undefined);
@@ -509,6 +564,7 @@ export function CommandPalette({
   async function attachSelectedTextPreview() {
     setPreview(null);
     setTextResult(null);
+    setLocalDraftComparison(null);
     setTextResultStatus("idle");
     setTextResultError(null);
     setResultActionContext(undefined);
@@ -533,6 +589,7 @@ export function CommandPalette({
   async function attachScreenshotReference() {
     setPreview(null);
     setTextResult(null);
+    setLocalDraftComparison(null);
     setTextResultStatus("idle");
     setTextResultError(null);
     setResultActionContext(undefined);
@@ -598,6 +655,7 @@ export function CommandPalette({
           setInstruction(event.target.value);
           setPreview(null);
           setTextResult(null);
+          setLocalDraftComparison(null);
           setTextResultStatus("idle");
           setTextResultError(null);
           setResultActionContext(undefined);
@@ -649,6 +707,7 @@ export function CommandPalette({
               setScreenshotCapture(null);
               setPreview(null);
               setTextResult(null);
+              setLocalDraftComparison(null);
               setTextResultStatus("idle");
               setTextResultError(null);
               setResultActionContext(undefined);
@@ -684,6 +743,7 @@ export function CommandPalette({
           status={textResultStatus}
           error={textResultError}
           providerKind={activeTextResultProvider.kind}
+          comparisonResult={localDraftComparison}
           clipboardWriteGranted={clipboardWriteGranted}
           isBusy={isLoading}
           onCopy={copyTextResult}
@@ -692,6 +752,7 @@ export function CommandPalette({
           canRecoverFromFailure={Boolean(lastTextResultRequest)}
           onRetryProvider={retryTextResultProvider}
           onUseLocalDraft={useLocalDraftFallback}
+          onUseComparisonDraft={useLocalDraftComparison}
         />
       ) : null}
 
@@ -1059,6 +1120,7 @@ type TextResultSurfaceProps = {
   status: TextResultGenerationStatus;
   error: string | null;
   providerKind: TextResultProviderKind;
+  comparisonResult: TextTransformResult | null;
   clipboardWriteGranted: boolean;
   isBusy: boolean;
   onCopy: () => void;
@@ -1067,6 +1129,7 @@ type TextResultSurfaceProps = {
   canRecoverFromFailure: boolean;
   onRetryProvider: () => void;
   onUseLocalDraft: () => void;
+  onUseComparisonDraft: () => void;
 };
 
 function TextResultSurface({
@@ -1074,6 +1137,7 @@ function TextResultSurface({
   status,
   error,
   providerKind,
+  comparisonResult,
   clipboardWriteGranted,
   isBusy,
   onCopy,
@@ -1082,6 +1146,7 @@ function TextResultSurface({
   canRecoverFromFailure,
   onRetryProvider,
   onUseLocalDraft,
+  onUseComparisonDraft,
 }: TextResultSurfaceProps) {
   const isReady = Boolean(result && (status === "ready" || status === "partial"));
   const isConsentRequired = status === "consent-required";
@@ -1183,6 +1248,14 @@ function TextResultSurface({
       ) : null}
       {isReady ? (
         <>
+          {comparisonResult ? (
+            <DraftComparisonPanel
+              modelResult={result!}
+              localDraftResult={comparisonResult}
+              isBusy={isBusy}
+              onUseLocalDraft={onUseComparisonDraft}
+            />
+          ) : null}
           <ResultTrustStrip
             result={result!}
             clipboardWriteGranted={clipboardWriteGranted}
@@ -1212,6 +1285,62 @@ function TextResultSurface({
           </div>
         </>
       ) : null}
+    </section>
+  );
+}
+
+type DraftComparisonPanelProps = {
+  modelResult: TextTransformResult;
+  localDraftResult: TextTransformResult;
+  isBusy: boolean;
+  onUseLocalDraft: () => void;
+};
+
+function DraftComparisonPanel({
+  modelResult,
+  localDraftResult,
+  isBusy,
+  onUseLocalDraft,
+}: DraftComparisonPanelProps) {
+  const modelBoundary = getTextResultProviderBoundary(modelResult.providerKind);
+  const localBoundary = getTextResultProviderBoundary(
+    localDraftResult.providerKind,
+  );
+
+  return (
+    <section className="draft-comparison" aria-label="Draft comparison">
+      <div className="draft-comparison-heading">
+        <span>Draft comparison</span>
+        <span>Model draft is current copy target.</span>
+      </div>
+      <div className="draft-comparison-grid">
+        <article aria-label="Model draft comparison">
+          <div className="draft-comparison-card-heading">
+            <span>{modelBoundary.providerLabel}</span>
+            <strong>{modelBoundary.outputLabel}</strong>
+          </div>
+          <p>{modelResult.body}</p>
+        </article>
+        <article aria-label="Local draft comparison">
+          <div className="draft-comparison-card-heading">
+            <span>Local draft baseline</span>
+            <strong>{localBoundary.outputLabel}</strong>
+          </div>
+          <p>{localDraftResult.body}</p>
+          <button
+            type="button"
+            className="result-action secondary-result-action"
+            onClick={onUseLocalDraft}
+            disabled={isBusy}
+          >
+            Use Baseline
+          </button>
+        </article>
+      </div>
+      <p className="result-action-note">
+        Compare what the model improved against the deterministic fallback.
+        Neither comparison draft is stored in history.
+      </p>
     </section>
   );
 }
@@ -1429,6 +1558,12 @@ function canExecutePreview(preview: DesktopCommandPreview) {
   }
 
   return preview.executionStatus !== "execute-ready";
+}
+
+function shouldCreateLocalDraftComparison(providerKind: TextResultProviderKind) {
+  const boundary = getTextResultProviderBoundary(providerKind);
+
+  return providerKind !== "local-draft" && boundary.modelOutput;
 }
 
 function formatPreviewId(previewId: string) {

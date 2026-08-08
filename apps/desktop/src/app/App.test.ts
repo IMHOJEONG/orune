@@ -384,6 +384,64 @@ describe("App shortcut flow", () => {
     expect(bodyText).not.toContain("Not sent");
   });
 
+  test("compares a model draft against a local draft baseline", async () => {
+    const localModelProvider: TextResultProvider = {
+      kind: "ollama-planned",
+      label: "Local Model Beta",
+      freeToRunLocally: true,
+      async generate(input) {
+        const result = createTextTransformResult(input, "ollama-planned");
+
+        if (!result) {
+          throw new Error("No result.");
+        }
+
+        return {
+          status: "ready",
+          result: {
+            ...result,
+            title: "Model transform draft",
+            body: "Model-only polished line.",
+          },
+        };
+      },
+    };
+
+    await renderApp({ textResultProvider: localModelProvider });
+
+    const textarea = getInstructionInput();
+
+    await setTextareaValue(textarea, "Rewrite: rough comparison text");
+    await clickButton("Preview Act");
+    await waitForText("transform_text");
+    await clickButton("Run Preview");
+    await waitForText("Draft comparison");
+
+    let bodyText = getBodyText();
+    expect(bodyText).toContain("Model-only polished line.");
+    expect(bodyText).toContain("Local draft baseline");
+    expect(bodyText).toContain("Polished comparison copy.");
+    expect(bodyText).toContain("Model draft is current copy target.");
+    expect(bodyText).toContain(
+      "Neither comparison draft is stored in history.",
+    );
+    expect(JSON.stringify(getAuditLogSnapshot())).not.toContain(
+      "Model-only polished line.",
+    );
+    expect(JSON.stringify(getAuditLogSnapshot())).not.toContain(
+      "Polished comparison copy.",
+    );
+
+    await clickButton("Use Baseline");
+    await waitForText("Using local draft baseline");
+
+    bodyText = getBodyText();
+    expect(bodyText).toContain("Local rule draft. Not model output.");
+    expect(bodyText).toContain("Polished comparison copy.");
+    expect(bodyText).not.toContain("Draft comparison");
+    expect(bodyText).not.toContain("Model-only polished line.");
+  });
+
   test("runs local draft fallback when network is disabled for an external provider", async () => {
     let providerCalls = 0;
     const externalProvider: TextResultProvider = {

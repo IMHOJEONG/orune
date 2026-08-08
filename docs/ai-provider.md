@@ -147,6 +147,17 @@ Settings는 provider별 credential과 consent 상태도 같이 보여줍니다.
 
 초기 제품 관점에서는 `local-draft`와 실제 provider 결과를 나란히 비교할 수 있어야 합니다. 사용자는 “더 좋은 문장”만 보는 것이 아니라, 그 결과를 만들기 위해 어떤 경계가 열렸는지도 함께 봐야 합니다.
 
+Result surface는 모델 provider가 성공했을 때 `Draft comparison`을 보여줍니다. 이 비교는 같은 preview id, instruction, context snapshot으로 만든 `Local draft baseline`을 모델 결과 옆에 놓는 ephemeral UI입니다.
+
+비교 UI의 원칙:
+
+- 모델 provider가 성공한 뒤에만 baseline을 만든다.
+- provider 실패 후에는 자동 baseline으로 전환하지 않는다. 실패 복구는 사용자가 `Use Local Draft`를 직접 눌러야 한다.
+- 비교 baseline은 copy 대상이 아니다. 기본 copy target은 현재 result body이며, 비교 UI에는 `Model draft is current copy target.`을 표시한다.
+- 사용자가 `Use Baseline`을 누른 뒤에만 local draft baseline이 현재 result와 copy target이 된다.
+- model result와 local draft baseline body는 audit/history에 저장하지 않는다.
+- baseline 생성 실패는 모델 result를 실패로 바꾸지 않는다.
+
 ## Model Call Policy
 
 모델 호출은 read-free command처럼 보일 수 있지만, 외부 provider로 원문을 보내는 순간 privacy boundary가 바뀝니다.
@@ -322,6 +333,7 @@ Native result contract:
 - frontend는 endpoint URL을 넘기지 않고 `endpointKind: "ollama-local"` metadata만 넘긴다.
 - external network consent, OS credential store, API key preflight를 사용하지 않는다.
 - fake HTTP client test로 status check, request construction, unavailable, missing model, partial, error redaction을 검증한다.
+- result comparison test로 모델 결과와 local draft baseline이 같은 request snapshot에서 생성되고, raw body가 audit에 저장되지 않는지 검증한다.
 
 이 command가 external provider와 분리되어야 하는 이유는 “로컬 서버 요청”과 “외부 provider 전송”의 사용자 의미가 다르기 때문입니다. Ollama 호출은 앱 프로세스 밖의 로컬 프로세스로 prompt를 보내지만, 외부 provider로 보내지는 않습니다. UI 문구는 이 둘을 섞지 않아야 합니다.
 
