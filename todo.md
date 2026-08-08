@@ -47,7 +47,7 @@ Orune은 단순한 AI command palette가 아니라, 사용자가 붙인 맥락�
   - [x] pre-call consent state
   - [x] raw prompt 저장 여부
   - [x] result 저장 여부
-- [ ] provider response raw 저장 금지 테스트를 유지하면서 실제 provider adapter 테스트 전략을 추가한다.
+- [x] provider response raw 저장 금지 테스트를 유지하면서 실제 provider adapter 테스트 전략을 추가한다.
 
 ## P1: Real Model Result UX
 
@@ -57,9 +57,9 @@ Orune은 단순한 AI command palette가 아니라, 사용자가 붙인 맥락�
   - [x] `External model`
   - [x] `Not sent` / `Local only` / `Sent to provider`
 - [x] model result와 local draft fallback의 차이를 사용자가 이해할 수 있게 한다.
-- [ ] partial/retry 상태를 실제 provider adapter contract에서도 확인한다.
+- [x] partial/retry 상태를 실제 provider adapter contract에서도 확인한다.
 - [x] provider call 실패 후 자동 fallback을 할지, 사용자가 선택하는 fallback으로 둘지 결정한다.
-- [ ] 결과가 좋아졌는지 판단할 수 있는 manual scenario checklist를 만든다.
+- [x] 결과가 좋아졌는지 판단할 수 있는 manual scenario checklist를 만든다.
 
 ## P2: Safe Provider Settings
 
@@ -73,8 +73,9 @@ Orune은 단순한 AI command palette가 아니라, 사용자가 붙인 맥락�
 
 ## P3: Product Value Loops
 
-- [ ] 사용자에게 가장 가치 있는 첫 흐름을 1개로 좁힌다.
+- [x] 사용자에게 가장 가치 있는 첫 흐름을 1개로 좁힌다.
   - 후보: 선택 텍스트 정중화, Slack 업데이트 압축, 고객 답장 초안, 회의 메모 action items.
+  - 현재 주력 흐름: 선택 텍스트 또는 붙인 문장 -> 초안 생성 -> 검토 -> 복사
 - [ ] 직접 사용 시나리오별 before/after 결과를 비교한다.
 - [ ] Copy 이후 사용자가 실제로 붙여넣을 수 있는 문장 품질을 개선한다.
 - [ ] Notify는 결과 전달보다 lifecycle 알림으로 유지한다.
@@ -100,4 +101,4 @@ Orune은 단순한 AI command palette가 아니라, 사용자가 붙인 맥락�
 - [x] `bun run check`
 - [x] `bun run harness`
 - [x] `bun run --cwd apps/desktop build`
-- [x] 하위 에이전트 검토 결과 P3 action item UX bug 반영
+- [x] model adapter helper raw leak, consent gate, partial/retry contract 테스트 통과

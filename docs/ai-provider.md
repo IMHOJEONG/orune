@@ -30,6 +30,23 @@ Preview Act
 - Provider failure는 result panel의 `failed` 상태로 보여주되, provider가 던진 raw error를 그대로 노출하지 않는다.
 - 예상하지 못한 provider error는 generic sanitized message로 바꾼 뒤 UI에 표시한다.
 
+실제 모델 adapter는 `createModelAdapterTextResultProvider` contract를 통해 붙입니다. 이 contract는 adapter 내부에서 prompt와 source text를 사용할 수 있게 하되, 반환되는 `TextTransformResult`에는 다음 필드만 남깁니다.
+
+- `id`
+- `previewId`
+- `command`
+- `title`
+- `body`
+- `sourceKind`
+- `providerKind`
+- `createdAt`
+
+adapter가 runtime에서 raw prompt, raw response, source text 같은 extra field를 가지고 있더라도 wrapper는 result metadata로 복사하지 않아야 합니다. Adapter가 title을 반환하더라도 result title은 `Model transform draft` 또는 `Model summary draft`로 고정합니다. 제목은 audit/history에서 metadata처럼 재사용될 수 있으므로 provider raw output을 그대로 신뢰하지 않습니다.
+
+외부 provider kind는 이 wrapper를 쓰더라도 matching `networkConsent` token 없이는 adapter 함수가 호출되지 않아야 합니다. Preview id가 다른 consent token도 무효이며, 이 경우 adapter function 자체가 실행되지 않아야 합니다.
+
+Adapter가 `partial`을 반환하면 실패로 취급하지 않습니다. Result surface는 사용 가능한 초안으로 보여주되, UI는 계속 partial 상태와 검토 필요성을 표시해야 합니다. Adapter failure는 raw error를 직접 노출하지 않고 sanitized failed state로만 올라옵니다.
+
 ## Diagnostic Provider
 
 실제 무료/로컬 모델을 붙이기 전에는 `simulated-diagnostic` provider로 UI와 policy를 먼저 흔들어 봅니다.
@@ -165,6 +182,5 @@ API key가 필요한 provider는 기능보다 저장/삭제 경계를 먼저 정
 
 ## Next Checks
 
-- provider response raw 저장 금지 테스트를 실제 provider adapter contract까지 넓힌다.
-- provider partial/result comparison 상태를 실제 provider adapter contract까지 넓힌다.
+- provider result comparison UI를 `local-draft`와 실제 adapter provider 결과에 맞춰 설계한다.
 - 실제 provider를 붙이기 전 API key 저장 위치와 OS secure storage 방식을 결정한다.

@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import {
+  createModelAdapterTextResultProvider,
   createTextTransformResult,
   generateTextResult,
   getTextResultProviderBoundary,
@@ -152,6 +153,191 @@ describe("text result provider", () => {
 
     expect(providerCalls).toBe(1);
     expect(output.result.providerKind).toBe("openai-compatible-planned");
+  });
+
+  test("keeps model adapter prompt and raw response out of text result metadata", async () => {
+    let capturedPrompt = "";
+    const provider = createModelAdapterTextResultProvider({
+      kind: "openai-compatible-planned",
+      label: "External model",
+      freeToRunLocally: false,
+      async runAdapter(input) {
+        capturedPrompt = input.prompt;
+        const adapterResponse = {
+          status: "ready",
+          title: "private raw title: customer account id 12345",
+          body: "Thanks for the context. I will send a concise update.",
+          rawPrompt: input.prompt,
+          rawResponse: "private raw model response",
+        } as const;
+
+        return adapterResponse;
+      },
+    });
+
+    const output = await generateTextResult(
+      {
+        previewId: "preview-adapter",
+        command: "transform_text",
+        instruction: "Customer reply: customer account id 12345 is blocked",
+        now: new Date("2026-08-07T00:00:00Z"),
+        networkConsent: {
+          granted: true,
+          providerKind: "openai-compatible-planned",
+          previewId: "preview-adapter",
+        },
+      },
+      provider,
+    );
+
+    expect(capturedPrompt).toContain("customer account id 12345");
+    expect(output.status).toBe("ready");
+    expect(output.result).toEqual({
+      id: "result-preview-adapter",
+      previewId: "preview-adapter",
+      command: "transform_text",
+      title: "Model transform draft",
+      body: "Thanks for the context. I will send a concise update.",
+      sourceKind: "instruction",
+      providerKind: "openai-compatible-planned",
+      createdAt: "2026-08-07T00:00:00.000Z",
+    });
+    expect(Object.keys(output.result)).not.toContain("prompt");
+    expect(Object.keys(output.result)).not.toContain("rawPrompt");
+    expect(Object.keys(output.result)).not.toContain("rawResponse");
+    expect(Object.keys(output.result)).not.toContain("sourceText");
+    expect(JSON.stringify(output.result)).not.toContain("private raw title");
+    expect(JSON.stringify(output.result)).not.toContain("customer account id");
+    expect(JSON.stringify(output.result)).not.toContain("private raw model");
+  });
+
+  test("does not call an external model adapter without matching consent", async () => {
+    let adapterCalls = 0;
+    const provider = createModelAdapterTextResultProvider({
+      kind: "openai-compatible-planned",
+      label: "External model",
+      freeToRunLocally: false,
+      async runAdapter() {
+        adapterCalls += 1;
+
+        return {
+          status: "ready",
+          body: "This should not be generated without consent.",
+        };
+      },
+    });
+
+    let rejectedCalls = 0;
+    const inputs = [
+      {
+        previewId: "preview-no-consent",
+        command: "transform_text" as const,
+        instruction: "Rewrite: private text",
+      },
+      {
+        previewId: "preview-no-consent",
+        command: "transform_text" as const,
+        instruction: "Rewrite: private text",
+        networkConsent: {
+          granted: true,
+          providerKind: "openai-compatible-planned" as const,
+          previewId: "preview-different",
+        },
+      },
+    ];
+
+    for (const input of inputs) {
+      try {
+        await generateTextResult(input, provider);
+      } catch (error) {
+        rejectedCalls += 1;
+        expect(error).toBeInstanceOf(Error);
+        expect(sanitizeTextResultProviderError(error)).toBe(
+          "Network consent required before provider call.",
+        );
+      }
+    }
+
+    expect(rejectedCalls).toBe(2);
+    expect(adapterCalls).toBe(0);
+  });
+
+  test("keeps partial model adapter output usable through the provider contract", async () => {
+    const provider = createModelAdapterTextResultProvider({
+      kind: "ollama-planned",
+      label: "Local model",
+      freeToRunLocally: true,
+      async runAdapter() {
+        return {
+          status: "partial",
+          body: "Partial local model draft.",
+        };
+      },
+    });
+
+    const output = await generateTextResult(
+      {
+        previewId: "preview-partial-adapter",
+        command: "summarize_selected_text",
+        instruction: "Summarize: launch moved to Friday",
+        now: new Date("2026-08-07T00:00:00Z"),
+      },
+      provider,
+    );
+
+    expect(output.status).toBe("partial");
+    expect(output.result.title).toBe("Model summary draft");
+    expect(output.result.body).toBe("Partial local model draft.");
+    expect(output.result.providerKind).toBe("ollama-planned");
+  });
+
+  test("supports retrying a transient model adapter failure with the same consent", async () => {
+    let adapterCalls = 0;
+    const provider = createModelAdapterTextResultProvider({
+      kind: "openai-compatible-planned",
+      label: "External model",
+      freeToRunLocally: false,
+      async runAdapter() {
+        adapterCalls += 1;
+
+        if (adapterCalls === 1) {
+          throw new Error("raw transient provider error with source text");
+        }
+
+        return {
+          status: "ready",
+          body: "Recovered model draft.",
+          rawResponse: "raw recovered response",
+        };
+      },
+    });
+    const input = {
+      previewId: "preview-retry-adapter",
+      command: "transform_text" as const,
+      instruction: "Rewrite: sensitive retry source",
+      now: new Date("2026-08-07T00:00:00Z"),
+      networkConsent: {
+        granted: true as const,
+        providerKind: "openai-compatible-planned" as const,
+        previewId: "preview-retry-adapter",
+      },
+    };
+
+    try {
+      await generateTextResult(input, provider);
+    } catch (error) {
+      expect(sanitizeTextResultProviderError(error)).toBe(
+        "Text result provider failed.",
+      );
+    }
+
+    const output = await generateTextResult(input, provider);
+
+    expect(adapterCalls).toBe(2);
+    expect(output.status).toBe("ready");
+    expect(output.result.body).toBe("Recovered model draft.");
+    expect(JSON.stringify(output.result)).not.toContain("raw recovered");
+    expect(JSON.stringify(output.result)).not.toContain("sensitive retry");
   });
 
   test("falls back to local draft when network is disabled for external providers", async () => {

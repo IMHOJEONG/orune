@@ -75,6 +75,31 @@ export type TextResultProvider = {
   generate(input: TextResultProviderInput): Promise<TextResultProviderOutput>;
 };
 
+export type TextResultModelProviderKind = Extract<
+  TextResultProviderKind,
+  "ollama-planned" | "openai-compatible-planned"
+>;
+
+export type TextResultModelAdapterInput = {
+  previewId: string;
+  command: CommandType;
+  instruction: string;
+  sourceKind: TextResultSourceKind;
+  sourceText: string;
+  prompt: string;
+  now?: Date;
+};
+
+export type TextResultModelAdapterOutput = {
+  status?: TextResultProviderOutput["status"];
+  title?: string;
+  body: string;
+};
+
+export type TextResultModelAdapter = (
+  input: TextResultModelAdapterInput,
+) => Promise<TextResultModelAdapterOutput>;
+
 export type TextResultProviderFallbackReason = "network-disabled";
 
 export type TextResultProviderResolution = {
@@ -134,6 +159,66 @@ export const simulatedPartialTextResultProvider =
 
 export const simulatedFailureTextResultProvider =
   createSimulatedTextResultProvider("failure");
+
+export function createModelAdapterTextResultProvider({
+  kind,
+  label,
+  freeToRunLocally,
+  runAdapter,
+}: {
+  kind: TextResultModelProviderKind;
+  label: string;
+  freeToRunLocally: boolean;
+  runAdapter: TextResultModelAdapter;
+}): TextResultProvider {
+  const boundary = getTextResultProviderBoundary(kind);
+
+  if (!boundary.modelOutput) {
+    throw new Error("Model adapter provider must produce model output.");
+  }
+
+  return {
+    kind,
+    label,
+    freeToRunLocally,
+    async generate(input) {
+      if (!isTextResultCommand(input.command)) {
+        throw new Error("This command does not produce a text result.");
+      }
+
+      const source = getTextResultSource(input.instruction, input.context);
+      const adapterOutput = await runAdapter({
+        previewId: input.previewId,
+        command: input.command,
+        instruction: input.instruction,
+        sourceKind: source.kind,
+        sourceText: source.text,
+        prompt: createModelAdapterPrompt(input, source),
+        now: input.now,
+      });
+      const body = adapterOutput.body.trim();
+      const now = input.now ?? new Date();
+
+      if (!body) {
+        throw new Error("Provider returned an empty text result.");
+      }
+
+      return {
+        status: adapterOutput.status === "partial" ? "partial" : "ready",
+        result: {
+          id: `result-${input.previewId}`,
+          previewId: input.previewId,
+          command: input.command,
+          title: getModelDraftTitle(input.command),
+          body,
+          sourceKind: source.kind,
+          providerKind: kind,
+          createdAt: now.toISOString(),
+        },
+      };
+    },
+  };
+}
 
 export async function generateTextResult(
   input: TextResultProviderInput,
@@ -307,6 +392,25 @@ function getTextResultSource(
     kind: "instruction" as const,
     text: extractInlineInstructionText(instruction),
   };
+}
+
+function createModelAdapterPrompt(
+  input: TextResultProviderInput,
+  source: ReturnType<typeof getTextResultSource>,
+) {
+  return [
+    "Create a concise, directly usable draft for the user's command.",
+    `Command: ${input.command}`,
+    `Instruction: ${input.instruction}`,
+    `Source kind: ${source.kind}`,
+    `Source text: ${source.text}`,
+  ].join("\n");
+}
+
+function getModelDraftTitle(command: CommandType) {
+  return command === "summarize_selected_text"
+    ? "Model summary draft"
+    : "Model transform draft";
 }
 
 function transformTextDraft(intent: LocalDraftIntent, sourceText: string) {
