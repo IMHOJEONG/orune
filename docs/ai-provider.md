@@ -75,6 +75,8 @@ Preview Act
 - provider 실패는 sanitized error만 UI에 보여준다.
 - `local-draft` fallback은 network-disabled, API key 없음, provider 실패 상황에서도 유지한다.
 
+현재 result surface는 provider boundary helper에서 `Provider`, `Network`, result note를 파생합니다. 새 `TextResultProviderKind`를 추가할 때 boundary mapping을 빠뜨리면 TypeScript check가 실패해야 합니다. 이 경계는 외부 모델 provider가 실수로 `Network: Not sent`처럼 표시되는 일을 막기 위한 첫 안전장치입니다.
+
 ## Provider Categories
 
 후보는 모델명보다 실행 경계로 먼저 분류합니다.

@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import {
   createTextTransformResult,
   generateTextResult,
+  getTextResultProviderBoundary,
   sanitizeTextResultProviderError,
   simulatedFailureTextResultProvider,
   simulatedPartialTextResultProvider,
@@ -23,6 +24,26 @@ describe("text result provider", () => {
     expect(output.status).toBe("ready");
     expect(output.result.providerKind).toBe("local-draft");
     expect(output.result.body).toBe("Polished final draft.");
+  });
+
+  test("maps provider kinds to visible provider and network boundaries", () => {
+    expect(getTextResultProviderBoundary("local-draft")).toMatchObject({
+      providerLabel: "Local rule draft",
+      networkLabel: "Not sent",
+      modelOutput: false,
+    });
+    expect(getTextResultProviderBoundary("ollama-planned")).toMatchObject({
+      providerLabel: "Local model",
+      networkLabel: "Local only",
+      modelOutput: true,
+    });
+    expect(
+      getTextResultProviderBoundary("openai-compatible-planned"),
+    ).toMatchObject({
+      providerLabel: "External model",
+      networkLabel: "Sent to provider",
+      modelOutput: true,
+    });
   });
 
   test("creates result metadata without storing provider prompt fields", () => {

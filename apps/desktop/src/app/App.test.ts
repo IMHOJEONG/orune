@@ -4,6 +4,7 @@ import React, { act } from "react";
 import type { Root } from "react-dom/client";
 import { App, createShortcutAuditEvent, isCommandPaletteShortcut } from "./App";
 import {
+  createTextTransformResult,
   simulatedFailureTextResultProvider,
   simulatedPartialTextResultProvider,
   type TextResultProvider,
@@ -291,6 +292,47 @@ describe("App shortcut flow", () => {
     expect(bodyText).toContain("Not sent");
     expect(bodyText).toContain("Result notification sent");
     expect(bodyText).toContain("Notify sends only a local completion alert.");
+  });
+
+  test("marks external model provider results as sent to provider", async () => {
+    const externalProvider: TextResultProvider = {
+      kind: "openai-compatible-planned",
+      label: "External model",
+      freeToRunLocally: false,
+      async generate(input) {
+        const result = createTextTransformResult(
+          input,
+          "openai-compatible-planned",
+        );
+
+        if (!result) {
+          throw new Error("No result.");
+        }
+
+        return {
+          status: "ready",
+          result,
+        };
+      },
+    };
+
+    await renderApp({ textResultProvider: externalProvider });
+
+    const textarea = getInstructionInput();
+
+    await setTextareaValue(textarea, "Rewrite: rough draft text");
+    await clickButton("Preview Act");
+    await waitForText("transform_text");
+    await clickButton("Run Preview");
+    await waitForText("External model draft. Source was sent to provider.");
+
+    const bodyText = getBodyText();
+    expect(bodyText).toContain("Provider");
+    expect(bodyText).toContain("External model");
+    expect(bodyText).toContain("Network");
+    expect(bodyText).toContain("Sent to provider");
+    expect(bodyText).not.toContain("Local rule draft. Not model output.");
+    expect(bodyText).not.toContain("Not sent");
   });
 
   test("keeps partial provider results usable for user actions", async () => {

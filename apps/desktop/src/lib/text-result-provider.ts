@@ -15,6 +15,13 @@ export type TextResultGenerationStatus =
 
 export type TextResultSourceKind = "selection" | "clipboard" | "instruction";
 
+export type TextResultProviderBoundary = {
+  providerLabel: string;
+  networkLabel: string;
+  resultNote: string;
+  modelOutput: boolean;
+};
+
 type LocalDraftIntent =
   | "polite-reply"
   | "slack-short"
@@ -121,6 +128,44 @@ export function sanitizeTextResultProviderError(error: unknown) {
   }
 
   return "Text result provider failed.";
+}
+
+export function getTextResultProviderBoundary(
+  providerKind: TextResultProviderKind,
+): TextResultProviderBoundary {
+  switch (providerKind) {
+    case "local-draft":
+      return {
+        providerLabel: "Local rule draft",
+        networkLabel: "Not sent",
+        resultNote: "Local rule draft. Not model output.",
+        modelOutput: false,
+      };
+    case "ollama-planned":
+      return {
+        providerLabel: "Local model",
+        networkLabel: "Local only",
+        resultNote: "Local model draft. No external provider.",
+        modelOutput: true,
+      };
+    case "openai-compatible-planned":
+      return {
+        providerLabel: "External model",
+        networkLabel: "Sent to provider",
+        resultNote: "External model draft. Source was sent to provider.",
+        modelOutput: true,
+      };
+    case "simulated-diagnostic":
+      return {
+        providerLabel: "Diagnostic",
+        networkLabel: "Not sent",
+        resultNote: "Simulated local result. Not model output.",
+        modelOutput: false,
+      };
+  }
+
+  const exhaustiveProviderKind: never = providerKind;
+  return exhaustiveProviderKind;
 }
 
 export function isTextResultCommand(command: CommandType) {

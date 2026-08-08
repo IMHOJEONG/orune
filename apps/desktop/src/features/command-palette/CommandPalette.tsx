@@ -11,6 +11,7 @@ import {
 import { invokeOrune, isTauriRuntime } from "../../lib/tauri";
 import {
   generateTextResult,
+  getTextResultProviderBoundary,
   sanitizeTextResultProviderError,
   type TextResultGenerationStatus,
   type TextResultProvider,
@@ -955,6 +956,9 @@ function TextResultSurface({
   onNotify,
 }: TextResultSurfaceProps) {
   const isReady = Boolean(result && (status === "ready" || status === "partial"));
+  const providerBoundary = result
+    ? getTextResultProviderBoundary(result.providerKind)
+    : null;
 
   return (
     <section className="result-panel" aria-label="Text transform result">
@@ -965,9 +969,7 @@ function TextResultSurface({
         </span>
       </div>
       {isReady ? (
-        <p className="result-provider-note">
-          Local rule draft. Not model output.
-        </p>
+        <p className="result-provider-note">{providerBoundary?.resultNote}</p>
       ) : null}
       <p className="result-body">
         {result?.body ?? error ?? getResultStatusBody(status)}
@@ -1015,6 +1017,8 @@ function ResultTrustStrip({
   result,
   clipboardWriteGranted,
 }: ResultTrustStripProps) {
+  const providerBoundary = getTextResultProviderBoundary(result.providerKind);
+
   return (
     <dl className="result-trust-strip" aria-label="Result trust summary">
       <div>
@@ -1022,12 +1026,16 @@ function ResultTrustStrip({
         <dd>{formatResultSourceTrust(result.sourceKind)}</dd>
       </div>
       <div>
+        <dt>Provider</dt>
+        <dd>{providerBoundary.providerLabel}</dd>
+      </div>
+      <div>
         <dt>History</dt>
         <dd>Metadata only</dd>
       </div>
       <div>
         <dt>Network</dt>
-        <dd>Not sent</dd>
+        <dd>{providerBoundary.networkLabel}</dd>
       </div>
       <div>
         <dt>Copy</dt>
@@ -1222,8 +1230,11 @@ function formatResultMeta(result: TextTransformResult) {
       : result.sourceKind === "clipboard"
         ? "Clipboard"
         : "Instruction";
+  const providerBoundary = getTextResultProviderBoundary(result.providerKind);
 
-  return `${source} · ${formatPreviewId(result.previewId)}`;
+  return `${source} · ${providerBoundary.providerLabel} · ${formatPreviewId(
+    result.previewId,
+  )}`;
 }
 
 function formatResultSourceTrust(sourceKind: TextTransformResult["sourceKind"]) {

@@ -31,6 +31,8 @@ Orune은 단순한 AI command palette가 아니라, 사용자가 붙인 맥락�
 - [x] `Polite`, `Slack`, `Customer`, `Actions` 프리셋을 추가했다.
 - [x] `local-draft`가 실제 model output이 아님을 UI와 문서에 명시했다.
 - [x] 콤마로 나열한 action items도 여러 항목으로 분리되도록 보정했다.
+- [x] result surface에 provider/network boundary 표시를 추가했다.
+- [x] external model provider가 `Network: Not sent`로 표시되지 않도록 테스트로 고정했다.
 
 ## P0: Provider Integration Boundary
 
@@ -38,20 +40,20 @@ Orune은 단순한 AI command palette가 아니라, 사용자가 붙인 맥락�
 - [ ] provider 후보를 `local-draft`, `local-server`, `openai-compatible` category로 비교한다.
 - [ ] 무료/로컬 모델 후보는 도입 직전에 공식 문서 기준으로 다시 확인한다.
 - [ ] provider call 전에 사용자가 볼 수 있는 전송 범위를 정의한다.
-  - [ ] source kind
-  - [ ] provider kind
-  - [ ] network state
+  - [x] source kind
+  - [x] provider kind
+  - [x] network state
   - [ ] raw prompt 저장 여부
   - [ ] result 저장 여부
 - [ ] provider response raw 저장 금지 테스트를 유지하면서 실제 provider adapter 테스트 전략을 추가한다.
 
 ## P1: Real Model Result UX
 
-- [ ] result panel에 provider identity를 더 명확히 표시한다.
-  - [ ] `Local rule draft`
-  - [ ] `Local model`
-  - [ ] `External model`
-  - [ ] `Not sent` / `Sent after approval`
+- [x] result panel에 provider identity를 더 명확히 표시한다.
+  - [x] `Local rule draft`
+  - [x] `Local model`
+  - [x] `External model`
+  - [x] `Not sent` / `Local only` / `Sent to provider`
 - [ ] model result와 local draft fallback의 차이를 사용자가 이해할 수 있게 한다.
 - [ ] partial/failure/retry 상태를 실제 provider path에서도 확인한다.
 - [ ] 결과가 좋아졌는지 판단할 수 있는 manual scenario checklist를 만든다.
