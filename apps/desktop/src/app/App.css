@@ -73,25 +73,94 @@ textarea {
   color: #88a2a5;
 }
 
-.provider-status {
+.provider-settings {
   display: grid;
-  gap: 5px;
+  gap: 10px;
   margin-top: 16px;
+}
+
+.provider-option {
+  display: grid;
+  gap: 10px;
   padding: 12px;
   border: 1px solid #223235;
   border-radius: 6px;
   background: #101b1d;
 }
 
-.provider-status span,
-.provider-status small {
+.provider-option.is-active {
+  border-color: #46d9c6;
+}
+
+.provider-option-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.provider-option-heading span {
+  min-width: 0;
+  color: #f4fbfb;
+  font-size: 13px;
+  font-weight: 650;
+}
+
+.provider-option-heading strong {
+  flex: 0 0 auto;
+  color: #46d9c6;
+  font-size: 11px;
+  font-weight: 650;
+}
+
+.provider-option p {
+  margin: 0;
   color: #88a2a5;
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.provider-option-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 6px;
+  margin: 0;
+}
+
+.provider-option-grid div {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.provider-option-grid dt,
+.provider-option-grid dd {
+  margin: 0;
   font-size: 12px;
 }
 
-.provider-status strong {
-  color: #f4fbfb;
-  font-size: 14px;
+.provider-option-grid dt {
+  color: #88a2a5;
+}
+
+.provider-option-grid dd {
+  color: #d9e7e8;
+  text-align: right;
+}
+
+.provider-option button {
+  min-height: 30px;
+  border: 1px solid #2d4447;
+  border-radius: 6px;
+  color: #d9e7e8;
+  background: #132123;
+  cursor: pointer;
+}
+
+.provider-option button:disabled {
+  color: #748b8e;
+  cursor: default;
+  opacity: 0.72;
 }
 
 .inspector-shell {

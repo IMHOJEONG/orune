@@ -130,21 +130,23 @@ describe("App shortcut flow", () => {
     expect(getSelectedTabLabel()).toBe("Capabilities");
     expect(getBodyText()).toContain("No active preview.");
     expect(getBodyText()).not.toContain("No audit events yet.");
-    expect(getBodyText()).not.toContain("Providers and integrations");
+    expect(getBodyText()).not.toContain("Provider settings");
 
     await clickButton("Audit");
 
     expect(getSelectedTabLabel()).toBe("Audit");
     expect(getBodyText()).toContain("No audit events yet.");
     expect(getBodyText()).not.toContain("No active preview.");
-    expect(getBodyText()).not.toContain("Providers and integrations");
+    expect(getBodyText()).not.toContain("Provider settings");
 
-    await clickButton("Threads");
+    await clickButton("Settings");
 
-    expect(getSelectedTabLabel()).toBe("Threads");
-    expect(getBodyText()).toContain("Providers and integrations");
+    expect(getSelectedTabLabel()).toBe("Settings");
+    expect(getBodyText()).toContain("Provider settings");
     expect(getBodyText()).toContain("Local draft");
-    expect(getBodyText()).toContain("Free fallback");
+    expect(getBodyText()).toContain("Free deterministic fallback");
+    expect(getBodyText()).toContain("External model");
+    expect(getBodyText()).toContain("Planned");
     expect(getBodyText()).not.toContain("No active preview.");
     expect(getBodyText()).not.toContain("No audit events yet.");
   });

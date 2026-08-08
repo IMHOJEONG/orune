@@ -33,6 +33,7 @@ Orune은 단순한 AI command palette가 아니라, 사용자가 붙인 맥락�
 - [x] 콤마로 나열한 action items도 여러 항목으로 분리되도록 보정했다.
 - [x] result surface에 provider/network boundary 표시를 추가했다.
 - [x] external model provider가 `Network: Not sent`로 표시되지 않도록 테스트로 고정했다.
+- [x] provider settings panel을 추가해 active/planned provider boundary를 표시했다.
 
 ## P0: Provider Integration Boundary
 
@@ -60,7 +61,8 @@ Orune은 단순한 AI command palette가 아니라, 사용자가 붙인 맥락�
 
 ## P2: Safe Provider Settings
 
-- [ ] Settings 또는 Inspector에 active provider 선택 UI를 추가한다.
+- [x] Settings 또는 Inspector에 active provider 상태 UI를 추가한다.
+- [x] 실제 provider adapter가 붙기 전까지 planned provider 선택은 비활성 상태로 유지한다.
 - [ ] API key가 필요한 provider는 저장 방식, masking, 삭제 방식을 먼저 문서화한다.
 - [ ] external provider 사용 시 raw source text가 네트워크로 나간다는 사실을 preview 전에 드러낸다.
 - [ ] network-disabled 상태에서도 `local-draft` fallback은 계속 동작하게 한다.

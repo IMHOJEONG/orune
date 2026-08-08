@@ -77,6 +77,8 @@ Preview Act
 
 현재 result surface는 provider boundary helper에서 `Provider`, `Network`, result note를 파생합니다. 새 `TextResultProviderKind`를 추가할 때 boundary mapping을 빠뜨리면 TypeScript check가 실패해야 합니다. 이 경계는 외부 모델 provider가 실수로 `Network: Not sent`처럼 표시되는 일을 막기 위한 첫 안전장치입니다.
 
+Provider Settings는 이 boundary를 사용자가 확인하는 Inspector 표면입니다. 현재는 `local-draft`만 active이고, local model과 external model은 planned 상태로 표시하되 선택은 비활성화합니다. 실제 adapter, key storage, network consent가 붙기 전에는 Settings UI가 provider 호출을 열면 안 됩니다.
+
 ## Provider Categories
 
 후보는 모델명보다 실행 경계로 먼저 분류합니다.

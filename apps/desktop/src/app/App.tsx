@@ -9,7 +9,10 @@ import { SettingsPanel } from "../features/settings/SettingsPanel";
 import { recordAuditEvent } from "../lib/audit-log";
 import type { DesktopCommandPreview } from "../lib/command-preview";
 import { listenOruneShortcut } from "../lib/tauri";
-import type { TextResultProvider } from "../lib/text-result-provider";
+import {
+  localDraftTextResultProvider,
+  type TextResultProvider,
+} from "../lib/text-result-provider";
 
 type AppProps = {
   textResultProvider?: TextResultProvider;
@@ -21,6 +24,8 @@ export function App({ textResultProvider }: AppProps = {}) {
     useState<DesktopCommandPreview | null>(null);
   const [activeContext, setActiveContext] =
     useState<CommandPalettePreviewState["context"]>(undefined);
+  const activeTextResultProvider =
+    textResultProvider ?? localDraftTextResultProvider;
 
   const handlePreviewStateChange = useCallback(
     (state: CommandPalettePreviewState) => {
@@ -71,7 +76,7 @@ export function App({ textResultProvider }: AppProps = {}) {
         <CommandPalette
           shortcutSignal={shortcutSignal}
           onPreviewStateChange={handlePreviewStateChange}
-          textResultProvider={textResultProvider}
+          textResultProvider={activeTextResultProvider}
         />
       </section>
 
@@ -94,9 +99,13 @@ export function App({ textResultProvider }: AppProps = {}) {
               content: <HistoryPanel />,
             },
             {
-              id: "threads",
-              label: "Threads",
-              content: <SettingsPanel />,
+              id: "settings",
+              label: "Settings",
+              content: (
+                <SettingsPanel
+                  activeProviderKind={activeTextResultProvider.kind}
+                />
+              ),
             },
           ]}
         />
@@ -106,7 +115,7 @@ export function App({ textResultProvider }: AppProps = {}) {
 }
 
 type InspectorPanelItem = {
-  id: "capabilities" | "audit" | "threads";
+  id: "capabilities" | "audit" | "settings";
   label: string;
   content: ReactNode;
 };
