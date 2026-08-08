@@ -42,7 +42,9 @@ Local Model Beta, Ollama adapter, local model UI, localhost provider policyë¥¼ ë
 - [x] native Ollama status check rejects unsupported endpoint/model before local call
 - [x] frontend rejects malformed native readiness metadata
 - [x] Local Model Beta success renders `Draft comparison`
-- [x] `Use Baseline` switches current result to local draft without storing draft bodies in audit
+- [x] Local Model Beta comparison provider receives the same preview id, instruction, and context snapshot as the model provider
+- [x] Local Model Beta failure does not create or display comparison baseline before explicit fallback
+- [x] `Use Baseline` switches current result to local draft without storing draft bodies in audit before or after selection
 
 ## Manual Smoke Tests
 

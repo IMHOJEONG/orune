@@ -54,6 +54,7 @@ type CommandPaletteProps = {
   shortcutSignal: number;
   onPreviewStateChange?: (state: CommandPalettePreviewState) => void;
   textResultProvider?: TextResultProvider;
+  localDraftComparisonProvider?: TextResultProvider;
 };
 
 export type CommandPalettePreviewState = {
@@ -72,6 +73,7 @@ export function CommandPalette({
   shortcutSignal,
   onPreviewStateChange,
   textResultProvider,
+  localDraftComparisonProvider = localDraftTextResultProvider,
 }: CommandPaletteProps) {
   const [instruction, setInstruction] = useState("");
   const [status, setStatus] = useState("Waiting for a Moment");
@@ -337,7 +339,7 @@ export function CommandPalette({
           instruction: request.instruction,
           context: request.context,
         },
-        localDraftTextResultProvider,
+        localDraftComparisonProvider,
       );
       setLocalDraftComparison(comparison.result);
     } catch {
@@ -1338,7 +1340,7 @@ function DraftComparisonPanel({
         </article>
       </div>
       <p className="result-action-note">
-        Compare what the model improved against the deterministic fallback.
+        Compare the model draft against the deterministic fallback.
         Neither comparison draft is stored in history.
       </p>
     </section>
@@ -1629,7 +1631,7 @@ function getResultSurfaceTitle(
 
 function getResultStatusBody(status: TextResultGenerationStatus) {
   if (status === "generating") {
-    return "Creating a local draft result.";
+    return "Generating draft with the selected provider.";
   }
 
   if (status === "consent-required") {

@@ -19,10 +19,15 @@ import {
 
 type AppProps = {
   textResultProvider?: TextResultProvider;
+  localDraftComparisonProvider?: TextResultProvider;
   networkDisabled?: boolean;
 };
 
-export function App({ textResultProvider, networkDisabled = false }: AppProps = {}) {
+export function App({
+  textResultProvider,
+  localDraftComparisonProvider,
+  networkDisabled = false,
+}: AppProps = {}) {
   const [shortcutSignal, setShortcutSignal] = useState(0);
   const [activePreview, setActivePreview] =
     useState<DesktopCommandPreview | null>(null);
@@ -87,6 +92,7 @@ export function App({ textResultProvider, networkDisabled = false }: AppProps = 
           shortcutSignal={shortcutSignal}
           onPreviewStateChange={handlePreviewStateChange}
           textResultProvider={activeTextResultProvider}
+          localDraftComparisonProvider={localDraftComparisonProvider}
         />
       </section>
 

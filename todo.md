@@ -154,3 +154,4 @@ Orune은 단순한 AI command palette가 아니라, 사용자가 붙인 맥락�
 - [x] Local Model Beta Settings/App 선택 흐름 테스트 추가
 - [x] Local Model Beta readiness check 테스트 추가
 - [x] Local Model Beta vs Local draft comparison UI 테스트 추가
+- [x] 하위 에이전트 교차 검토 후 comparison snapshot/audit/failure fallback 테스트 보강

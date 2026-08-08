@@ -9,6 +9,7 @@ import {
   simulatedFailureTextResultProvider,
   simulatedPartialTextResultProvider,
   type TextResultProvider,
+  type TextResultProviderInput,
 } from "../lib/text-result-provider";
 
 let windowRef: Window | undefined;
@@ -385,11 +386,14 @@ describe("App shortcut flow", () => {
   });
 
   test("compares a model draft against a local draft baseline", async () => {
+    const providerInputs: TextResultProviderInput[] = [];
+    const baselineInputs: TextResultProviderInput[] = [];
     const localModelProvider: TextResultProvider = {
       kind: "ollama-planned",
       label: "Local Model Beta",
       freeToRunLocally: true,
       async generate(input) {
+        providerInputs.push(input);
         const result = createTextTransformResult(input, "ollama-planned");
 
         if (!result) {
@@ -406,8 +410,29 @@ describe("App shortcut flow", () => {
         };
       },
     };
+    const localBaselineProvider: TextResultProvider = {
+      kind: "local-draft",
+      label: "Local draft baseline",
+      freeToRunLocally: true,
+      async generate(input) {
+        baselineInputs.push(input);
+        const result = createTextTransformResult(input, "local-draft");
 
-    await renderApp({ textResultProvider: localModelProvider });
+        if (!result) {
+          throw new Error("No baseline result.");
+        }
+
+        return {
+          status: "ready",
+          result,
+        };
+      },
+    };
+
+    await renderApp({
+      textResultProvider: localModelProvider,
+      localDraftComparisonProvider: localBaselineProvider,
+    });
 
     const textarea = getInstructionInput();
 
@@ -431,6 +456,13 @@ describe("App shortcut flow", () => {
     expect(JSON.stringify(getAuditLogSnapshot())).not.toContain(
       "Polished comparison copy.",
     );
+    expect(providerInputs).toHaveLength(1);
+    expect(baselineInputs).toHaveLength(1);
+    expect(baselineInputs[0]?.previewId).toBe(providerInputs[0]?.previewId);
+    expect(baselineInputs[0]?.instruction).toBe(
+      providerInputs[0]?.instruction,
+    );
+    expect(baselineInputs[0]?.context).toEqual(providerInputs[0]?.context);
 
     await clickButton("Use Baseline");
     await waitForText("Using local draft baseline");
@@ -440,6 +472,71 @@ describe("App shortcut flow", () => {
     expect(bodyText).toContain("Polished comparison copy.");
     expect(bodyText).not.toContain("Draft comparison");
     expect(bodyText).not.toContain("Model-only polished line.");
+    expect(JSON.stringify(getAuditLogSnapshot())).not.toContain(
+      "Model-only polished line.",
+    );
+    expect(JSON.stringify(getAuditLogSnapshot())).not.toContain(
+      "Polished comparison copy.",
+    );
+  });
+
+  test("does not auto-create a baseline when local model beta fails", async () => {
+    let baselineCalls = 0;
+    const failingLocalModelProvider: TextResultProvider = {
+      kind: "ollama-planned",
+      label: "Local Model Beta",
+      freeToRunLocally: true,
+      async generate() {
+        throw new Error("local model unavailable");
+      },
+    };
+    const localBaselineProvider: TextResultProvider = {
+      kind: "local-draft",
+      label: "Local draft baseline",
+      freeToRunLocally: true,
+      async generate(input) {
+        baselineCalls += 1;
+        const result = createTextTransformResult(input, "local-draft");
+
+        if (!result) {
+          throw new Error("No baseline result.");
+        }
+
+        return {
+          status: "ready",
+          result,
+        };
+      },
+    };
+
+    await renderApp({
+      textResultProvider: failingLocalModelProvider,
+      localDraftComparisonProvider: localBaselineProvider,
+    });
+
+    const textarea = getInstructionInput();
+
+    await setTextareaValue(textarea, "Rewrite: rough local model failure text");
+    await clickButton("Preview Act");
+    await waitForText("transform_text");
+    await clickButton("Run Preview");
+    await waitForText("Result failed");
+
+    const failedBodyText = getBodyText();
+    expect(baselineCalls).toBe(0);
+    expect(failedBodyText).toContain("Retry Provider");
+    expect(failedBodyText).toContain("Use Local Draft");
+    expect(failedBodyText).not.toContain("Draft comparison");
+    expect(failedBodyText).not.toContain("Local draft baseline");
+    expect(failedBodyText).not.toContain("Polished local model failure copy.");
+
+    await clickButton("Use Local Draft");
+    await waitForText("Local rule draft. Not model output.");
+
+    const fallbackBodyText = getBodyText();
+    expect(baselineCalls).toBe(0);
+    expect(fallbackBodyText).toContain("Polished local model failure copy.");
+    expect(fallbackBodyText).not.toContain("Draft comparison");
   });
 
   test("runs local draft fallback when network is disabled for an external provider", async () => {
@@ -646,6 +743,7 @@ describe("App shortcut flow", () => {
 
 async function renderApp(props?: {
   textResultProvider?: TextResultProvider;
+  localDraftComparisonProvider?: TextResultProvider;
   networkDisabled?: boolean;
 }) {
   if (!container) {
