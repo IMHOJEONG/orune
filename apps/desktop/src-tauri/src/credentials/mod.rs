@@ -8,6 +8,9 @@ use std::{
 };
 
 pub const PROVIDER_CREDENTIAL_SERVICE: &str = "app.orune.desktop.provider-credentials";
+#[cfg(test)]
+const PROVIDER_CREDENTIAL_MANUAL_CHECK_SERVICE: &str =
+    "app.orune.desktop.provider-credentials.manual-check";
 static PROVIDER_CREDENTIAL_KEYRING_LOCK: Mutex<()> = Mutex::new(());
 
 #[cfg(test)]
@@ -192,7 +195,24 @@ impl ProviderCredentialStore for UnavailableProviderCredentialStore {
 }
 
 #[derive(Debug, Clone, Copy)]
-pub struct OsNativeProviderCredentialStore;
+pub struct OsNativeProviderCredentialStore {
+    service: &'static str,
+}
+
+impl OsNativeProviderCredentialStore {
+    const fn production() -> Self {
+        Self {
+            service: PROVIDER_CREDENTIAL_SERVICE,
+        }
+    }
+
+    #[cfg(test)]
+    const fn manual_check() -> Self {
+        Self {
+            service: PROVIDER_CREDENTIAL_MANUAL_CHECK_SERVICE,
+        }
+    }
+}
 
 impl ProviderCredentialStore for OsNativeProviderCredentialStore {
     fn storage_kind(&self) -> &'static str {
@@ -207,7 +227,7 @@ impl ProviderCredentialStore for OsNativeProviderCredentialStore {
         let _guard = PROVIDER_CREDENTIAL_KEYRING_LOCK
             .lock()
             .map_err(|_| ProviderCredentialError::CredentialAccessFailed)?;
-        let entry = keyring_entry(credential_ref)?;
+        let entry = keyring_entry(self.service, credential_ref)?;
         entry
             .set_password(secret.as_str())
             .map_err(map_keyring_write_error)
@@ -220,7 +240,7 @@ impl ProviderCredentialStore for OsNativeProviderCredentialStore {
         let _guard = PROVIDER_CREDENTIAL_KEYRING_LOCK
             .lock()
             .map_err(|_| ProviderCredentialError::CredentialAccessFailed)?;
-        let entry = keyring_entry(credential_ref)?;
+        let entry = keyring_entry(self.service, credential_ref)?;
 
         match entry.get_password() {
             Ok(_) => Ok(true),
@@ -236,7 +256,7 @@ impl ProviderCredentialStore for OsNativeProviderCredentialStore {
         let _guard = PROVIDER_CREDENTIAL_KEYRING_LOCK
             .lock()
             .map_err(|_| ProviderCredentialError::CredentialAccessFailed)?;
-        let entry = keyring_entry(credential_ref)?;
+        let entry = keyring_entry(self.service, credential_ref)?;
 
         match entry.delete_credential() {
             Ok(()) => Ok(true),
@@ -252,7 +272,7 @@ impl ProviderCredentialStore for OsNativeProviderCredentialStore {
         let _guard = PROVIDER_CREDENTIAL_KEYRING_LOCK
             .lock()
             .map_err(|_| ProviderCredentialError::CredentialAccessFailed)?;
-        let entry = keyring_entry(credential_ref)?;
+        let entry = keyring_entry(self.service, credential_ref)?;
 
         entry
             .get_password()
@@ -265,21 +285,24 @@ impl ProviderCredentialStore for OsNativeProviderCredentialStore {
 pub async fn save_provider_credential(
     request: ProviderCredentialSaveRequest,
 ) -> ProviderCredentialCommandResult {
-    save_provider_credential_with_store(request, &OsNativeProviderCredentialStore)
+    save_provider_credential_with_store(request, &OsNativeProviderCredentialStore::production())
 }
 
 #[tauri::command]
 pub async fn get_provider_credential_status(
     request: ProviderCredentialTargetRequest,
 ) -> ProviderCredentialCommandResult {
-    get_provider_credential_status_with_store(request, &OsNativeProviderCredentialStore)
+    get_provider_credential_status_with_store(
+        request,
+        &OsNativeProviderCredentialStore::production(),
+    )
 }
 
 #[tauri::command]
 pub async fn delete_provider_credential(
     request: ProviderCredentialTargetRequest,
 ) -> ProviderCredentialCommandResult {
-    delete_provider_credential_with_store(request, &OsNativeProviderCredentialStore)
+    delete_provider_credential_with_store(request, &OsNativeProviderCredentialStore::production())
 }
 
 pub fn save_provider_credential_with_store<S: ProviderCredentialStore>(
@@ -491,10 +514,10 @@ fn result_from_error(
 }
 
 fn keyring_entry(
+    service: &'static str,
     credential_ref: ProviderCredentialRef,
 ) -> Result<keyring::Entry, ProviderCredentialError> {
-    keyring::Entry::new(PROVIDER_CREDENTIAL_SERVICE, &credential_ref.account())
-        .map_err(map_keyring_entry_error)
+    keyring::Entry::new(service, &credential_ref.account()).map_err(map_keyring_entry_error)
 }
 
 fn map_keyring_entry_error(error: keyring::Error) -> ProviderCredentialError {
@@ -781,5 +804,39 @@ mod tests {
 
         assert!(debug.contains("<redacted>"));
         assert!(!debug.contains(SECRET));
+    }
+
+    #[test]
+    #[ignore = "manual OS credential store smoke test; writes and deletes a test-only Keychain/Credential Manager/Secret Service entry"]
+    fn manual_os_native_store_roundtrip_uses_test_only_service() {
+        let store = OsNativeProviderCredentialStore::manual_check();
+        let credential_ref =
+            parse_provider_credential_ref("openai-compatible", "default").expect("credential ref");
+        let secret = format!("orune-manual-secret-{}", std::process::id());
+
+        let _ = store.delete_provider_credential(credential_ref);
+
+        store
+            .save_provider_credential(
+                credential_ref,
+                ProviderCredentialSecret::new(secret.clone()).expect("secret"),
+            )
+            .expect("manual store should save a test credential");
+
+        assert!(store
+            .has_provider_credential(credential_ref)
+            .expect("manual store should report saved credential"),);
+
+        let saved_secret = store
+            .read_provider_credential(credential_ref)
+            .expect("manual store should read saved credential");
+        assert_eq!(saved_secret.expose_for_test(), secret);
+
+        assert!(store
+            .delete_provider_credential(credential_ref)
+            .expect("manual store should delete saved credential"),);
+        assert!(!store
+            .has_provider_credential(credential_ref)
+            .expect("manual store should report deleted credential"),);
     }
 }

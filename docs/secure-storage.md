@@ -210,6 +210,7 @@ trait CredentialStore {
 - provider credential read helper는 preview id와 provider kind가 network consent token과 맞을 때만 store read를 수행한다.
 - Settings UI는 status/check/save/delete command를 호출한다.
 - Settings UI의 API key 입력은 controlled React state에 넣지 않고, save 시도 후 입력 필드를 비운다. command result에는 key 원문이 포함되지 않는다.
+- macOS에서는 test-only service를 사용한 manual smoke test로 save/read/delete roundtrip을 확인했다. production credential account는 건드리지 않았다.
 
 ## Tests Required Before Enabling Save
 
@@ -233,6 +234,7 @@ trait CredentialStore {
 - Settings UI는 unavailable 상태에서 `Saved in OS secure storage`나 `Use provider`를 렌더링하지 않는다.
 - Settings UI는 configured 상태에서도 external provider를 `Ready`로 승격하지 않는다.
 - frontend credential command wrapper는 browser preview에서도 raw key를 result로 반환하지 않는다.
+- ignored manual OS native store roundtrip test는 test-only service로 실제 OS credential store save/read/delete를 검증한다.
 
 ## Sources
 

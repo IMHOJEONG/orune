@@ -81,7 +81,7 @@ Orune은 단순한 AI command palette가 아니라, 사용자가 붙인 맥락�
 - [x] 실제 OS keyring adapter dependency를 추가하기 전 crate/API/권한 review를 진행한다.
 - [x] Rust direct keyring adapter를 production credential store로 연결한다.
 - [x] keyring unavailable과 access failed를 분리하고 platform error string을 숨긴다.
-- [ ] macOS Keychain 실제 entry 생성/삭제 manual check를 진행한다.
+- [x] macOS Keychain test-only service entry 생성/조회/삭제 manual smoke test를 진행한다.
 - [ ] Linux Secret Service unavailable/access-failed manual check를 진행한다.
 
 ## P3: Product Value Loops
@@ -120,3 +120,4 @@ Orune은 단순한 AI command palette가 아니라, 사용자가 붙인 맥락�
 - [x] native credential save/status/delete command metadata-only contract 추가
 - [x] Settings UI credential check/save/delete 연결 및 unavailable UX 테스트 추가
 - [x] Rust keyring v4/v1 dependency review 및 production adapter 연결
+- [x] macOS OS native credential store manual smoke test 통과
