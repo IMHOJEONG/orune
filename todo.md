@@ -57,8 +57,8 @@ Orune은 단순한 AI command palette가 아니라, 사용자가 붙인 맥락�
   - [x] `External model`
   - [x] `Not sent` / `Local only` / `Sent to provider`
 - [x] model result와 local draft fallback의 차이를 사용자가 이해할 수 있게 한다.
-- [ ] partial/failure/retry 상태를 실제 provider path에서도 확인한다.
-- [ ] provider call 실패 후 자동 fallback을 할지, 사용자가 선택하는 fallback으로 둘지 결정한다.
+- [ ] partial/retry 상태를 실제 provider adapter contract에서도 확인한다.
+- [x] provider call 실패 후 자동 fallback을 할지, 사용자가 선택하는 fallback으로 둘지 결정한다.
 - [ ] 결과가 좋아졌는지 판단할 수 있는 manual scenario checklist를 만든다.
 
 ## P2: Safe Provider Settings

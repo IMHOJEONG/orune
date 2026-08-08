@@ -77,13 +77,19 @@ Preview Act
 - Copy, Notify, File Write, External Write는 result 생성과 별도 사용자 action으로만 이어진다.
 - provider 실패는 sanitized error만 UI에 보여준다.
 - `local-draft` fallback은 network-disabled, API key 없음처럼 provider call 전 경계가 닫힌 상황에서도 유지한다.
-- provider call이 시작된 뒤 실패한 경우에는 자동 fallback하지 않고 `failed` 상태를 먼저 보여준다. 실패 후 fallback/retry UX는 별도 정책으로 결정한다.
+- provider call이 시작된 뒤 실패한 경우에는 자동 fallback하지 않고 `failed` 상태를 먼저 보여준다. 사용자는 `Retry Provider` 또는 `Use Local Draft`를 직접 선택한다.
 
 현재 result surface는 provider boundary helper에서 `Provider`, `Network`, result note를 파생합니다. 새 `TextResultProviderKind`를 추가할 때 boundary mapping을 빠뜨리면 TypeScript check가 실패해야 합니다. 이 경계는 외부 모델 provider가 실수로 `Network: Not sent`처럼 표시되는 일을 막기 위한 첫 안전장치입니다.
 
 `networkDisabled` 상태에서 external provider가 요청되면 provider resolution은 active provider를 `local-draft`로 바꿉니다. 이때 requested provider kind와 fallback reason은 Settings에 남겨 사용자가 왜 외부 모델이 아니라 local draft가 실행되는지 확인할 수 있어야 합니다. fallback 결과는 `Network: Not sent`로 표시되고, external provider의 `generate`는 호출되지 않아야 합니다.
 
-이 fallback은 provider call 전 resolution 단계에서만 적용됩니다. provider call 이후 실패는 raw error를 숨긴 `failed` 상태로 유지하고, 사용자가 원할 때 retry 또는 local draft fallback을 선택하는 UX를 나중에 붙입니다.
+이 fallback은 provider call 전 resolution 단계에서만 적용됩니다. provider call 이후 실패는 raw error를 숨긴 `failed` 상태로 유지하고, 사용자가 원할 때 retry 또는 local draft fallback을 선택하게 합니다.
+
+실패 후 recovery 정책:
+
+- `Retry Provider`: 같은 provider와 같은 preview context로 result generation만 다시 시도한다. preview execution을 다시 실행하지 않는다.
+- `Use Local Draft`: 같은 preview context를 `local-draft` provider로 보내 deterministic fallback result를 만든다.
+- 자동 fallback은 하지 않는다. provider 실패 직후 사용자가 네트워크/model 경계를 다시 열지 판단해야 한다.
 
 Provider Settings는 이 boundary를 사용자가 확인하는 Inspector 표면입니다. 현재는 `local-draft`만 active이고, local model과 external model은 planned 상태로 표시하되 선택은 비활성화합니다. 실제 adapter, key storage, network consent가 붙기 전에는 Settings UI가 provider 호출을 열면 안 됩니다.
 
@@ -160,5 +166,5 @@ API key가 필요한 provider는 기능보다 저장/삭제 경계를 먼저 정
 ## Next Checks
 
 - provider response raw 저장 금지 테스트를 실제 provider adapter contract까지 넓힌다.
-- provider failure/partial/result comparison 상태를 UI 테스트로 고정한다.
+- provider partial/result comparison 상태를 실제 provider adapter contract까지 넓힌다.
 - 실제 provider를 붙이기 전 API key 저장 위치와 OS secure storage 방식을 결정한다.

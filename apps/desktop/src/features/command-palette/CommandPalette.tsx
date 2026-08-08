@@ -18,6 +18,7 @@ import {
   type TextResultGenerationStatus,
   type TextResultProvider,
   type TextResultProviderKind,
+  type TextResultProviderInput,
   type TextTransformResult,
 } from "../../lib/text-result-provider";
 
@@ -60,6 +61,13 @@ export type CommandPalettePreviewState = {
   context: CommandContextSnapshot | undefined;
 };
 
+type TextResultRunRequest = Pick<
+  TextResultProviderInput,
+  "previewId" | "command" | "instruction" | "context"
+> & {
+  risk: DesktopCommandPreview["risk"];
+};
+
 export function CommandPalette({
   shortcutSignal,
   onPreviewStateChange,
@@ -84,6 +92,8 @@ export function CommandPalette({
   const [resultActionContext, setResultActionContext] = useState<
     CommandContextSnapshot | undefined
   >(undefined);
+  const [lastTextResultRequest, setLastTextResultRequest] =
+    useState<TextResultRunRequest | null>(null);
   const [clipboardWriteGranted, setClipboardWriteGranted] = useState(false);
   const [providerConsentGranted, setProviderConsentGranted] = useState(false);
   const [isDragActive, setIsDragActive] = useState(false);
@@ -142,6 +152,7 @@ export function CommandPalette({
     setTextResultStatus("idle");
     setTextResultError(null);
     setResultActionContext(undefined);
+    setLastTextResultRequest(null);
     setClipboardWriteGranted(false);
     setProviderConsentGranted(false);
     setStatus("Creating command preview");
@@ -179,6 +190,7 @@ export function CommandPalette({
     setTextResultStatus("idle");
     setTextResultError(null);
     setResultActionContext(undefined);
+    setLastTextResultRequest(null);
     setClipboardWriteGranted(false);
     setProviderConsentGranted(false);
     setStatus("Waiting for a Moment");
@@ -242,44 +254,15 @@ export function CommandPalette({
 
     setStatus(result.reason);
     if (result.ok && result.preview) {
-      try {
-        setTextResultStatus("generating");
-        setTextResultError(null);
-        const output = await generateTextResult(
-          {
-            previewId: result.preview.previewId,
-            command: result.preview.command,
-            instruction,
-            context: commandContext,
-            networkConsent: getTextResultProviderBoundary(
-              activeTextResultProvider.kind,
-            ).requiresNetworkConsent
-              ? {
-                  granted: true,
-                  providerKind: activeTextResultProvider.kind,
-                  previewId: result.preview.previewId,
-                }
-              : undefined,
-          },
-          activeTextResultProvider,
-        );
-
-        setTextResult(output.result);
-        setTextResultStatus(output.status);
-        recordAuditEvent(createTextResultAuditEvent(output.result));
-      } catch (error) {
-        setTextResult(null);
-        setTextResultStatus("failed");
-        setTextResultError(sanitizeTextResultProviderError(error));
-        recordAuditEvent({
-          name: "command.result",
-          status: "failed",
-          command: result.preview.command,
-          risk: result.preview.risk,
-          previewId: result.preview.previewId,
-          detail: "text result generation failed",
-        });
-      }
+      const textResultRequest = {
+        previewId: result.preview.previewId,
+        command: result.preview.command,
+        risk: result.preview.risk,
+        instruction,
+        context: commandContext,
+      };
+      setLastTextResultRequest(textResultRequest);
+      await runTextResultProvider(textResultRequest, activeTextResultProvider);
     }
     recordAuditEvent({
       name: "command.execute",
@@ -289,6 +272,50 @@ export function CommandPalette({
       previewId: preview.previewId,
       detail: result.ok ? "execution staged" : "execution rejected",
     });
+  }
+
+  async function runTextResultProvider(
+    request: TextResultRunRequest,
+    provider: TextResultProvider,
+    detail = "text result generation",
+  ) {
+    try {
+      setTextResultStatus("generating");
+      setTextResultError(null);
+      const providerBoundary = getTextResultProviderBoundary(provider.kind);
+      const output = await generateTextResult(
+        {
+          previewId: request.previewId,
+          command: request.command,
+          instruction: request.instruction,
+          context: request.context,
+          networkConsent: providerBoundary.requiresNetworkConsent
+            ? {
+                granted: true,
+                providerKind: provider.kind,
+                previewId: request.previewId,
+              }
+            : undefined,
+        },
+        provider,
+      );
+
+      setTextResult(output.result);
+      setTextResultStatus(output.status);
+      recordAuditEvent(createTextResultAuditEvent(output.result));
+    } catch (error) {
+      setTextResult(null);
+      setTextResultStatus("failed");
+      setTextResultError(sanitizeTextResultProviderError(error));
+      recordAuditEvent({
+        name: "command.result",
+        status: "failed",
+        command: request.command,
+        risk: request.risk,
+        previewId: request.previewId,
+        detail: `${detail} failed`,
+      });
+    }
   }
 
   function grantProviderConsent() {
@@ -304,6 +331,32 @@ export function CommandPalette({
       previewId: preview?.previewId,
       detail: "external provider consent granted for this run",
     });
+  }
+
+  async function retryTextResultProvider() {
+    if (!lastTextResultRequest) {
+      return;
+    }
+
+    setStatus("Retrying result provider");
+    await runTextResultProvider(
+      lastTextResultRequest,
+      activeTextResultProvider,
+      "text result retry",
+    );
+  }
+
+  async function useLocalDraftFallback() {
+    if (!lastTextResultRequest) {
+      return;
+    }
+
+    setStatus("Using local draft fallback");
+    await runTextResultProvider(
+      lastTextResultRequest,
+      localDraftTextResultProvider,
+      "local draft fallback",
+    );
   }
 
   async function copyTextResult() {
@@ -599,6 +652,7 @@ export function CommandPalette({
               setTextResultStatus("idle");
               setTextResultError(null);
               setResultActionContext(undefined);
+              setLastTextResultRequest(null);
               setClipboardWriteGranted(false);
               setProviderConsentGranted(false);
               setStatus("Waiting for a Moment");
@@ -635,6 +689,9 @@ export function CommandPalette({
           onCopy={copyTextResult}
           onNotify={notifyTextResult}
           onProviderConsent={grantProviderConsent}
+          canRecoverFromFailure={Boolean(lastTextResultRequest)}
+          onRetryProvider={retryTextResultProvider}
+          onUseLocalDraft={useLocalDraftFallback}
         />
       ) : null}
 
@@ -1007,6 +1064,9 @@ type TextResultSurfaceProps = {
   onCopy: () => void;
   onNotify: () => void;
   onProviderConsent: () => void;
+  canRecoverFromFailure: boolean;
+  onRetryProvider: () => void;
+  onUseLocalDraft: () => void;
 };
 
 function TextResultSurface({
@@ -1019,9 +1079,13 @@ function TextResultSurface({
   onCopy,
   onNotify,
   onProviderConsent,
+  canRecoverFromFailure,
+  onRetryProvider,
+  onUseLocalDraft,
 }: TextResultSurfaceProps) {
   const isReady = Boolean(result && (status === "ready" || status === "partial"));
   const isConsentRequired = status === "consent-required";
+  const isFailed = status === "failed";
   const providerBoundary = getTextResultProviderBoundary(
     result?.providerKind ?? providerKind,
   );
@@ -1048,6 +1112,32 @@ function TextResultSurface({
       <p className="result-body">
         {result?.body ?? error ?? getResultStatusBody(status)}
       </p>
+      {isFailed && canRecoverFromFailure ? (
+        <>
+          <p className="result-action-note">
+            Retry Provider calls the same provider again. Use Local Draft runs a
+            deterministic local fallback and sends nothing.
+          </p>
+          <div className="result-actions" aria-label="Result recovery actions">
+            <button
+              type="button"
+              className="result-action"
+              onClick={onRetryProvider}
+              disabled={isBusy}
+            >
+              Retry Provider
+            </button>
+            <button
+              type="button"
+              className="result-action secondary-result-action"
+              onClick={onUseLocalDraft}
+              disabled={isBusy}
+            >
+              Use Local Draft
+            </button>
+          </div>
+        </>
+      ) : null}
       {isConsentRequired ? (
         <>
           <dl

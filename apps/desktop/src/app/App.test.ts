@@ -3,6 +3,7 @@ import { Window } from "happy-dom";
 import React, { act } from "react";
 import type { Root } from "react-dom/client";
 import { App, createShortcutAuditEvent, isCommandPaletteShortcut } from "./App";
+import { getAuditLogSnapshot, resetAuditLog } from "../lib/audit-log";
 import {
   createTextTransformResult,
   simulatedFailureTextResultProvider,
@@ -33,6 +34,7 @@ const domGlobalNames = [
 ];
 
 beforeEach(() => {
+  resetAuditLog();
   windowRef = new Window({
     url: "http://localhost",
   });
@@ -457,9 +459,89 @@ describe("App shortcut flow", () => {
 
     const bodyText = getBodyText();
     expect(bodyText).toContain("Simulated provider failure.");
+    expect(bodyText).toContain("Retry Provider");
+    expect(bodyText).toContain("Use Local Draft");
+    expect(bodyText).toContain(
+      "Retry Provider calls the same provider again.",
+    );
     expect(bodyText).not.toContain("Grant Copy");
     expect(bodyText).not.toContain("Copy Result");
     expect(bodyText).not.toContain("Notify");
+  });
+
+  test("retries a failed provider result from the executed preview", async () => {
+    let providerCalls = 0;
+    const flakyProvider: TextResultProvider = {
+      kind: "simulated-diagnostic",
+      label: "Flaky diagnostic",
+      freeToRunLocally: true,
+      async generate(input) {
+        providerCalls += 1;
+
+        if (providerCalls === 1) {
+          throw new Error("temporary provider failure");
+        }
+
+        const result = createTextTransformResult(input, "simulated-diagnostic");
+
+        if (!result) {
+          throw new Error("No result.");
+        }
+
+        return {
+          status: "ready",
+          result,
+        };
+      },
+    };
+
+    await renderApp({ textResultProvider: flakyProvider });
+
+    const textarea = getInstructionInput();
+
+    await setTextareaValue(textarea, "Rewrite: rough retry text");
+    await clickButton("Preview Act");
+    await waitForText("transform_text");
+    await clickButton("Run Preview");
+    await waitForText("Result failed");
+
+    expect(providerCalls).toBe(1);
+    expect(countAuditEvents("command.execute")).toBe(1);
+
+    await clickButton("Retry Provider");
+    await waitForText("Simulated local result. Not model output.");
+
+    const bodyText = getBodyText();
+    expect(providerCalls).toBe(2);
+    expect(countAuditEvents("command.execute")).toBe(1);
+    expect(bodyText).toContain("Polished retry copy.");
+    expect(bodyText).toContain("Diagnostic");
+    expect(bodyText).toContain("Grant Copy");
+    expect(bodyText).not.toContain("Text result provider failed.");
+  });
+
+  test("uses local draft fallback after provider failure by user choice", async () => {
+    await renderApp({ textResultProvider: simulatedFailureTextResultProvider });
+
+    const textarea = getInstructionInput();
+
+    await setTextareaValue(textarea, "Rewrite: rough fallback text");
+    await clickButton("Preview Act");
+    await waitForText("transform_text");
+    await clickButton("Run Preview");
+    await waitForText("Result failed");
+
+    await clickButton("Use Local Draft");
+    await waitForText("Local rule draft. Not model output.");
+
+    const bodyText = getBodyText();
+    expect(bodyText).toContain("Polished fallback copy.");
+    expect(bodyText).toContain("Rule draft");
+    expect(bodyText).toContain("Network");
+    expect(bodyText).toContain("Not sent");
+    expect(bodyText).toContain("Grant Copy");
+    expect(bodyText).not.toContain("Retry Provider");
+    expect(bodyText).not.toContain("Use Local Draft");
   });
 
   test("does not render unexpected raw provider errors", async () => {
@@ -608,6 +690,10 @@ function getSelectedTabLabel() {
 
 function getBodyText() {
   return windowRef?.document.body.textContent ?? "";
+}
+
+function countAuditEvents(name: string) {
+  return getAuditLogSnapshot().filter((event) => event.name === name).length;
 }
 
 function installDomGlobal(name: string, value: unknown) {

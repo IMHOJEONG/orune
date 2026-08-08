@@ -371,6 +371,11 @@
   cursor: not-allowed;
 }
 
+.secondary-result-action {
+  color: #d9e7e8;
+  background: #132123;
+}
+
 .secondary-action {
   min-height: 34px;
   padding: 0 12px;
