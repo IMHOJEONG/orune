@@ -45,8 +45,8 @@ Orune은 단순한 AI command palette가 아니라, 사용자가 붙인 맥락�
   - [x] provider kind
   - [x] network state
   - [x] pre-call consent state
-  - [ ] raw prompt 저장 여부
-  - [ ] result 저장 여부
+  - [x] raw prompt 저장 여부
+  - [x] result 저장 여부
 - [ ] provider response raw 저장 금지 테스트를 유지하면서 실제 provider adapter 테스트 전략을 추가한다.
 
 ## P1: Real Model Result UX

@@ -121,12 +121,14 @@ Settings는 provider별 credential과 consent 상태도 같이 보여줍니다.
 - 사용자가 `Grant Provider Consent`를 누른 뒤 같은 preview를 다시 실행해야 한다.
 - consent는 현재 preview 실행에 대한 동의이며, provider settings의 영구 설정을 의미하지 않는다.
 - consent token은 provider kind와 preview id가 일치해야 하며, 실제 adapter가 붙기 전까지 이 contract를 유지한다.
+- provider call 전/후 UI에서 prompt 저장 여부와 result 저장 여부를 명시한다.
 
 최소 표시 항목:
 
 - `Provider`: `Local draft`, `Local model`, `External model`
 - `Network`: `Not sent`, `Local only`, `Sent to provider`
 - `Source`: `Instruction only`, `Selection preview`, `Clipboard preview`
+- `Prompt storage`: `Not stored`
 - `History`: `Metadata only`
 - `Result storage`: `Ephemeral`, 이후 명시 opt-in 전까지 raw 저장 없음
 

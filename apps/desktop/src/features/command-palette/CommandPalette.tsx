@@ -1065,8 +1065,12 @@ function TextResultSurface({
               <dd>Preview context</dd>
             </div>
             <div>
-              <dt>History</dt>
-              <dd>Metadata only</dd>
+              <dt>Prompt</dt>
+              <dd>Not stored</dd>
+            </div>
+            <div>
+              <dt>Result</dt>
+              <dd>Ephemeral</dd>
             </div>
             <div>
               <dt>Transfer</dt>
@@ -1092,8 +1096,9 @@ function TextResultSurface({
             clipboardWriteGranted={clipboardWriteGranted}
           />
           <p className="result-action-note">
-            Copy uses only this generated result. Notify sends only a local
-            completion alert.
+            Prompt is not stored. Result stays ephemeral until explicit history
+            opt-in exists. Copy uses only this generated result. Notify sends
+            only a local completion alert.
           </p>
           <div className="result-actions" aria-label="Result actions">
             <button

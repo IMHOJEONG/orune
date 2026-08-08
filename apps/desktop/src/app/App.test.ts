@@ -335,6 +335,10 @@ describe("App shortcut flow", () => {
       "Source text has not been sent. Grant provider consent only if this run may send the attached context to the external provider.",
     );
     expect(getBodyText()).toContain("Requires consent");
+    expect(getBodyText()).toContain("Prompt");
+    expect(getBodyText()).toContain("Not stored");
+    expect(getBodyText()).toContain("Result");
+    expect(getBodyText()).toContain("Ephemeral");
     expect(getBodyText()).toContain("Transfer");
     expect(getBodyText()).toContain("Not started");
 
@@ -347,6 +351,8 @@ describe("App shortcut flow", () => {
     expect(providerCalls).toBe(1);
     expect(bodyText).toContain("Provider");
     expect(bodyText).toContain("External model");
+    expect(bodyText).toContain("Prompt is not stored.");
+    expect(bodyText).toContain("Result stays ephemeral");
     expect(bodyText).toContain("Network");
     expect(bodyText).toContain("Sent to provider");
     expect(bodyText).not.toContain("Local rule draft. Not model output.");
